@@ -7,11 +7,21 @@ license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "chevgan" }]
 requires-python = ">=3.10"
-keywords = ["video", "transcript", "whisper", "ocr", "llm", "agents", "yt-dlp"]
+keywords = ["video", "transcript", "whisper", "ocr", "llm", "agents", "yt-dlp", "mcp", "reels"]
 classifiers = [
-    "Programming Language :: Python :: 3",
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
     "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Multimedia :: Video",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
 dependencies = [
     "faster-whisper>=1.1",
@@ -24,6 +34,12 @@ dependencies = [
 
 [project.scripts]
 watchreel = "watchreel.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/chevgan/watchreel"
+Repository = "https://github.com/chevgan/watchreel"
+Issues = "https://github.com/chevgan/watchreel/issues"
+Changelog = "https://github.com/chevgan/watchreel/releases"
 
 [dependency-groups]
 dev = ["pytest>=8", "jsonschema>=4.21"]
