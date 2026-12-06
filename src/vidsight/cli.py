@@ -38,9 +38,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    logging.basicConfig(level=logging.WARNING if args.quiet else logging.INFO, format=f"{PACKAGE}: %(message)s", stream=sys.stderr)
-    for noisy in ("faster_whisper", "httpx", "huggingface_hub", "RapidOCR"):
-        logging.getLogger(noisy).setLevel(logging.WARNING)
+    logging.basicConfig(level=logging.WARNING, format=f"{PACKAGE}: %(message)s", stream=sys.stderr)
+    logging.getLogger(PACKAGE).setLevel(logging.WARNING if args.quiet else logging.INFO)
     if args.max_frames < 0:
         print(f"{PACKAGE}: error: --max-frames must be >= 0", file=sys.stderr)
         return 2
