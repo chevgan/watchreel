@@ -2,7 +2,25 @@
 name: watchreel
 description: Watch a video from a URL (YouTube, Shorts, TikTok, Instagram Reels, X, anything yt-dlp supports) or a local file and answer questions about it from facts - transcript with speech/music labels and suspect text flagged, on-screen text, key frames you can open, metadata. Use when the user shares a video link or file, asks what a video says or shows, or wants a reel/TikTok/Short broken down (hook, cuts, pace, captions, call to action, why it worked).
 license: MIT
-compatibility: Needs the watchreel command (Python 3.10+, FFmpeg) or its MCP server. Downloads the video and runs speech recognition and OCR locally.
+compatibility: Needs the watchreel command (Python 3.10+, FFmpeg with ffprobe) or its MCP server, and network access to download videos and, on first use, the speech and OCR models. Speech recognition and OCR run locally; no API keys.
+metadata:
+  openclaw:
+    requires:
+      bins:
+        - watchreel
+        - ffmpeg
+        - ffprobe
+    homepage: https://github.com/chevgan/watchreel
+  hermes:
+    tags:
+      - video
+      - transcript
+      - ocr
+      - reels
+      - youtube
+      - tiktok
+      - mcp
+    category: media
 ---
 
 # watchreel
@@ -34,7 +52,7 @@ watchreel "<url>" --cookies <cookies.txt> ...   # only if the user gives a cooki
 
 It prints the Markdown report and writes `report.md`, `report.json` and `frames/`
 into `--out`. If the command is missing, tell the user to install it
-(`uv tool install git+https://github.com/chevgan/watchreel`) instead of installing
+(`uv tool install watchreel` or `pipx install watchreel`) instead of installing
 it yourself. If it exits with code 4 the post needs a login: ask the user for a
 cookies file; never look for one on disk.
 
