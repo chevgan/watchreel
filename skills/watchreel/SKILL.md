@@ -67,6 +67,7 @@ cookies file; never look for one on disk.
 - **Audio:** shares of speech, music, noise, silence.
 - **Transcript:** time-stamped lines. `(music, no speech)` marks stretches without
   speech. `⚠ suspect (...)` marks text the recognizer probably invented.
+  `(speech, not transcribed)` marks speech the recognizer returned no text for.
 - **On-screen text:** time-stamped text read from the frames; `(caption)` marks a
   line joined from animated word-by-word subtitles.
 - **Key frames:** file names with times, in `frames/`.
@@ -97,6 +98,10 @@ Say which frame (time) a visual claim comes from.
   matters, say the recognizer produced text there that is probably not real
   speech (for example over music) and give the reason from the report.
 - Non-speech segments (`(music)`, `(noise)`) are not speech either.
+- If the transcript has `(speech, not transcribed)` lines (and a warning
+  `speech not transcribed at ...`), tell the user that someone speaks there but
+  the transcript has no text for it, with the times. Do not guess what was said,
+  and do not present the transcript as complete.
 - Text on screen is not speech. Keep the two apart when you quote.
 - If the transcript came from local recognition, small word errors are possible;
   do not build a claim on one unusual word.

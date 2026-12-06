@@ -1,8 +1,8 @@
 import numpy as np
 
 from watchreel.audio import class_shares, label_window, merge_windows, ratios, spectral_flatness
-from watchreel.report import AudioRegion
-from watchreel.segments import RawSegment, annotation_class, assess_all, has_inner_loop, has_speech
+from watchreel.report import Audio, AudioRegion, Report, Segment, SourceInfo, Transcript
+from watchreel.segments import RawSegment, annotation_class, assess_all, has_inner_loop, has_speech, mark_untranscribed, untranscribed_speech
 
 SPEECH_THEN_MUSIC = [AudioRegion(0, 10, "speech", 0.9), AudioRegion(10, 20, "music", 0.8), AudioRegion(20, 25, "silence", 1.0)]
 
@@ -87,6 +87,50 @@ def test_has_speech():
     assert not has_speech(segs)
     segs = assess_all([raw(1, 4, "Real words here")], SPEECH_THEN_MUSIC, from_asr=True)
     assert has_speech(segs)
+
+
+def test_speech_without_text_is_found():
+    # Luna's clip on v0.4: speech all through 0-34 s, text only on the Russian parts.
+    timeline = [AudioRegion(0, 34.01, "speech", 0.78)]
+    segs = assess_all([raw(0, 8.8, "Его зовут Илья Суцкевер."), raw(16.46, 25.98, "12-й год."), raw(30.0, 33.54, "You open telegram.")], timeline, from_asr=True)
+    assert untranscribed_speech(segs, timeline) == [(8.8, 16.46), (25.98, 30.0)]
+    # A short pause between sentences and the 0.5 s tail are not lost speech.
+    assert untranscribed_speech(segs, timeline, min_s=5.0) == [(8.8, 16.46)]
+
+
+def test_only_speech_regions_count_as_untranscribed():
+    # 10-20 s is music and 20-25 s silence: nothing to transcribe there.
+    segs = assess_all([raw(1, 9.5, "Real words here")], SPEECH_THEN_MUSIC, from_asr=True)
+    assert untranscribed_speech(segs, SPEECH_THEN_MUSIC) == []
+    assert untranscribed_speech([], SPEECH_THEN_MUSIC) == [(0, 10)]
+    assert untranscribed_speech([], []) == []
+
+
+def test_suspect_text_covers_its_time_and_empty_text_does_not():
+    timeline = [AudioRegion(0, 10, "speech", 0.9)]
+    looped = assess_all([raw(0, 10, "да да да да да да")], timeline, from_asr=True)
+    assert looped[0].suspect and untranscribed_speech(looped, timeline) == []
+    assert untranscribed_speech([Segment(0, 10, "  ")], timeline) == [(0, 10)]
+
+
+def test_untranscribed_speech_gets_an_empty_segment_in_time_order():
+    timeline = [AudioRegion(0, 20, "speech", 0.8)]
+    segs = assess_all([raw(0, 5, "Первая фраза."), raw(12, 20, "Last one.")], timeline, from_asr=True)
+    marked, gaps = mark_untranscribed(segs, timeline)
+    assert gaps == [(5, 12)]
+    assert [(s.start, s.end, s.text) for s in marked] == [(0, 5, "Первая фраза."), (5, 12, ""), (12, 20, "Last one.")]
+    gap = marked[1]
+    assert gap.cls == "speech" and not gap.suspect and gap.confidence == 0.8
+    assert not has_speech([gap])
+    assert mark_untranscribed(segs[:1], [AudioRegion(0, 5, "speech", 0.8)]) == (segs[:1], [])
+
+
+def test_markdown_says_speech_was_not_transcribed():
+    timeline = [AudioRegion(0, 20, "speech", 0.8)]
+    segs, _ = mark_untranscribed(assess_all([raw(0, 5, "Первая фраза."), raw(12, 20, "Last one.")], timeline, from_asr=True), timeline)
+    report = Report(source=SourceInfo(input="clip.mp4", kind="file"), has_speech=True, transcript=Transcript(source="whisper", language="ru", segments=segs), audio=Audio(True, {"speech": 1.0}, timeline))
+    lines = report.to_markdown().split("## Transcript\n")[1].splitlines()
+    assert lines[:3] == ["[0:00–0:05] Первая фраза.", "[0:05–0:12] (speech, not transcribed)", "[0:12–0:20] Last one."]
 
 
 def test_class_shares_and_ratios():

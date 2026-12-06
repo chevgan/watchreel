@@ -52,7 +52,9 @@ pace, captions, calls to action and loop of a short vertical video.
 Call analyze_video first; it returns a Markdown summary and the report.json path.
 Then use get_frames to look at moments (questions about what is shown), and
 get_transcript for exact wording of a stretch. If the summary says NO SPEECH
-DETECTED, say so; never quote suspect text as something that was said."""
+DETECTED, say so; never quote suspect text as something that was said. If it
+marks speech as "(speech, not transcribed)", tell the user that part was not
+transcribed, with the times; do not guess what was said there."""
 
 server = MCPServer(PACKAGE, instructions=INSTRUCTIONS, version=package_version())
 
@@ -288,6 +290,7 @@ def get_transcript(report_path: str, start: float = 0.0, end: float | None = Non
     Each line is [start–end] text. Segments marked SUSPECT were probably
     invented by the speech recognizer (over music, silence or noise): do not
     quote them as speech. Non-speech segments carry their audio class.
+    "(speech, not transcribed)" is speech with no text: tell the user it is missing.
 
     Args:
         report_path: report.json path returned by analyze_video.
@@ -308,6 +311,8 @@ def get_transcript(report_path: str, start: float = 0.0, end: float | None = Non
             lines.append(f"{when} SUSPECT ({', '.join(s.get('suspect_reasons') or [])}), probably not real speech: \"{s['text']}\"")
         elif s.get("class") != "speech":
             lines.append(f"{when} ({s.get('class')}) {s['text']}")
+        elif not s["text"]:
+            lines.append(f"{when} (speech, not transcribed): the audio sounds like speech, but there is no text for it")
         else:
             lines.append(f"{when} {s['text']}")
     if not picked:

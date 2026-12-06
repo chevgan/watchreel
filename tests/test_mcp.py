@@ -117,6 +117,21 @@ async def test_get_transcript_empty_range(report_path):
     assert "No transcript segments" in result.content[0].text
 
 
+async def test_get_transcript_says_speech_was_not_transcribed(tmp_path):
+    report = Report(
+        source=SourceInfo(input="clip.mp4", kind="file"),
+        has_speech=True,
+        transcript=Transcript(source="whisper", language="ru", segments=[Segment(0.0, 8.8, "Его зовут Илья."), Segment(8.8, 16.5, ""), Segment(16.5, 20.0, "12-й год.")]),
+    )
+    path = tmp_path / "report.json"
+    path.write_text(report.to_json(), encoding="utf-8")
+    async with Client(server) as client:
+        result = await client.call_tool("get_transcript", {"report_path": str(path)})
+    lines = result.content[0].text.splitlines()
+    assert lines[2].startswith("[0:09–0:16] (speech, not transcribed)")
+    assert lines[1].endswith("Его зовут Илья.") and lines[3].endswith("12-й год.")
+
+
 async def test_get_frames_returns_images_at_timestamps(report_path):
     async with Client(server) as client:
         result = await client.call_tool("get_frames", {"report_path": str(report_path), "timestamps": [0.5, 3.0]})

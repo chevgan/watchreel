@@ -137,6 +137,10 @@ def _transcript_lines(r: Report) -> list[str]:
             flush()
             events.append((seg.start, f"[{ts(seg.start)}–{ts(seg.end)}] ({seg.cls}) {seg.text}"))
             continue
+        if not seg.text:
+            flush()
+            events.append((seg.start, f"[{ts(seg.start)}–{ts(seg.end)}] (speech, not transcribed)"))
+            continue
         if chunk and (seg.end - chunk[0].start > CHUNK_S or seg.start - chunk[-1].end > GAP_S):
             flush()
         chunk.append(seg)

@@ -61,6 +61,26 @@ def test_no_trusted_speech_on_non_speech_audio(tmp_path, name):
     assert "NO SPEECH DETECTED" in report.to_markdown()
 
 
+def test_speech_the_recognizer_left_out_is_reported(tmp_path, monkeypatch):
+    # The audio sounds like speech all through, the recognizer returns text for the first 4 s only.
+    from watchreel import audio, speech
+    from watchreel.report import AudioRegion
+    from watchreel.segments import RawSegment
+
+    monkeypatch.setattr(audio, "classify", lambda samples: [AudioRegion(0.0, 12.0, "speech", 0.9)])
+    monkeypatch.setattr(speech, "transcribe", lambda *a, **k: speech.Result(segments=[RawSegment(0.0, 4.0, "Hello there, friends.", -0.2, 0.05, 1.3)], language="en", model="tiny", device="cpu"))
+    video = make_video(tmp_path / "talk.mp4", "sine=frequency=440:sample_rate=16000")
+    report = analyze(str(video), out_dir=tmp_path / "out", device="cpu", ocr=False, frames=False)
+    data = validate(report)
+
+    assert [(s["start"], s["end"], s["text"], s["class"], s["suspect"]) for s in data["transcript"]["segments"]] == [
+        (0.0, 4.0, "Hello there, friends.", "speech", False),
+        (4.0, 12.0, "", "speech", False),
+    ]
+    assert data["warnings"] == ["speech not transcribed at 4.0–12.0 s (8 s in all): the audio there sounds like speech, but the recognizer returned no text for it; the transcript is incomplete"]
+    assert "[0:04–0:12] (speech, not transcribed)" in report.to_markdown()
+
+
 def test_video_without_audio(tmp_path):
     video = make_video(tmp_path / "mute.mp4", None, seconds=3)
     report = analyze(str(video), out_dir=tmp_path / "out", ocr=False, max_frames=3)

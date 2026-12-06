@@ -14,7 +14,7 @@ from . import frames as frames_mod
 from . import media, source
 from .errors import SourceNotFound
 from .report import Audio, Frames, Language, Metadata, Ocr, Report, SourceInfo, Transcript
-from .segments import RawSegment, assess_all, has_speech
+from .segments import RawSegment, assess_all, has_speech, mark_untranscribed
 
 log = logging.getLogger(__name__)
 
@@ -146,6 +146,14 @@ def analyze(
             segments=assess_all(result.segments, timeline, from_asr=True),
         )
     timings["speech"] = _since(t)
+    # Speech nobody transcribed is said out loud, never left as a silent hole.
+    transcript.segments, lost = mark_untranscribed(transcript.segments, timeline)
+    if lost:
+        spans = ", ".join(f"{a:.1f}–{b:.1f} s" for a, b in lost)
+        warnings.append(
+            f"speech not transcribed at {spans} ({sum(b - a for a, b in lost):.0f} s in all): the audio there sounds like speech, "
+            "but the recognizer returned no text for it; the transcript is incomplete"
+        )
 
     # 4. Frames and on-screen text
     frames_report, ocr_report = Frames(), Ocr()

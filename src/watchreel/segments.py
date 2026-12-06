@@ -23,6 +23,12 @@ COMPRESSION_RATIO = 2.4
 LOW_LOGPROB = -1.0
 LOOP_REPEATS = 3  # identical consecutive segments
 INNER_REPEATS = 4  # same n-gram back to back inside one segment
+# Speech with no text over it for at least this long is reported as untranscribed.
+# Measured on 130 saved reports (benchmark clips, reels, a 28-minute talk): no
+# correct transcript leaves 1.5 s or more of speech uncovered (pauses between
+# sentences and timestamp drift are shorter), while every such stretch probed on
+# a lossy transcript held a whole lost sentence. 2 s keeps a margin above that.
+UNTRANSCRIBED_MIN_S = 2.0
 
 # Text that only ever shows up as a recognizer artifact (subtitle credits
 # memorized from training data). Matched as a substring of normalized text.
@@ -159,3 +165,33 @@ def assess_all(raw: list[RawSegment], timeline: list[AudioRegion], from_asr: boo
 
 def has_speech(segments: list[Segment]) -> bool:
     return any(s.cls == "speech" and not s.suspect and s.text for s in segments)
+
+
+def untranscribed_speech(segments: list[Segment], timeline: list[AudioRegion], min_s: float = UNTRANSCRIBED_MIN_S) -> list[tuple[float, float]]:
+    """Stretches of at least `min_s` that sound like speech and have no text over them.
+
+    Any segment with text covers its time, suspect or not: that time is
+    already reported, with its doubts.
+    """
+    covered = sorted((s.start, s.end) for s in segments if s.text.strip())
+    gaps = []
+    for region in timeline:
+        if region.cls != "speech":
+            continue
+        t = region.start
+        for start, end in covered:
+            if end <= t or start >= region.end:
+                continue
+            if start - t >= min_s:
+                gaps.append((t, start))
+            t = max(t, end)
+        if region.end - t >= min_s:
+            gaps.append((t, region.end))
+    return gaps
+
+
+def mark_untranscribed(segments: list[Segment], timeline: list[AudioRegion]) -> tuple[list[Segment], list[tuple[float, float]]]:
+    """Add an empty-text speech segment over every stretch of speech nobody transcribed."""
+    gaps = untranscribed_speech(segments, timeline)
+    marks = [Segment(start=round(a, 2), end=round(b, 2), text="", cls="speech", confidence=round(region_confidence(timeline, a, b, "speech"), 3)) for a, b in gaps]
+    return sorted(segments + marks, key=lambda s: s.start), gaps

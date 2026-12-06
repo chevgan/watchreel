@@ -23,7 +23,7 @@
       "properties": {
         "start": {"$ref": "#/$defs/seconds"},
         "end": {"$ref": "#/$defs/seconds"},
-        "text": {"type": "string"},
+        "text": {"type": "string", "description": "Empty on a speech segment means speech nobody transcribed: the audio there sounds like speech, but the recognizer returned no text (see `warnings`)."},
         "class": {"$ref": "#/$defs/class", "description": "What the audio under the segment sounds like."},
         "confidence": {"$ref": "#/$defs/prob", "description": "Confidence in `class`."},
         "suspect": {"type": "boolean", "description": "True if the text was probably invented by the recognizer. Do not quote suspect text as speech."},
