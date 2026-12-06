@@ -69,11 +69,12 @@ def render(r: Report) -> str:
         out += ["", "## Transcript"] + lines
 
     if r.ocr.items:
-        out += ["", f"## On-screen text ({r.ocr.engine})"]
+        out += ["", f"## On-screen text ({r.ocr.engine}{', on ' + r.ocr.device if r.ocr.device else ''})"]
         # Lines visible over the same interval belong to one screen: one line each.
         groups: dict[tuple[str, str], list[str]] = {}
         for span in r.ocr.items:
-            groups.setdefault((ts(span.start), ts(span.end)), []).append(span.text)
+            text = f"(caption) {span.text}" if span.parts > 1 else span.text
+            groups.setdefault((ts(span.start), ts(span.end)), []).append(text)
         for (start, end), texts in groups.items():
             when = start if start == end else f"{start}–{end}"
             out.append(f"[{when}] " + " | ".join(texts))

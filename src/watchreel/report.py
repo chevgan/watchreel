@@ -6,7 +6,7 @@ import json
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-SCHEMA_VERSION = "0.1"
+SCHEMA_VERSION = "0.2"
 
 SPEECH_CLASSES = ("speech", "music", "noise", "silence")
 
@@ -85,11 +85,13 @@ class OcrSpan:
     text: str
     confidence: float
     frames: int
+    parts: int = 1  # >1: a caption line joined from this many word fragments
 
 
 @dataclass
 class Ocr:
     engine: str | None = None
+    device: str | None = None
     items: list[OcrSpan] = field(default_factory=list)
 
 

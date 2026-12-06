@@ -1,26 +1,167 @@
-"""On-screen text: OCR on key frames, merged into time spans.
+"""On-screen text: OCR on key frames, cleaned and merged into time spans.
 
 Engine: RapidOCR (ONNX Runtime) with the PP-OCRv5 detector and the PP-OCRv5
 "eslav" recognizer, which reads Latin and Cyrillic in one pass. It installs
 from PyPI with no system packages and no API keys; models (~20 MB) are
-downloaded once into the user cache.
+downloaded once into the user cache. It runs on CUDA when the installed
+ONNX Runtime has the CUDA provider (``onnxruntime-gpu``), otherwise on CPU.
+
+Cleaning, in order:
+
+* word boxes on one row that sit next to each other become one line;
+* lines that carry no information (hex dumps, bare numbers, calendar grids)
+  and lines below the score threshold are dropped;
+* common recognizer confusions are fixed (Latin/Cyrillic look-alikes mixed
+  in one word, "OpenAl");
+* the same text on neighbouring frames becomes one span;
+* short-lived word groups at one height that match what is being said at
+  that moment (animated word-by-word subtitles) are joined into lines.
 """
 
 from __future__ import annotations
 
+import gc
+import logging
 import os
+import re
 from collections import Counter
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 from pathlib import Path
+from typing import NamedTuple
 
 from .report import Frame, OcrSpan
 from .segments import normalize
 
+log = logging.getLogger(__name__)
+
 ENGINE_NAME = "rapidocr/PP-OCRv5 eslav (Latin+Cyrillic)"
 MIN_SCORE = 0.6
+SHORT_MIN_SCORE = 0.8  # fragments of 3 characters or less ("нЦ", "OS") are mostly misreads below this
+SHORT_CHARS = 3
 SIMILARITY = 0.8
 MAX_GAP_FRAMES = 1  # a line may be missed by OCR on one frame and still continue
+ROW_JOIN_GAP = 1.0  # boxes on one row closer than this many line heights are one line
+
+CAPTION_MAX_FRAMES = 2  # a caption fragment is on screen for at most this many frames
+CAPTION_MAX_WORDS = 6
+CAPTION_SPEECH_SHARE = 0.6  # this share of its words must be said around that time
+CAPTION_SPEECH_SLACK_S = 1.5
+CAPTION_GAP_S = 2.0
+CAPTION_MAX_S = 10.0
+CAPTION_MAX_DY = 0.15  # in frame heights
+
+_UNITS = set("%$€£₽¥")
+_HEXISH = re.compile(r"[0-9A-Fa-f\-.:,]+")
+
+# Latin and Cyrillic letters that look alike. The recognizer reads both
+# scripts and sometimes mixes them inside one word ("mлн", "ilуаsut").
+_LAT_TO_CYR = dict(zip("aceopxykmnABCEHKMOPTXY", "асеорхукмпАВСЕНКМОРТХУ"))
+_CYR_TO_LAT = {c: lat for lat, c in _LAT_TO_CYR.items()}
+
+
+class Line(NamedTuple):
+    """One line read on a frame. `y` is its vertical center in frame heights."""
+
+    text: str
+    score: float
+    y: float | None = None
+
+
+def is_low_information(text: str) -> bool:
+    """True for lines that tell a reader nothing: hex dumps, bare numbers, grids of short tokens."""
+    if not any(not c.isspace() for c in text):
+        return True
+    tokens = text.split()
+    if not any(c.isalpha() for c in text):
+        return not any(c in _UNITS for c in text)  # "26,2 %" and "11.27%" say something
+    if len(tokens) >= 4:
+        hexish = [t for t in tokens if _HEXISH.fullmatch(t)]
+        with_digits = [t for t in tokens if any(c.isdigit() for c in t)]
+        if len(hexish) >= 0.6 * len(tokens) and len(with_digits) >= len(tokens) / 3:
+            return True
+    return len(tokens) >= 3 and all(len(t) <= 2 for t in tokens)
+
+
+def _script(ch: str) -> str | None:
+    if not ch.isalpha():
+        return None
+    if "a" <= ch.lower() <= "z":
+        return "lat"
+    if "а" <= ch.lower() <= "я" or ch in "ёЁ":
+        return "cyr"
+    return None
+
+
+def _fix_word(word: str) -> str:
+    scripts = {_script(c) for c in word} - {None}
+    if scripts != {"lat", "cyr"}:
+        return word
+    # Letters with no look-alike in the other script decide which one is real.
+    lat_only = any(_script(c) == "lat" and c not in _LAT_TO_CYR for c in word)
+    cyr_only = any(_script(c) == "cyr" and c not in _CYR_TO_LAT for c in word)
+    if lat_only == cyr_only:
+        return word
+    table = _CYR_TO_LAT if lat_only else _LAT_TO_CYR
+    return "".join(table.get(c, c) for c in word)
+
+
+def fix_glyphs(text: str) -> str:
+    """Fix recognizer confusions that are safe to fix without a dictionary."""
+    text = re.sub(r"(?<=[a-z])Al\b", "AI", text)  # OpenAl -> OpenAI: "l" for "I" after a lowercase run
+    return re.sub(r"\S+", lambda m: _fix_word(m.group(0)), text)
+
+
+def choose_device(requested: str, providers: list[str]) -> str:
+    """OCR runs on CUDA when ONNX Runtime has the provider and the caller did not ask for CPU.
+
+    Unlike speech recognition, OCR never fails for lack of a GPU: the stock
+    ``onnxruntime`` package is CPU-only, and that is a normal setup.
+    """
+    return "cuda" if requested != "cpu" and "CUDAExecutionProvider" in providers else "cpu"
+
+
+def group_boxes(boxes: list[tuple[list, str, float]], width: int, height: int) -> list[Line]:
+    """Turn detector boxes into lines in reading order.
+
+    Boxes whose tops differ by less than half a line height are one row;
+    neighbours on a row closer than `ROW_JOIN_GAP` line heights are one line
+    (animated captions put every word in its own box).
+    """
+    items = []
+    for box, text, score in boxes:
+        xs, ys = [p[0] for p in box], [p[1] for p in box]
+        items.append((min(ys), min(xs), max(xs), max(ys) - min(ys), str(text).strip(), float(score)))
+    items.sort(key=lambda r: (r[0], r[1]))
+    rows: list[list] = []
+    for item in items:
+        if rows and abs(item[0] - rows[-1][0][0]) < max(4.0, item[3] / 2):
+            rows[-1].append(item)
+        else:
+            rows.append([item])
+    lines = []
+    for row in rows:
+        row.sort(key=lambda r: r[1])
+        group = [row[0]]
+        for item in row[1:]:
+            prev = group[-1]
+            if item[1] - prev[2] <= ROW_JOIN_GAP * max(item[3], prev[3]):
+                group.append(item)
+                continue
+            lines.append(_line(group, height))
+            group = [item]
+        lines.append(_line(group, height))
+    return lines
+
+
+def _line(group: list, height: int) -> Line:
+    top = min(g[0] for g in group)
+    bottom = max(g[0] + g[3] for g in group)
+    return Line(
+        text=" ".join(g[4] for g in group),
+        score=sum(g[5] for g in group) / len(group),
+        y=((top + bottom) / 2) / height if height else None,
+    )
 
 
 def _cache_dir() -> Path:
@@ -29,13 +170,20 @@ def _cache_dir() -> Path:
 
 
 class Engine:
-    def __init__(self) -> None:
+    def __init__(self, device: str = "auto") -> None:
+        import onnxruntime as ort
         from rapidocr import RapidOCR
         from rapidocr.utils.typings import LangDet, LangRec, ModelType, OCRVersion
 
         cache = _cache_dir()
         cache.mkdir(parents=True, exist_ok=True)
         v5 = OCRVersion.PPOCRV5
+        self.device = choose_device(device, ort.get_available_providers())
+        if self.device == "cuda" and hasattr(ort, "preload_dlls"):
+            try:  # CUDA/cuDNN from the nvidia-* pip packages, if that is how they were installed
+                ort.preload_dlls()
+            except Exception as exc:  # system libraries may still work
+                log.debug("onnxruntime.preload_dlls failed: %s", exc)
         self._ocr = RapidOCR(
             params={
                 "Global.log_level": "error",
@@ -46,29 +194,30 @@ class Engine:
                 "Rec.ocr_version": v5,
                 "Rec.lang_type": LangRec.ESLAV,
                 "Rec.model_type": ModelType.MOBILE,
+                "EngineConfig.onnxruntime.use_cuda": self.device == "cuda",
             }
         )
 
-    def read(self, image: str) -> list[tuple[str, float]]:
+    def check_device(self) -> str:
+        """The provider the detector session really got (ONNX Runtime may fall back to CPU)."""
+        try:
+            providers = self._ocr._load_det_model().session.session.get_providers()
+        except AttributeError:  # RapidOCR internals moved: trust the request
+            return self.device
+        self.device = "cuda" if providers and providers[0] == "CUDAExecutionProvider" else "cpu"
+        return self.device
+
+    def read(self, image: str) -> list[Line]:
         """Text lines in reading order (top to bottom, left to right)."""
-        result = self._ocr(image)
+        import cv2
+
+        img = cv2.imread(image)
+        if img is None:
+            return []
+        result = self._ocr(img)
         if result.txts is None or result.boxes is None:
             return []
-        lines = []
-        for box, text, score in zip(result.boxes, result.txts, result.scores):
-            top = min(p[1] for p in box)
-            left = min(p[0] for p in box)
-            height = max(p[1] for p in box) - top
-            lines.append((top, left, height, str(text).strip(), float(score)))
-        # Same row if tops differ by less than half a line height.
-        lines.sort(key=lambda r: (r[0], r[1]))
-        rows: list[list] = []
-        for line in lines:
-            if rows and abs(line[0] - rows[-1][0][0]) < max(4.0, line[2] / 2):
-                rows[-1].append(line)
-            else:
-                rows.append([line])
-        return [(text, score) for row in rows for (_, _, _, text, score) in sorted(row, key=lambda r: r[1])]
+        return group_boxes(list(zip(result.boxes, result.txts, result.scores)), width=img.shape[1], height=img.shape[0])
 
 
 @dataclass
@@ -79,16 +228,25 @@ class _Open:
     last_index: int
     variants: Counter = field(default_factory=Counter)
     scores: list[float] = field(default_factory=list)
+    ys: list[float] = field(default_factory=list)
     frames: int = 0
 
 
-def merge(observations: list[tuple[float, list[tuple[str, float]]]], similarity: float = SIMILARITY, max_gap_frames: int = MAX_GAP_FRAMES, min_score: float = MIN_SCORE) -> list[OcrSpan]:
+def merge(
+    observations: list[tuple[float, list]],
+    similarity: float = SIMILARITY,
+    max_gap_frames: int = MAX_GAP_FRAMES,
+    min_score: float = MIN_SCORE,
+    speech: list[tuple[float, float, str]] | None = None,
+) -> list[OcrSpan]:
     """Merge per-frame OCR lines into spans of time a text stays on screen.
 
-    `observations` is one (time, [(line, score), ...]) entry per frame, in
-    time order, including frames where nothing was read. A line continues a
-    span if its normalized text is similar enough and the span was seen on
-    one of the last `max_gap_frames + 1` frames.
+    `observations` is one (time, [Line or (text, score), ...]) entry per
+    frame, in time order, including frames where nothing was read. A line
+    continues a span if its normalized text is similar enough and the span
+    was seen on one of the last `max_gap_frames + 1` frames. `speech` is
+    (start, end, text) of trusted speech; with it, animated word-by-word
+    captions are joined into lines.
     """
     open_spans: list[_Open] = []
     closed: list[_Open] = []
@@ -97,9 +255,12 @@ def merge(observations: list[tuple[float, list[tuple[str, float]]]], similarity:
         for span in open_spans:
             (still_open if index - span.last_index <= max_gap_frames + 1 else closed).append(span)
         open_spans = still_open
-        for text, score in lines:
+        for line in lines:
+            line = Line(*line)
+            text = fix_glyphs(line.text)
             norm = normalize(text)
-            if score < min_score or len(norm.replace(" ", "")) < 2:
+            chars = len(norm.replace(" ", ""))
+            if chars < 2 or line.score < (SHORT_MIN_SCORE if chars <= SHORT_CHARS else min_score) or is_low_information(text):
                 continue
             match = None
             for span in open_spans:
@@ -111,21 +272,99 @@ def merge(observations: list[tuple[float, list[tuple[str, float]]]], similarity:
                 open_spans.append(match)
             match.end, match.last_index = t, index
             match.variants[text] += 1
-            match.scores.append(score)
+            match.scores.append(line.score)
+            if line.y is not None:
+                match.ys.append(line.y)
             match.frames += 1
     closed.extend(open_spans)
     spans = []
     for s in closed:
         text = max(s.variants.items(), key=lambda kv: (kv[1], len(kv[0])))[0]
-        spans.append(OcrSpan(start=round(s.start, 2), end=round(s.end, 2), text=text, confidence=round(sum(s.scores) / len(s.scores), 3), frames=s.frames))
-    return sorted(spans, key=lambda s: (s.start, s.end))
+        span = OcrSpan(start=round(s.start, 2), end=round(s.end, 2), text=text, confidence=round(sum(s.scores) / len(s.scores), 3), frames=s.frames)
+        spans.append((span, sum(s.ys) / len(s.ys) if s.ys else None))
+    spans.sort(key=lambda p: (p[0].start, p[0].end))
+    if speech:
+        return _join_captions(spans, speech)
+    return [span for span, _ in spans]
 
 
 def _similar(a: str, b: str, threshold: float) -> bool:
     return a == b or SequenceMatcher(None, a, b).ratio() >= threshold
 
 
-def read_frames(frames: list[Frame]) -> list[OcrSpan]:
-    engine = Engine()
-    observations = [(f.t, engine.read(f.path)) for f in sorted(frames, key=lambda f: f.t)]
-    return merge(observations)
+def _words_match(word: str, said: set[str]) -> bool:
+    if word in said:
+        return True
+    return len(word) >= 4 and any(len(s) >= 4 and s[:4] == word[:4] for s in said)
+
+
+def _is_caption(span: OcrSpan, speech: list[tuple[float, float, str]]) -> bool:
+    words = normalize(span.text).split()
+    if span.frames > CAPTION_MAX_FRAMES or not words or len(words) > CAPTION_MAX_WORDS:
+        return False
+    said = {w for s, e, txt in speech if s <= span.end + CAPTION_SPEECH_SLACK_S and e >= span.start - CAPTION_SPEECH_SLACK_S for w in normalize(txt).split()}
+    return sum(_words_match(w, said) for w in words) >= CAPTION_SPEECH_SHARE * len(words)
+
+
+def _append_words(text: str, more: str) -> str:
+    """Append `more`, dropping the words it repeats from the end of `text`."""
+    have, add = normalize(text).split(), more.split()
+    for k in range(min(len(have), len(add)), 0, -1):
+        if have[-k:] == normalize(" ".join(add[:k])).split():
+            return " ".join([text, *add[k:]])
+    return f"{text} {more}"
+
+
+def _join_captions(spans: list[tuple[OcrSpan, float | None]], speech: list[tuple[float, float, str]]) -> list[OcrSpan]:
+    out: list[OcrSpan] = []
+    group: list[tuple[OcrSpan, float]] = []
+
+    def flush() -> None:
+        starts = Counter(s.start for s, _ in group)
+        if len(starts) < 2 or max(starts.values()) > 2:
+            # Lines that all appear on one frame, or many lines per frame, are a
+            # slide or a list read aloud, not a caption revealed word by word.
+            out.extend(s for s, _ in group)
+        else:
+            members = sorted(group, key=lambda p: (p[0].start, p[1]))
+            text = members[0][0].text
+            for prev, (span, _) in zip(members, members[1:]):
+                # Animated captions often repeat the last words on the next frame.
+                text = _append_words(text, span.text) if span.start != prev[0].start else f"{text} {span.text}"
+            n = sum(s.frames for s, _ in members)
+            out.append(
+                OcrSpan(
+                    start=min(s.start for s, _ in members),
+                    end=max(s.end for s, _ in members),
+                    text=text,
+                    confidence=round(sum(s.confidence * s.frames for s, _ in members) / n, 3),
+                    frames=len({t for s, _ in members for t in (s.start, s.end)}),
+                    parts=len(members),
+                )
+            )
+        group.clear()
+
+    for span, y in spans:
+        if y is None or not _is_caption(span, speech):
+            out.append(span)
+            continue
+        if group:
+            first, last = group[0][0], max(s.end for s, _ in group)
+            if span.start - last > CAPTION_GAP_S or span.end - first.start > CAPTION_MAX_S or abs(y - group[-1][1]) > CAPTION_MAX_DY:
+                flush()
+        group.append((span, y))
+    flush()
+    return sorted(out, key=lambda s: (s.start, s.end))
+
+
+def read_frames(frames: list[Frame], speech: list[tuple[float, float, str]] | None = None, device: str = "auto") -> tuple[list[OcrSpan], str]:
+    """OCR every frame; returns the spans and the device OCR really ran on."""
+    engine = Engine(device)
+    try:
+        used = engine.check_device()
+        observations = [(f.t, engine.read(f.path)) for f in sorted(frames, key=lambda f: f.t)]
+    finally:
+        # The GPU is shared: give the memory back as soon as we are done.
+        del engine
+        gc.collect()
+    return merge(observations, speech=speech), used

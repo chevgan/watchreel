@@ -79,7 +79,7 @@ def test_cli_writes_report_files(tmp_path, capsys):
     assert main([str(video), "--out", str(out), "--no-ocr", "--format", "md", "-q"]) == 0
     assert capsys.readouterr().out.startswith("# ")
     data = json.loads((out / "report.json").read_text(encoding="utf-8"))
-    assert data["schema_version"] == "0.1"
+    assert data["schema_version"] == "0.2"
     assert (out / "report.md").is_file()
 
 

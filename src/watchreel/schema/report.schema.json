@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:watchreel:report:0.1",
+  "$id": "urn:watchreel:report:0.2",
   "title": "watchreel report",
   "description": "Structured analysis of one video: metadata, honest transcript, audio classes, key frames and on-screen text. Times are seconds from the start of the video.",
   "type": "object",
@@ -36,7 +36,7 @@
     }
   },
   "properties": {
-    "schema_version": {"const": "0.1"},
+    "schema_version": {"const": "0.2"},
     "source": {
       "type": "object",
       "required": ["input", "kind", "media_path"],
@@ -132,22 +132,24 @@
     },
     "ocr": {
       "type": "object",
-      "required": ["engine", "items"],
+      "required": ["engine", "device", "items"],
       "additionalProperties": false,
       "properties": {
         "engine": {"type": ["string", "null"]},
+        "device": {"enum": ["cuda", "cpu", null], "description": "Where OCR ran: CUDA when onnxruntime-gpu is installed and works, else CPU."},
         "items": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["start", "end", "text", "confidence", "frames"],
+            "required": ["start", "end", "text", "confidence", "frames", "parts"],
             "additionalProperties": false,
             "properties": {
               "start": {"$ref": "#/$defs/seconds"},
               "end": {"$ref": "#/$defs/seconds"},
               "text": {"type": "string"},
               "confidence": {"$ref": "#/$defs/prob"},
-              "frames": {"type": "integer", "minimum": 1}
+              "frames": {"type": "integer", "minimum": 1},
+              "parts": {"type": "integer", "minimum": 1, "description": "1 for text read as is. More than 1: a caption line joined from this many short word fragments that appeared one after another while the same words were spoken (animated word-by-word subtitles)."}
             }
           }
         }

@@ -45,7 +45,9 @@ def analyze(
             ``./watchreel-out/<slug>``.
         cookies_file: Netscape cookies file for sites that need a login.
             Never read implicitly, never written to.
-        device: ``auto`` (CUDA if CTranslate2 sees a GPU), ``cuda`` or ``cpu``.
+        device: ``auto`` (CUDA when available), ``cuda`` or ``cpu``. Speech
+            recognition fails on ``cuda`` without a GPU; OCR then quietly
+            uses the CPU.
         model: faster-whisper model name or path. Default depends on device.
         ocr: read on-screen text from key frames.
         frames: keep key frames as files in the report.
@@ -141,7 +143,9 @@ def analyze(
             from . import ocr as ocr_mod
 
             t = time.monotonic()
-            ocr_report = Ocr(engine=ocr_mod.ENGINE_NAME, items=ocr_mod.read_frames(items))
+            said = [(s.start, s.end, s.text) for s in transcript.segments if s.cls == "speech" and not s.suspect]
+            spans, ocr_device = ocr_mod.read_frames(items, speech=said, device=device)
+            ocr_report = Ocr(engine=ocr_mod.ENGINE_NAME, device=ocr_device, items=spans)
             timings["ocr"] = _since(t)
         if not frames:
             shutil.rmtree(frame_dir, ignore_errors=True)

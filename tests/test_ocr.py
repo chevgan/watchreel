@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from watchreel.ocr import merge
+from watchreel.ocr import Line, choose_device, fix_glyphs, group_boxes, is_low_information, merge
 
 
 def test_repeated_text_merges_into_one_span():
@@ -48,6 +48,139 @@ def test_low_score_and_single_chars_dropped():
     assert [s.text for s in merge(obs)] == ["ok text"]
 
 
+def test_short_fragments_need_higher_score():
+    obs = [(0.0, [("нЦ", 0.66), ("OS", 0.67), ("UK", 0.9), ("professor", 0.63)])]
+    assert [s.text for s in merge(obs)] == ["UK", "professor"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "00 00 00 00 50",
+        "a4 5b 2b 2b b7 5b 27 2b 99 5a 2b 2b da 0b 21 2a",
+        "E9 02 09 T9 22 29 19 22 02 02 E2 69 99 h5 12 02",
+        "0 00 0000G00600 00 00-00 -00 00-00 00 00-00",
+        "10 11 12 13 14 15 16 17",
+        "2007",
+        "19.7",
+        "14:50",
+        "Cp C6 Bc",
+    ],
+)
+def test_low_information_lines(text):
+    assert is_low_information(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Is the UK going",
+        "11.27%",
+        "44 млн $",
+        "Posted on 05.12.2026",
+        "GTX580",
+        "def spam():",
+        "be",
+        "8 декабря 1986 · Нижний Новгород",
+        "my_list = [1,2,3]",
+    ],
+)
+def test_informative_lines_kept(text):
+    assert not is_low_information(text)
+
+
+def test_hex_dump_dropped_before_merging():
+    obs = [(0.0, [("00 00 00 00 ff ff 00 00 68 00", 0.9), ("Transparency", 0.95)])]
+    assert [s.text for s in merge(obs)] == ["Transparency"]
+
+
+@pytest.mark.parametrize(
+    ("raw", "fixed"),
+    [
+        ("OpenAl ·2015", "OpenAI ·2015"),
+        ("коллегам в OpenAl", "коллегам в OpenAI"),
+        ("1 mлн $", "1 млн $"),
+        ("TechCrunch, anpeль 2025", "TechCrunch, апрель 2025"),
+        ("@ilуаsut", "@ilyasut"),
+        ("Al Gore", "Al Gore"),
+        ("Илья Суцкевер", "Илья Суцкевер"),
+        ("Claude Code", "Claude Code"),
+    ],
+)
+def test_fix_glyphs(raw, fixed):
+    assert fix_glyphs(raw) == fixed
+
+
+def test_boxes_on_one_row_join_into_a_line():
+    # Word-by-word captions: each word is its own box on the same row.
+    boxes = [
+        ([[100, 500], [160, 500], [160, 540], [100, 540]], "Is", 0.9),
+        ([[175, 502], [240, 502], [240, 541], [175, 541]], "the", 0.9),
+        ([[255, 500], [300, 500], [300, 540], [255, 540]], "UK", 0.8),
+        ([[100, 560], [200, 560], [200, 600], [100, 600]], "going", 0.9),
+        ([[600, 500], [700, 500], [700, 540], [600, 540]], "LIVE", 0.9),  # far right: separate
+    ]
+    lines = group_boxes(boxes, width=720, height=1280)
+    assert [ln.text for ln in lines] == ["Is the UK", "LIVE", "going"]
+    assert lines[0].score == pytest.approx(0.867, abs=0.001)
+    assert 0.39 < lines[0].y < 0.41
+
+
+def test_word_captions_matching_speech_join_into_lines():
+    # One word group per frame, at the same height, while the speaker says them.
+    obs = [
+        (0.0, [Line("BBC WEATHER", 0.9, 0.05)]),
+        (1.0, [Line("BBC WEATHER", 0.9, 0.05), Line("range of", 0.9, 0.7)]),
+        (2.0, [Line("supercomputer", 0.9, 0.7)]),
+        (3.0, [Line("output from", 0.9, 0.72)]),
+        (4.0, [Line("various", 0.9, 0.7)]),
+        (9.0, [Line("Met Office", 0.9, 0.7)]),
+    ]
+    speech = [(0.5, 5.0, "A range of supercomputer output from various agencies"), (8.5, 10.0, "like the Met Office")]
+    spans = merge(obs, speech=speech)
+    got = [(s.text, s.start, s.end, s.parts) for s in spans]
+    assert ("range of supercomputer output from various", 1.0, 4.0, 4) in got
+    assert ("BBC WEATHER", 0.0, 1.0, 1) in got
+    assert ("Met Office", 9.0, 9.0, 1) in got  # too far from the previous words
+    assert len(got) == 3
+
+
+def test_overlay_text_not_in_speech_is_not_joined():
+    obs = [
+        (10.0, [Line("EN ALIG", 0.9, 0.5)]),
+        (12.0, [Line("Илью играет Юра Борисов", 0.95, 0.5)]),
+    ]
+    speech = [(11.0, 14.0, "В январе про него выходит фильм, Илью играет Юра Борисов.")]
+    assert [s.text for s in merge(obs, speech=speech)] == ["EN ALIG", "Илью играет Юра Борисов"]
+
+
+def test_slide_read_aloud_is_not_joined():
+    # Several lines on the same frames, all spoken: a list on a slide, not a caption.
+    lines = ["Simple is better than complex.", "Complex is better than complicated.", "Flat is better than nested."]
+    obs = [(40.0, [Line(t, 0.99, 0.4 + 0.05 * i) for i, t in enumerate(lines)]), (44.0, [Line(t, 0.99, 0.4 + 0.05 * i) for i, t in enumerate(lines)])]
+    speech = [(39.0, 46.0, "simple is better than complex complex is better than complicated flat is better than nested")]
+    assert sorted(s.text for s in merge(obs, speech=speech)) == sorted(lines)
+
+
+def test_repeated_words_of_an_animated_caption_are_not_doubled():
+    obs = [
+        (0.0, [Line("Well,", 0.9, 0.7)]),
+        (1.0, [Line("Well, maybe", 0.9, 0.7)]),
+        (2.0, [Line("maybe not just yet.", 0.9, 0.7)]),
+    ]
+    speech = [(0.0, 3.0, "Well, maybe not just yet.")]
+    assert [s.text for s in merge(obs, speech=speech)] == ["Well, maybe not just yet."]
+
+
+def test_ocr_device_choice():
+    cuda = ["CUDAExecutionProvider", "CPUExecutionProvider"]
+    assert choose_device("auto", cuda) == "cuda"
+    assert choose_device("cuda", cuda) == "cuda"
+    assert choose_device("cpu", cuda) == "cpu"
+    assert choose_device("auto", ["CPUExecutionProvider"]) == "cpu"
+    assert choose_device("cuda", ["CPUExecutionProvider"]) == "cpu"  # OCR never fails for lack of a GPU
+
+
 def _font() -> str | None:
     for path in ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/Library/Fonts/Arial Unicode.ttf", "C:/Windows/Fonts/arial.ttf"):
         if Path(path).exists():
@@ -87,7 +220,8 @@ def test_cyrillic_and_latin_on_screen_text(tmp_path):
         check=True,
     )
     frames = extract(video, tmp_path / "frames", duration=8.0, max_frames=8)
-    spans = read_frames(frames)
+    spans, device = read_frames(frames)
+    assert device in ("cuda", "cpu")
     texts = {s.text: s for s in spans}
     assert "Привет, мир!" in texts and "Claude Code" in texts
     assert texts["Привет, мир!"].start < 1.0 and 3.0 <= texts["Привет, мир!"].end < 4.0
