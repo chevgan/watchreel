@@ -22,3 +22,6 @@ bench/work/
 *.png
 cookies*.txt
 *cookies*
+
+# Brand images are the only pictures tracked in git
+!assets/*.png

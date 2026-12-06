@@ -1,4 +1,11 @@
-# watchreel
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/watchreel-on-dark.svg">
+    <img alt="watchreel" src="assets/watchreel-on-light.svg" width="368">
+  </picture>
+</h1>
+
+<p align="center"><b>Let your AI agent actually watch the video.</b></p>
 
 <!-- mcp-name: io.github.chevgan/watchreel -->
 
