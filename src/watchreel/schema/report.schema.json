@@ -205,7 +205,7 @@
                 "properties": {
                   "t": {"$ref": "#/$defs/seconds"},
                   "source": {"enum": ["speech", "text"]},
-                  "kind": {"enum": ["comment", "code_word", "follow", "subscribe", "like", "link", "save", "share", "dm"]},
+                  "kind": {"enum": ["comment", "code_word", "follow", "subscribe", "like", "link", "save", "share", "dm", "channel"]},
                   "phrase": {"type": "string"},
                   "code_word": {"type": ["string", "null"], "description": "The quoted or all-caps word the viewer is asked to type."},
                   "in_ending": {"type": "boolean"}

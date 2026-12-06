@@ -108,6 +108,21 @@ def test_ending_window_and_loop():
         ("Comment guide below and I'll DM you", "code_word", "guide"),
         ("Ссылка в профиле", "link", None),
         ("Сохрани, чтобы не потерять", "save", None),
+        # Endings of real reels that v0.3 missed.
+        ("Хочешь делать такие ролики - залетай в чёрный ящик.", "channel", None),
+        ("Want to make videos like this? Everything I use is on my Telegram. Link in bio.", "channel", None),
+        ("Want to make videos like this? Everything I use is on my Telegram. Link in bio.", "link", None),
+        ("Заходи в мой телеграм, там все промпты", "channel", None),
+        ("Переходи в телеграм-канал, ссылка в описании", "channel", None),
+        ("Все промпты лежат в моём телеграме", "channel", None),
+        ("Подробности в нашем закрытом канале", "channel", None),
+        ("Вступай в клуб, пока открыт набор", "channel", None),
+        ("Join my Discord for the templates", "channel", None),
+        ("Join us on Telegram", "channel", None),
+        ("All the prompts are in my newsletter", "channel", None),
+        ("Head over to my channel for part two", "channel", None),
+        ("Переходи по ссылке в профиле", "link", None),
+        ("Подписывайся на мой канал", "subscribe", None),
     ],
 )
 def test_cta_phrases(text, kind, code_word):
@@ -115,7 +130,28 @@ def test_cta_phrases(text, kind, code_word):
     assert any(k == kind and w == code_word for k, _, w in found), found
 
 
-@pytest.mark.parametrize("text", ["We follow the data.", "Это подписание договора было в 2019", "The comet passed by"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "We follow the data.",
+        "Это подписание договора было в 2019",
+        "The comet passed by",
+        # Instructions and plain speech that use the same verbs and nouns.
+        "Заходи в настройки телеграма и включи тёмную тему",
+        "Переходи к следующему шагу",
+        "Он вступил в партию в 1990 году",
+        "Потом заходи в браузер и открывай сайт",
+        "Я рассказывал об этом в канале на прошлой неделе",
+        "Все мы были в моём возрасте",
+        "I joined the army at eighteen",
+        "Welcome, join the club",
+        "We need to join the tables first",
+        "Everything is on the table",
+        "All the code is in my head",
+        "Go to settings and turn it off",
+        "The channel is two meters deep",
+    ],
+)
 def test_cta_ignores_plain_text(text):
     assert find_cta(text) == []
 

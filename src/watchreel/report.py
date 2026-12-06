@@ -121,7 +121,7 @@ class Hook(ReelWindow):
 class Cta:
     t: float
     source: str  # speech | text
-    kind: str  # comment | code_word | follow | subscribe | like | link | save | share | dm
+    kind: str  # comment | code_word | follow | subscribe | like | link | save | share | dm | channel
     phrase: str
     code_word: str | None = None
     in_ending: bool = False

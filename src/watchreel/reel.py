@@ -21,15 +21,30 @@ WORD_CAPTION_MIN_FRAGMENTS = 5
 LOOP_SIMILARITY = 0.9
 
 # Matched on casefolded text with "ё" as "е".
+_CHANNEL_RU = r"(телеграм\w*|телег\w*|тг|канал\w*|чат\w*|клуб\w*|сообществ\w*|комьюнити|бот\w*|групп\w*|приват\w*|дискорд\w*|telegram|discord|youtube)\b"
+_CHANNEL_EN = r"(telegram|discord|channel|community|club|newsletter|patreon|server|group|chat|substack|website|site|blog|github)\b"
+_MY_RU = r"((мой|мою|мое|моем|моего|наш|нашу|наше|нашем|нашего|закрыт\w*|приватн\w*|бесплатн\w*)\s+)?"  # "заходи в мой телеграм", not "в настройки телеграма"
 _CTA = [
     ("comment", r"\bcomment\b|\bin the comments\b|\bкомментари|\bв комменты\b|\bкоммент\b"),
     ("follow", r"\bfollow (me|us|for|along)\b|\bhit (the )?follow\b"),
     ("subscribe", r"\bsubscribe\b|\bподпиш(ись|итесь)\b|\bподписыва(йся|йтесь)\b|\bподписаться\b"),
     ("like", r"\blike (and|&) (subscribe|follow)\b|\bставь(те)? лайк|\bлайкни"),
-    ("link", r"\blink in (my |the )?(bio|description|profile)\b|\bссылк\w* (в|во) (профиле|шапке|описании|био|bio)\b"),
+    ("link", r"\blink in (my |the )?(bio|description|profile)\b|\bссылк\w* (в|во) (профиле|шапке|описании|био|bio)\b|\b(переходи|переходите|жми|жмите)\s+(по|на)\s+ссылк"),
     ("save", r"\bsave (this|it) (for|to)\b|\bсохрани(те)?\b"),
     ("share", r"\bshare (this|it) with\b|\bподелись\b|\bподелитесь\b|\bотправь(те)? (это |этот ролик )?(другу|подруге|друзьям)\b"),
     ("dm", r"\bdm me\b|\bsend me a dm\b|\bв директ\b|\bв личк"),
+    # Go to or join a channel, chat or community: "залетай в чёрный ящик", "заходи в мой телеграм",
+    # "всё лежит в моём канале", "join my Discord", "everything I use is on my Telegram".
+    # Plain "заходи в настройки" or "переходи к следующему шагу" is an instruction, not a call to action:
+    # those verbs count only before a channel word.
+    ("channel", (
+        r"\b(залетай|залетайте|врывайся|врывайтесь|вступай|вступайте|присоединяйся|присоединяйтесь)\s+(в|во|на|к)\b"
+        rf"|\b(заходи|заходите|переходи|переходите|приходи|приходите|подключайся|подключайтесь)\s+(в|на|к)\s+{_MY_RU}{_CHANNEL_RU}"
+        rf"|\b(все|ссылк\w*|промпт\w*|шаблон\w*|материал\w*|подробност\w*|гайд\w*|исходник\w*)\b[^.!?]{{0,40}}?\b(в|на)\s+(моем|нашем)\s+{_MY_RU}{_CHANNEL_RU}"
+        rf"|\bjoin\s+(my|our)\s+(\w+\s+)?{_CHANNEL_EN}|\bjoin\s+(me|us)\s+(on|in)\b"
+        rf"|\b(everything|all|links?|prompts?|code|templates?|resources|details)\b[^.!?]{{0,40}}?\b(is|are)\s+(on|in)\s+(my|our)\s+(\w+\s+)?{_CHANNEL_EN}"
+        rf"|\b(go|head)( over)? to (my|our)\s+(\w+\s+)?{_CHANNEL_EN}"
+    )),
 ]
 _CTA_RE = [(kind, re.compile(rx)) for kind, rx in _CTA]
 # "Comment GUIDE", "напиши «ИИ»", "пиши кодовое слово БОТ": a quoted or all-caps word after the verb.
