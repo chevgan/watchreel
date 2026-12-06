@@ -26,7 +26,7 @@ Numbers from [the open benchmark](bench/README.md): one command, synthetic and o
 
 ## What an agent gets
 
-A 56-second short from VOA Learning English, with `--mode reel`. Real output of watchreel 0.4.2, shortened where marked `…`:
+A 56-second short from VOA Learning English, with `--mode reel`. Real output of watchreel 0.4.3, shortened where marked `…`:
 
 ```console
 $ watchreel https://www.youtube.com/shorts/V8bavr7_k8A --mode reel --format md --out out
@@ -43,7 +43,7 @@ https://www.youtube.com/watch?v=V8bavr7_k8A
 **Audio:** speech 93% · music 2% · silence 5%
 
 ## Reel
-- **Duration:** 0:56 · loops: unknown
+- **Duration:** 0:56 · loops: no (first/last frame similarity 0.763)
 - **Hook (0:00–0:03):** speech: [0:00–0:02] Welcome to English in a Minute. [0:02–0:06] Dogs, like most animals, need sleep. · on-screen text: Welcome to English in a Minute! | ENGLISH | VOA English in a Minute: | LEARNING | LET SLEEPING DOGS LIE · first frame: out/frames/frame_001_00000.100s.jpg
 - **Cuts:** 7 (1.25 per 10 s) at 2.2s, 11.5s, 15.8s, 18.0s, 34.8s, 47.8s, 53.2s
 - **Speech pace:** 135.4 words/min (125 words)
@@ -57,9 +57,12 @@ https://www.youtube.com/watch?v=V8bavr7_k8A
 
 ## On-screen text (rapidocr/PP-OCRv5 eslav (Latin+Cyrillic), on cpu)
 [0:00–0:02] Welcome to English in a Minute!
+[0:00–0:48] ENGLISH
 [0:00–0:55] VOA English in a Minute: | LEARNING | LET SLEEPING DOGS LIE
+…
 [0:14] My friend Rick is so upset with me.
 [0:16–0:17] Why? What did you do?
+…
 [0:22–0:26] (caption) by a lot. Some people just hate to lose. I know,
 …
 
@@ -67,7 +70,7 @@ https://www.youtube.com/watch?v=V8bavr7_k8A
 0:00 frame_001_00000.100s.jpg · 0:02 frame_002_00002.250s.jpg · 0:05 frame_003_00004.562s.jpg · …
 ```
 
-The agent reads this, opens frames when the question is about the picture, and gets the same facts as JSON in `report.json`. `loops: unknown` is a bug in 0.4.2: the loop check asks for a frame at the site's rounded duration, 56 s, which is past the end of this 55.7 s file, gets none, and says unknown rather than guessing.
+The agent reads this, opens frames when the question is about the picture, and gets the same facts as JSON in `report.json`.
 
 Video: [*English in a Minute: Let Sleeping Dogs Lie*](https://www.youtube.com/watch?v=V8bavr7_k8A) by [VOA Learning English](https://www.youtube.com/channel/UCKyTokYo0nK2OA-az-sDijA), licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) (YouTube's Creative Commons Attribution license). The frame strip above is four of watchreel's key frames, scaled and placed side by side.
 
@@ -98,6 +101,8 @@ The second line gives Claude Code the plugin: the MCP server and the skill. The 
 | `has_speech`, `warnings` | whether any trusted speech is left, and what the agent should tell the user |
 
 The command line, the MCP tools (`analyze_video`, `get_frames`, `get_transcript`), the Python API and how each decision is made are in [docs/reference.md](docs/reference.md).
+
+**Where the transcript comes from.** For a link, watchreel uses the platform's manual subtitles when they are in the video's original language; otherwise it transcribes the audio locally. The platform's automatic captions are only a fallback for when local recognition fails, and the report then says so in a warning. On 9 YouTube videos with manual subtitles, automatic captions had a 17.2 % word error rate, local recognition 12.4 % with large-v3 on a GPU and 17.3 % with the small model on a CPU; on a Russian short with English phrases the automatic captions were garbled and had none of the English. `--subtitles any` (MCP `subtitles="any"`) takes automatic captions before local recognition; `--subtitles off` (or `--no-subtitles`) always transcribes locally. [More in the reference](docs/reference.md#how-it-decides).
 
 ## Integrations
 
