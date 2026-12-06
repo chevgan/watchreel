@@ -20,6 +20,7 @@ FPS = 25
 AUDIO_BG = "color=c=0x203040:s=640x360:r=25"
 FLASH_COLOR = "0xFF00FF"
 GAP_S = 0.6  # silence between FLEURS utterances
+TRIM = "silenceremove=start_periods=1:start_threshold=-35dB"  # drop leading audio below -35 dB
 
 SOURCES = {
     "mandelbrot": "mandelbrot=s={s}:r=25:maxiter=200",
@@ -135,15 +136,20 @@ def make_audio(case: dict, out: Path, cache: Path, sources: dict) -> dict:
 
 
 def make_fleurs(case: dict, out: Path, cache: Path, sources: dict) -> dict:
-    wavs = fleurs_audio(sources["fleurs"], case["make"]["parts"], cache)
+    m = case["make"]
+    wavs = fleurs_audio(sources["fleurs"], m["parts"], cache)
+    gap = m.get("gap", GAP_S)
+    # "trim": cut the silence FLEURS leaves around each sentence, so with "gap": 0 one voice
+    # follows the other with no pause at all, as in an edited reel.
+    trim = f",{TRIM},areverse,{TRIM},areverse" if m.get("trim") else ""
     inputs, labels = [], []
     for i, w in enumerate(wavs):
         inputs += ["-i", str(w)]
         # Some FLEURS recordings are very quiet (three of the four English ones average -50 to -66 dBFS,
         # below what any video would be published at): every part is brought to the same loudness.
-        labels.append(f"[{i}:a]loudnorm=I=-23:TP=-2,aresample=16000,apad=pad_dur={GAP_S}[a{i}]")
+        labels.append(f"[{i}:a]loudnorm=I=-23:TP=-2,aresample=16000{trim},apad=pad_dur={gap}[a{i}]")
     graph = ";".join(labels) + ";" + "".join(f"[a{i}]" for i in range(len(wavs))) + f"concat=n={len(wavs)}:v=0:a=1[a]"
-    total = sum(wav_seconds(w) + GAP_S for w in wavs)
+    total = sum(wav_seconds(w) + gap for w in wavs)
     ffmpeg(*inputs, "-f", "lavfi", "-i", f"{AUDIO_BG}:d={total:.2f}", "-filter_complex", graph, "-map", f"{len(wavs)}:v", "-map", "[a]", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(out))
     return dict(case["truth"])
 
