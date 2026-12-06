@@ -138,8 +138,8 @@ async def analyze_video(
         device: speech recognition and OCR device.
         ocr: read on-screen text.
         ocr_cjk: also read Chinese and Japanese on screen (a second OCR
-            pass: OCR takes about twice as long). Use it when the video has
-            CJK text.
+            pass: OCR takes two to three times as long). Use it only when the
+            video shows CJK text: elsewhere it can read icons as characters.
         subtitles: use platform subtitles in the original language when present.
         max_frames: key frame budget.
         timeout_s: stop the analysis after this many seconds.

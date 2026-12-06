@@ -32,7 +32,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--format", choices=("json", "md"), default="json", help="what to print to stdout (default: json)")
     p.add_argument("--mode", choices=MODES, default="full", help="reel: add hook, cuts, pace, captions, CTA and loop facts for short vertical videos (default: full)")
     p.add_argument("--no-ocr", action="store_true", help="skip on-screen text recognition")
-    p.add_argument("--ocr-cjk", action="store_true", help="also read Chinese and Japanese on screen (a second OCR pass, about twice the OCR time)")
+    p.add_argument("--ocr-cjk", action="store_true", help="also read Chinese and Japanese on screen (a second OCR pass: two to three times the OCR time)")
     p.add_argument("--no-frames", action="store_true", help="do not keep key frames")
     p.add_argument("--no-subtitles", action="store_true", help="ignore platform subtitles, always transcribe locally")
     p.add_argument("--max-frames", type=int, default=DEFAULT_MAX_FRAMES, metavar="N", help=f"frame budget (default: {DEFAULT_MAX_FRAMES})")

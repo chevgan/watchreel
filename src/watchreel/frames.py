@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from itertools import pairwise
 from pathlib import Path
 
 from . import media
@@ -27,7 +28,7 @@ def brief_events(changes: list[tuple[float, float]], max_s: float = BRIEF_MAX_S,
     end of a flash only one frame long, so those are not found.
     """
     strong = sorted((t, s) for t, s in changes if s >= min_score)
-    return [(t1, min(s1, s2)) for (t1, s1), (t2, s2) in zip(strong, strong[1:]) if t2 - t1 <= max_s]
+    return [(t1, min(s1, s2)) for (t1, s1), (t2, s2) in pairwise(strong) if t2 - t1 <= max_s]
 
 
 def select_times(

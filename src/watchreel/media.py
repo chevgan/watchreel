@@ -101,9 +101,11 @@ def scene_changes(path: Path, threshold: float = 0.1, sample_fps: int = 4, frame
         [
             "ffmpeg", "-nostdin", "-hide_banner", "-nostats", "-v", "error", "-i", str(path),
             "-filter_complex",
-            "[0:v:0]scale=160:-2,split[a][b];"
-            f"[a]fps={sample_fps},select='gt(scene\\,{threshold})',metadata=mode=print:file=-[s];"
-            f"[b]select='gt(scene\\,{frame_threshold})',metadata=mode=add:key={_EVERY_FRAME}:value=1,metadata=mode=print:file=-[f]",
+            (
+                "[0:v:0]scale=160:-2,split[a][b];"
+                f"[a]fps={sample_fps},select='gt(scene\\,{threshold})',metadata=mode=print:file=-[s];"
+                f"[b]select='gt(scene\\,{frame_threshold})',metadata=mode=add:key={_EVERY_FRAME}:value=1,metadata=mode=print:file=-[f]"
+            ),
             "-map", "[s]", "-f", "null", "-", "-map", "[f]", "-f", "null", "-",
         ],
         "scene detection",

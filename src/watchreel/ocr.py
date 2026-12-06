@@ -404,7 +404,7 @@ def read_frames(frames: list[Frame], speech: list[tuple[float, float, str]] | No
     """OCR every frame; returns the spans and the device OCR really ran on.
 
     `cjk` adds a second pass with the PP-OCRv5 Chinese recognizer (Chinese,
-    Japanese), which roughly doubles OCR time.
+    Japanese), which makes OCR two to three times slower.
     If OCR fails on the GPU (driver too old, out of memory), it is run again on CPU.
     """
     try:

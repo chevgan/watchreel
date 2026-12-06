@@ -69,7 +69,8 @@ def analyze(
             pace, captions, CTA, loop) for short vertical videos.
         ocr_cjk: also read Chinese and Japanese on screen, with a second
             recognizer pass (PP-OCRv5 ch, a 17 MB model downloaded on first
-            use); OCR takes about twice as long.
+            use); OCR takes two to three times as long, and on videos without
+            CJK text it can read icons and patterns as Chinese characters.
     """
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}, got {mode!r}")

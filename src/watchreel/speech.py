@@ -181,9 +181,6 @@ def _transcribe(samples: np.ndarray, timeline: list[AudioRegion], model_name: st
             "phrases" if phrases else "windows", [(lang, round(prob, 2)) for lang, prob, _ in detections], primary, " (mixed)" if mixed else "",
         )
 
-        def run(audio: np.ndarray, **kw):
-            return model.transcribe(audio, task="transcribe", vad_filter=True, condition_on_previous_text=False, beam_size=5, **kw)
-
         if mixed and phrases:
             # Each run of phrases in one language is transcribed in that language:
             # multilingual mode picks one language per 30 s, which is the whole clip.
@@ -191,10 +188,10 @@ def _transcribe(samples: np.ndarray, timeline: list[AudioRegion], model_name: st
             usable = [(a, b, lang if prob >= PHRASE_MIN_PROB else None) for a, b, lang, prob in phrases]
             raw, info = [], None
             for a, b, lang in language_runs(usable, len(samples), major):
-                segments, info = run(samples[a:b], language=lang)
+                segments, info = _run(model, samples[a:b], language=lang)
                 raw += [_raw(s, a / SAMPLE_RATE) for s in segments]
         else:
-            segments, info = run(samples, language=None if mixed else primary, multilingual=mixed)
+            segments, info = _run(model, samples, language=None if mixed else primary, multilingual=mixed)
             raw = [_raw(s) for s in segments]
         if not languages and raw:
             languages = [Language(code=info.language, share=1.0)]
@@ -216,6 +213,10 @@ def _transcribe(samples: np.ndarray, timeline: list[AudioRegion], model_name: st
         # The GPU is shared: give the memory back as soon as we are done.
         del model
         gc.collect()
+
+
+def _run(model, audio: np.ndarray, **kw):
+    return model.transcribe(audio, task="transcribe", vad_filter=True, condition_on_previous_text=False, beam_size=5, **kw)
 
 
 def _raw(s, offset: float = 0.0) -> RawSegment:

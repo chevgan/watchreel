@@ -117,7 +117,9 @@ def test_large_bare_number_survives_merging():
 
 
 def test_cjk_pass_replaces_misreads_and_ignores_latin():
-    square = lambda x0, y0, x1, y1: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]  # noqa: E731
+    def square(x0, y0, x1, y1):
+        return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+
     eslav = [(square(100, 300, 700, 360), "]—", 0.55), (square(100, 50, 400, 90), "Quarterly report", 0.99)]
     ch = [(square(90, 290, 710, 370), "我们一起去公园散步", 1.0), (square(100, 50, 400, 90), "Quarterly report", 0.98), (square(0, 0, 10, 10), "风", 0.4)]
     texts = [t for _, t, _ in merge_cjk(eslav, ch)]
