@@ -331,6 +331,10 @@ A BBC News TikTok with `--mode reel`:
 
 On a clip with only music, the report says `**Speech:** NO SPEECH DETECTED`, and any text the recognizer produced is listed as `⚠ suspect (non_speech_audio)`.
 
+## Benchmark
+
+[`bench/`](bench/) is a small open benchmark run with one command (`uv run python -m bench`): invented speech on clips with no speech, non-English and language-switching speech, on-screen text in several scripts, short flashes between frames, and reel facts. It uses synthetic clips and openly licensed media, deterministic metrics and no LLM judges, and compares watchreel with bare faster-whisper and, where they run locally without API keys, mcp-video-analyzer and claude-video. Results, including where watchreel loses, are in [`bench/README.md`](bench/README.md).
+
 ## Tests
 
 ```bash
