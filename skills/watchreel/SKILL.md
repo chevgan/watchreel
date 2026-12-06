@@ -48,6 +48,7 @@ Use the MCP tools if they are available, otherwise the command line.
 watchreel "<url or path>" --format md --out ./watchreel-out/<short-name>
 watchreel "<url>" --mode reel --format md --out ./watchreel-out/<short-name>   # reels, TikToks, Shorts
 watchreel "<url>" --cookies <cookies.txt> ...   # only if the user gives a cookies file
+watchreel "<url>" --ocr-cjk ...   # the video shows Chinese or Japanese text (MCP: ocr_cjk=true)
 ```
 
 It prints the Markdown report and writes `report.md`, `report.json` and `frames/`

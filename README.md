@@ -13,8 +13,8 @@ Turn a video link or a local file into structured JSON and Markdown for LLMs and
 
 - **speech** with an honest label for every segment (speech / music / noise / silence) and a `suspect` flag on text the recognizer probably made up;
 - **language** detected from the audio, including videos that mix languages; never translated;
-- **on-screen text** (Latin and Cyrillic) merged into time spans, with animated word-by-word captions joined into lines;
-- **key frames** saved as files, picked at scene changes;
+- **on-screen text** (Latin and Cyrillic; Chinese and Japanese with `--ocr-cjk`) merged into time spans, with animated word-by-word captions joined into lines;
+- **key frames** saved as files, picked at scene changes and on flashes too short for the sampled frames;
 - **metadata**: platform, title, author, duration, date, views, likes;
 - **reel facts** (`--mode reel`): hook, cuts, speech pace, on-screen text share, word captions, ending, calls to action, loop.
 
@@ -53,7 +53,7 @@ watchreel https://www.instagram.com/reel/... --cookies cookies.txt
 ```
 
 ```
-watchreel <url|path> [--out DIR] [--format json|md] [--mode full|reel] [--no-ocr]
+watchreel <url|path> [--out DIR] [--format json|md] [--mode full|reel] [--no-ocr] [--ocr-cjk]
                     [--no-frames] [--no-subtitles] [--max-frames N] [--cookies FILE]
                     [--device auto|cuda|cpu] [--model NAME] [-q]
 watchreel --version
@@ -78,7 +78,7 @@ The report is printed to stdout and written to `report.json` and `report.md` in 
 
 | Tool | Returns |
 |---|---|
-| `analyze_video(source, mode="full"\|"reel", out_dir?, cookies?, device?, ocr?, subtitles?, max_frames?, timeout_s?)` | the Markdown summary and the path of `report.json` |
+| `analyze_video(source, mode="full"\|"reel", out_dir?, cookies?, device?, ocr?, ocr_cjk?, subtitles?, max_frames?, timeout_s?)` | the Markdown summary and the path of `report.json` |
 | `get_frames(report_path, timestamps? \| start?, end?, count?, max_side?)` | frames as images (MCP image content), at exact times or spread over a range, up to 12 per call |
 | `get_transcript(report_path, start?, end?)` | a stretch of the transcript, suspect text marked |
 
@@ -293,10 +293,10 @@ The JSON schema (version 0.2) is in [`src/watchreel/schema/report.schema.json`](
 ## How it decides
 
 - **Transcript source.** Platform subtitles are used only when they are in the video's *original* language: a manual track first, then the automatic (speech-recognized) track. Auto-translations are never used. On dubbed videos with several `-orig` tracks the original is taken from the original audio track. Otherwise the audio is transcribed locally. `transcript.source` says which one was used.
-- **Language.** Detected on up to six 30-second windows of real speech spread across the video. If the windows disagree, transcription runs in multilingual mode so each part keeps its own language (`mixed_language: true`).
+- **Language.** With up to two minutes of speech (reels, shorts, clips), detected on every spoken phrase (Silero VAD, phrases of at least 1 s, weighted by length and confidence). If at least two languages each hold 20 % or more, the report says `mixed_language: true` and each run of phrases is transcribed in its own language: a 30-second reel switching between Russian and English every sentence keeps both. Longer videos are checked on up to six 30-second windows of real speech spread across the video; if the windows disagree, transcription runs in faster-whisper's multilingual mode, which picks a language per 30 seconds.
 - **Honest speech.** The audio is split into speech / music / noise / silence from loudness, Silero VAD and spectral flatness. A segment is `suspect` when it sits on non-speech audio, loops, has a high compression ratio, matches a known recognizer artifact ("Субтитры сделал DimaTorzok", "Amara.org"), or shows two weak signals together (high `no_speech_prob`, low log-probability, a stock sign-off). `has_speech` is true only if some non-suspect speech remains.
-- **Frames.** Scene changes are scored at 4 fps; the strongest cuts are kept, then the largest gaps are filled. Clips shorter than 10 s are sampled every 0.5 s. Default budget: 40 frames (`--max-frames`).
-- **On-screen text.** [RapidOCR](https://github.com/RapidAI/RapidOCR) on ONNX Runtime with the PP-OCRv5 "eslav" recognizer, which reads Latin and Cyrillic in one pass and installs from PyPI without system packages. Word boxes on one row are joined into lines. Lines without information are dropped: hex dumps, bare numbers and calendar grids, rows of one- and two-character tokens, and fragments of up to 3 characters below a 0.8 score. Latin/Cyrillic look-alikes mixed inside one word are fixed. Short word groups that appear one after another at the same height while the same words are spoken are joined into caption lines (`parts` > 1).
+- **Frames.** One decoding pass scores scene changes twice: on frames sampled at 4 fps (for cuts and dissolves) and on every frame. A picture that appears and is gone again within 0.6 s (a flash, a very short shot) is a brief event; its first frame is kept first (`reason: "brief"`, up to a quarter of the budget). Then the strongest cuts are kept and the largest gaps are filled. Clips shorter than 10 s are sampled every 0.5 s. Default budget: 40 frames (`--max-frames`). A flash only one frame long is not found: ffmpeg's scene score does not see where it ends.
+- **On-screen text.** [RapidOCR](https://github.com/RapidAI/RapidOCR) on ONNX Runtime with the PP-OCRv5 "eslav" recognizer, which reads Latin and Cyrillic in one pass and installs from PyPI without system packages. Word boxes on one row are joined into lines. Lines without information are dropped: hex dumps, timers, bare numbers in small type and calendar grids, rows of one- and two-character tokens, and fragments of up to 3 characters below a 0.8 score; a number standing alone in large type (at least 5 % of the frame height) is kept. Latin/Cyrillic look-alikes mixed inside one word are fixed. Short word groups that appear one after another at the same height while the same words are spoken are joined into caption lines (`parts` > 1). `--ocr-cjk` (`ocr_cjk` in Python and MCP) adds a second pass with the PP-OCRv5 Chinese recognizer (Chinese and Japanese, a 17 MB model downloaded on first use); it is off by default because it is a whole second recognition pass, see [the benchmark](bench/README.md#where-watchreel-loses) for its cost.
 - **Cookies.** yt-dlp is used through its Python API, which does not read yt-dlp config files. Cookies are only used when you pass `--cookies`, and the file is never written back.
 
 ## Example output (`--format md`, shortened)
