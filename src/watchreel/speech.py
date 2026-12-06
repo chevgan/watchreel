@@ -1,10 +1,13 @@
 """Local speech recognition with faster-whisper.
 
-The language is never forced from outside: it is detected on several
-windows of actual speech spread over the video. If those windows disagree
-(a talk that switches between Russian and English), transcription runs in
-faster-whisper's multilingual mode so each part keeps its own language.
-Nothing is ever translated.
+The language is never forced from outside. With up to two minutes of speech
+(reels, shorts, clips) it is detected on every spoken phrase, so a clip that
+switches between Russian and English every sentence is seen as mixed, and
+each run of phrases in one language is transcribed in that language. Longer
+videos are checked on several 30-second windows of speech spread over the
+video; if those disagree, transcription runs in faster-whisper's
+multilingual mode, which picks the language per 30 seconds. Nothing is ever
+translated.
 """
 
 from __future__ import annotations
@@ -27,6 +30,11 @@ COMPUTE_TYPES = {"cuda": "float16", "cpu": "int8"}
 DETECT_WINDOW_S = 30.0
 DETECT_WINDOWS = 6
 MIXED_SHARE = 0.2
+# Up to this much speech, the language is detected per phrase rather than per
+# 30 s window: a 30 s clip is one window, and one window has one language.
+PHRASE_SPEECH_S = 120.0
+PHRASE_MIN_S = 1.0  # shorter phrases are too short to tell the language reliably
+PHRASE_MIN_PROB = 0.5  # a phrase counts for its language only above this probability
 
 
 def cuda_device_count() -> int:
@@ -52,7 +60,11 @@ def default_model(device: str) -> str:
 
 
 def summarize_languages(detections: list[tuple[str, float]]) -> tuple[list[Language], bool]:
-    """Turn per-window (language, probability) into shares and a mixed flag."""
+    """Turn per-window (language, probability) into shares and a mixed flag.
+
+    For phrases the weight is probability times length, so a long phrase
+    counts for more than a short one.
+    """
     weights: dict[str, float] = {}
     for lang, prob in detections:
         weights[lang] = weights.get(lang, 0.0) + prob
@@ -62,6 +74,39 @@ def summarize_languages(detections: list[tuple[str, float]]) -> tuple[list[Langu
     langs = sorted((Language(code=k, share=round(v / total, 3)) for k, v in weights.items()), key=lambda x: -x.share)
     mixed = len(detections) >= 2 and sum(1 for x in langs if x.share >= MIXED_SHARE) >= 2
     return langs, mixed
+
+
+def speech_phrases(samples: np.ndarray) -> list[tuple[int, int]]:
+    """(start, end) sample offsets of spoken phrases: Silero VAD, split at pauses of 0.3 s."""
+    from faster_whisper.vad import VadOptions, get_speech_timestamps
+
+    chunks = get_speech_timestamps(samples, VadOptions(min_silence_duration_ms=300, speech_pad_ms=100, max_speech_duration_s=15))
+    return [(c["start"], c["end"]) for c in chunks]
+
+
+def language_runs(phrases: list[tuple[int, int, str | None]], total: int, languages: set[str]) -> list[tuple[int, int, str]]:
+    """Cut [0, total) into runs of phrases in one language, as (start, end, language).
+
+    A phrase with no usable language (None, or one outside `languages`) joins
+    the run before it; leading ones join the first run. Neighbouring runs
+    meet halfway between their phrases, so no audio is left out.
+    """
+    runs: list[list] = []  # [first phrase start, last phrase end, language]
+    for start, end, lang in phrases:
+        if lang not in languages:
+            if runs:
+                runs[-1][1] = end
+            continue
+        if runs and runs[-1][2] == lang:
+            runs[-1][1] = end
+        else:
+            runs.append([start, end, lang])
+    out = []
+    for i, (start, end, lang) in enumerate(runs):
+        a = 0 if i == 0 else (runs[i - 1][1] + start) // 2
+        b = total if i == len(runs) - 1 else (end + runs[i + 1][0]) // 2
+        out.append((a, b, lang))
+    return out
 
 
 def speech_windows(samples: np.ndarray, timeline: list[AudioRegion], count: int = DETECT_WINDOWS, length_s: float = DETECT_WINDOW_S) -> list[np.ndarray]:
@@ -114,34 +159,47 @@ def _transcribe(samples: np.ndarray, timeline: list[AudioRegion], model_name: st
     log.info("loading %s on %s", model_name, device)
     model = WhisperModel(model_name, device=device, compute_type=COMPUTE_TYPES[device])
     try:
-        detections = []
-        for window in speech_windows(samples, timeline):
-            lang, prob, _ = model.detect_language(audio=window)
-            detections.append((lang, prob))
-        languages, mixed = summarize_languages(detections)
+        speech_s = sum(r.end - r.start for r in timeline if r.cls == "speech")
+        phrases: list[tuple[int, int, str | None, float]] = []
+        if 0 < speech_s <= PHRASE_SPEECH_S:
+            for a, b in speech_phrases(samples):
+                lang, prob = None, 0.0
+                if b - a >= PHRASE_MIN_S * SAMPLE_RATE:
+                    lang, prob, _ = model.detect_language(audio=samples[a:b])
+                phrases.append((a, b, lang, prob))
+            # (language, probability, weight): a phrase weighs its probability times its length.
+            detections = [(lang, prob, prob * (b - a) / SAMPLE_RATE) for a, b, lang, prob in phrases if lang and prob >= PHRASE_MIN_PROB]
+        else:
+            detections = []
+            for window in speech_windows(samples, timeline):
+                lang, prob, _ = model.detect_language(audio=window)
+                detections.append((lang, prob, prob))
+        languages, mixed = summarize_languages([(lang, weight) for lang, _, weight in detections])
         primary = languages[0].code if languages else None
-        log.info("language windows: %s -> %s%s", detections, primary, " (mixed)" if mixed else "")
-
-        segments, info = model.transcribe(
-            samples,
-            language=None if mixed else primary,
-            multilingual=mixed,
-            task="transcribe",
-            vad_filter=True,
-            condition_on_previous_text=False,
-            beam_size=5,
+        log.info(
+            "language %s: %s -> %s%s",
+            "phrases" if phrases else "windows", [(lang, round(prob, 2)) for lang, prob, _ in detections], primary, " (mixed)" if mixed else "",
         )
-        raw = [
-            RawSegment(
-                start=s.start, end=s.end, text=s.text,
-                avg_logprob=s.avg_logprob, no_speech_prob=s.no_speech_prob, compression_ratio=s.compression_ratio,
-            )
-            for s in segments
-        ]
+
+        def run(audio: np.ndarray, **kw):
+            return model.transcribe(audio, task="transcribe", vad_filter=True, condition_on_previous_text=False, beam_size=5, **kw)
+
+        if mixed and phrases:
+            # Each run of phrases in one language is transcribed in that language:
+            # multilingual mode picks one language per 30 s, which is the whole clip.
+            major = {x.code for x in languages if x.share >= MIXED_SHARE}
+            usable = [(a, b, lang if prob >= PHRASE_MIN_PROB else None) for a, b, lang, prob in phrases]
+            raw, info = [], None
+            for a, b, lang in language_runs(usable, len(samples), major):
+                segments, info = run(samples[a:b], language=lang)
+                raw += [_raw(s, a / SAMPLE_RATE) for s in segments]
+        else:
+            segments, info = run(samples, language=None if mixed else primary, multilingual=mixed)
+            raw = [_raw(s) for s in segments]
         if not languages and raw:
             languages = [Language(code=info.language, share=1.0)]
         if primary:
-            probs = [p for lang, p in detections if lang == primary]
+            probs = [p for lang, p, _ in detections if lang == primary]
             probability = sum(probs) / len(probs)
         else:
             probability = info.language_probability if raw else None
@@ -158,3 +216,10 @@ def _transcribe(samples: np.ndarray, timeline: list[AudioRegion], model_name: st
         # The GPU is shared: give the memory back as soon as we are done.
         del model
         gc.collect()
+
+
+def _raw(s, offset: float = 0.0) -> RawSegment:
+    return RawSegment(
+        start=s.start + offset, end=s.end + offset, text=s.text,
+        avg_logprob=s.avg_logprob, no_speech_prob=s.no_speech_prob, compression_ratio=s.compression_ratio,
+    )

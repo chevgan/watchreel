@@ -2,7 +2,7 @@ import pytest
 
 from watchreel.errors import DownloadFailed, MissingDependency, NeedsCookies, SourceNotFound
 from watchreel.source import explain_download_error, is_url, metadata_from_info, platform_of, run_key, slug_for
-from watchreel.speech import resolve_device, summarize_languages
+from watchreel.speech import language_runs, resolve_device, summarize_languages
 
 
 def test_is_url_and_slug():
@@ -71,3 +71,21 @@ def test_language_summary():
     assert mixed is False
     assert summarize_languages([]) == ([], False)
     assert summarize_languages([("es", 0.9)])[1] is False
+
+
+def test_language_summary_of_phrases_weighs_length():
+    # A 30 s clip, Russian and English sentence by sentence: weights are probability x seconds.
+    langs, mixed = summarize_languages([("ru", 8.7), ("en", 2.8), ("en", 1.4), ("ru", 3.8), ("en", 2.3)])
+    assert [x.code for x in langs] == ["ru", "en"] and mixed is True
+    # One English term in a Russian reel is not a language switch.
+    langs, mixed = summarize_languages([("ru", 8.4), ("ru", 10.9), ("en", 1.2), ("ru", 9.5)])
+    assert mixed is False and langs[0].code == "ru"
+
+
+def test_language_runs_cover_the_audio_and_keep_unsure_phrases_with_a_neighbour():
+    phrases = [(100, 900, "ru"), (1000, 1100, None), (1300, 1500, "en"), (1600, 1700, "en"), (2000, 2600, "ru"), (2700, 2800, "uk")]
+    runs = language_runs(phrases, 3000, {"ru", "en"})
+    assert runs == [(0, 1200, "ru"), (1200, 1850, "en"), (1850, 3000, "ru")]
+    # Leading unsure phrases belong to the first run, which starts at 0.
+    assert language_runs([(0, 50, None), (100, 200, "es")], 300, {"es"}) == [(0, 300, "es")]
+    assert language_runs([(0, 50, None)], 300, {"es"}) == []
