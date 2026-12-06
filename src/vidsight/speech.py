@@ -1,0 +1,160 @@
+"""Local speech recognition with faster-whisper.
+
+The language is never forced from outside: it is detected on several
+windows of actual speech spread over the video. If those windows disagree
+(a talk that switches between Russian and English), transcription runs in
+faster-whisper's multilingual mode so each part keeps its own language.
+Nothing is ever translated.
+"""
+
+from __future__ import annotations
+
+import gc
+import logging
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from .audio import SAMPLE_RATE
+from .errors import MissingDependency
+from .report import AudioRegion, Language
+from .segments import RawSegment
+
+log = logging.getLogger(__name__)
+
+DEFAULT_MODELS = {"cuda": "large-v3", "cpu": "small"}
+COMPUTE_TYPES = {"cuda": "float16", "cpu": "int8"}
+DETECT_WINDOW_S = 30.0
+DETECT_WINDOWS = 6
+MIXED_SHARE = 0.2
+
+
+def cuda_device_count() -> int:
+    try:
+        import ctranslate2
+
+        return int(ctranslate2.get_cuda_device_count())
+    except Exception:  # broken driver/runtime counts as "no GPU"
+        return 0
+
+
+def resolve_device(requested: str = "auto", cuda_count: int | None = None) -> str:
+    if requested == "cpu":
+        return "cpu"
+    count = cuda_device_count() if cuda_count is None else cuda_count
+    if requested == "cuda" and count == 0:
+        raise MissingDependency("--device cuda was requested but CTranslate2 sees no CUDA device")
+    return "cuda" if count > 0 else "cpu"
+
+
+def default_model(device: str) -> str:
+    return DEFAULT_MODELS[device]
+
+
+def summarize_languages(detections: list[tuple[str, float]]) -> tuple[list[Language], bool]:
+    """Turn per-window (language, probability) into shares and a mixed flag."""
+    weights: dict[str, float] = {}
+    for lang, prob in detections:
+        weights[lang] = weights.get(lang, 0.0) + prob
+    total = sum(weights.values())
+    if not total:
+        return [], False
+    langs = sorted((Language(code=k, share=round(v / total, 3)) for k, v in weights.items()), key=lambda x: -x.share)
+    mixed = len(detections) >= 2 and sum(1 for x in langs if x.share >= MIXED_SHARE) >= 2
+    return langs, mixed
+
+
+def speech_windows(samples: np.ndarray, timeline: list[AudioRegion], count: int = DETECT_WINDOWS, length_s: float = DETECT_WINDOW_S) -> list[np.ndarray]:
+    """Up to `count` windows of speech-only audio, spread across the video."""
+    parts = [samples[int(r.start * SAMPLE_RATE) : int(r.end * SAMPLE_RATE)] for r in timeline if r.cls == "speech"]
+    if not parts:
+        return []
+    speech = np.concatenate(parts)
+    size = int(length_s * SAMPLE_RATE)
+    if len(speech) <= size:
+        return [speech]
+    n = min(count, len(speech) // size)
+    starts = np.linspace(0, len(speech) - size, n).astype(int)
+    return [speech[s : s + size] for s in starts]
+
+
+@dataclass
+class Result:
+    segments: list[RawSegment] = field(default_factory=list)
+    language: str | None = None
+    language_probability: float | None = None
+    languages: list[Language] = field(default_factory=list)
+    mixed: bool = False
+    model: str = ""
+    device: str = ""
+
+
+def _is_cuda_failure(exc: Exception) -> bool:
+    text = str(exc).lower()
+    return any(k in text for k in ("cuda", "cublas", "cudnn", "out of memory"))
+
+
+def transcribe(samples: np.ndarray, timeline: list[AudioRegion], model: str | None, device: str, warnings: list[str]) -> Result:
+    """Transcribe on `device`; on a CUDA failure retry once on CPU and say so."""
+    try:
+        return _transcribe(samples, timeline, model or default_model(device), device)
+    except RuntimeError as exc:
+        if device != "cuda" or not _is_cuda_failure(exc):
+            raise
+        cpu_model = model or default_model("cpu")
+        warnings.append(f"CUDA failed ({str(exc).strip()[:160]}); fell back to CPU with model {cpu_model}")
+        log.warning("CUDA failed, retrying on CPU: %s", exc)
+        gc.collect()
+        return _transcribe(samples, timeline, cpu_model, "cpu")
+
+
+def _transcribe(samples: np.ndarray, timeline: list[AudioRegion], model_name: str, device: str) -> Result:
+    from faster_whisper import WhisperModel
+
+    log.info("loading %s on %s", model_name, device)
+    model = WhisperModel(model_name, device=device, compute_type=COMPUTE_TYPES[device])
+    try:
+        detections = []
+        for window in speech_windows(samples, timeline):
+            lang, prob, _ = model.detect_language(audio=window)
+            detections.append((lang, prob))
+        languages, mixed = summarize_languages(detections)
+        primary = languages[0].code if languages else None
+        log.info("language windows: %s -> %s%s", detections, primary, " (mixed)" if mixed else "")
+
+        segments, info = model.transcribe(
+            samples,
+            language=None if mixed else primary,
+            multilingual=mixed,
+            task="transcribe",
+            vad_filter=True,
+            condition_on_previous_text=False,
+            beam_size=5,
+        )
+        raw = [
+            RawSegment(
+                start=s.start, end=s.end, text=s.text,
+                avg_logprob=s.avg_logprob, no_speech_prob=s.no_speech_prob, compression_ratio=s.compression_ratio,
+            )
+            for s in segments
+        ]
+        if not languages and raw:
+            languages = [Language(code=info.language, share=1.0)]
+        if primary:
+            probs = [p for lang, p in detections if lang == primary]
+            probability = sum(probs) / len(probs)
+        else:
+            probability = info.language_probability if raw else None
+        return Result(
+            segments=raw,
+            language=primary or (info.language if raw else None),
+            language_probability=round(float(probability), 3) if probability is not None else None,
+            languages=languages,
+            mixed=mixed,
+            model=model_name,
+            device=device,
+        )
+    finally:
+        # The GPU is shared: give the memory back as soon as we are done.
+        del model
+        gc.collect()
