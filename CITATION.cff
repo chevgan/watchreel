@@ -10,7 +10,7 @@ authors:
   # TODO(Danil): full name and ORCID, e.g. given-names / family-names and orcid: "https://orcid.org/0000-0000-0000-0000"
   - given-names: Danil
     alias: chevgan
-version: 0.4.2
+version: 0.4.3
 license: MIT
 repository-code: "https://github.com/chevgan/watchreel"
 url: "https://github.com/chevgan/watchreel"

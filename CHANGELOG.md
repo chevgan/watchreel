@@ -2,7 +2,19 @@
 
 All notable changes to watchreel. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Before 1.0 a minor version can change the report format; the JSON schema carries its own `schema_version`.
 
-None of these versions has been published or tagged yet; 0.4.2 is the first planned release. All of them were made on 2026-12-06.
+None of these versions has been published or tagged yet; 0.4.3 is the first planned release. All of them were made on 2026-12-06.
+
+## 0.4.3
+
+### Changed
+- On a link, the platform's automatic captions are no longer used by default. The transcript comes from manual subtitles in the video's original language, otherwise from local recognition; automatic captions are only a fallback for when local recognition fails. On a Russian YouTube short with English phrases, 0.4.2 took YouTube's automatic `ru-orig` track: garbled text, none of the English, `mixed_language: false`, no warning. On 9 YouTube videos with manual subtitles, automatic captions had 17.2 % word error rate, local large-v3 on a GPU 12.4 %, local small on a CPU 17.3 % at 9–12 times real time; the numbers are in `docs/reference.md`.
+- `--subtitles manual|any|off` (MCP `subtitles`, Python `analyze(subtitles=...)`) replaces the on/off switch: `manual` is the default, `any` also takes automatic captions before local recognition, `off` always transcribes locally. `--no-subtitles` still works and means `off`.
+
+### Added
+- A warning whenever the transcript is automatic captions: quality not checked, one language assumed so a second one is not detected, and how to get local recognition. The skill and the MCP server tell the agent to say so to the user when the text looks garbled.
+
+### Fixed
+- `loops: unknown` on downloaded videos whose site duration is rounded up past the end of the file (56 s for a 55.7 s file): the loop check now takes the last frame from the file's own duration.
 
 ## 0.4.2
 

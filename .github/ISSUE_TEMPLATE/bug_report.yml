@@ -11,7 +11,7 @@ body:
     attributes:
       label: Version
       description: Output of `watchreel --version`
-      placeholder: watchreel 0.4.2
+      placeholder: watchreel 0.4.3
     validations:
       required: true
   - type: dropdown
