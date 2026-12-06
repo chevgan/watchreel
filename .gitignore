@@ -10,6 +10,7 @@ dist/
 # Analysis output, downloaded media, frames and credentials never go in git
 watchreel-out/
 runs/
+bench/work/
 *.mp4
 *.mkv
 *.webm
