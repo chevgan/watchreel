@@ -139,7 +139,9 @@ def make_fleurs(case: dict, out: Path, cache: Path, sources: dict) -> dict:
     inputs, labels = [], []
     for i, w in enumerate(wavs):
         inputs += ["-i", str(w)]
-        labels.append(f"[{i}:a]aresample=16000,apad=pad_dur={GAP_S}[a{i}]")
+        # Some FLEURS recordings are very quiet (three of the four English ones average -50 to -66 dBFS,
+        # below what any video would be published at): every part is brought to the same loudness.
+        labels.append(f"[{i}:a]loudnorm=I=-23:TP=-2,aresample=16000,apad=pad_dur={GAP_S}[a{i}]")
     graph = ";".join(labels) + ";" + "".join(f"[a{i}]" for i in range(len(wavs))) + f"concat=n={len(wavs)}:v=0:a=1[a]"
     total = sum(wav_seconds(w) + GAP_S for w in wavs)
     ffmpeg(*inputs, "-f", "lavfi", "-i", f"{AUDIO_BG}:d={total:.2f}", "-filter_complex", graph, "-map", f"{len(wavs)}:v", "-map", "[a]", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(out))
