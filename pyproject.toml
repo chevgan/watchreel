@@ -1,6 +1,6 @@
 [project]
 name = "watchreel"
-version = "0.2.0"
+version = "0.3.0"
 description = "Turn a video link or file into structured JSON for LLMs and agents: honest speech, language, on-screen text, key frames, metadata."
 readme = "README.md"
 license = "MIT"
