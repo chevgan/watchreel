@@ -9,8 +9,8 @@ ONNX Runtime has the CUDA provider (``onnxruntime-gpu``), otherwise on CPU.
 Cleaning, in order:
 
 * word boxes on one row that sit next to each other become one line;
-* lines that carry no information (hex dumps, bare numbers, calendar grids)
-  and lines below the score threshold are dropped;
+* lines that carry no information (hex dumps, bare numbers in small type,
+  timers, calendar grids) and lines below the score threshold are dropped;
 * common recognizer confusions are fixed (Latin/Cyrillic look-alikes mixed
   in one word, "OpenAl");
 * the same text on neighbouring frames becomes one span;
@@ -37,6 +37,7 @@ from .segments import normalize
 log = logging.getLogger(__name__)
 
 ENGINE_NAME = "rapidocr/PP-OCRv5 eslav (Latin+Cyrillic)"
+ENGINE_NAME_CJK = "rapidocr/PP-OCRv5 eslav (Latin+Cyrillic) + ch (Chinese, Japanese)"
 MIN_SCORE = 0.6
 SHORT_MIN_SCORE = 0.8  # fragments of 3 characters or less ("нЦ", "OS") are mostly misreads below this
 SHORT_CHARS = 3
@@ -44,7 +45,8 @@ SIMILARITY = 0.8
 MAX_GAP_FRAMES = 1  # a line may be missed by OCR on one frame and still continue
 ROW_JOIN_GAP = 1.0  # boxes on one row closer than this many line heights are one line
 
-CAPTION_MAX_FRAMES = 2  # a caption fragment is on screen for at most this many frames
+CAPTION_MAX_FRAMES = 2  # a caption fragment is on screen for at most this many frames...
+CAPTION_MAX_ON_S = 1.5  # ...or this long (frames 0.4 s apart catch a 1 s fragment three times)
 CAPTION_MAX_WORDS = 6
 CAPTION_SPEECH_SHARE = 0.6  # this share of its words must be said around that time
 CAPTION_SPEECH_SLACK_S = 1.5
@@ -54,6 +56,8 @@ CAPTION_MAX_DY = 0.15  # in frame heights
 
 _UNITS = set("%$€£₽¥")
 _HEXISH = re.compile(r"[0-9A-Fa-f\-.:,]+")
+_NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
+BIG_NUMBER_H = 0.05  # a bare number this tall (in frame heights) or taller is kept
 
 # Latin and Cyrillic letters that look alike. The recognizer reads both
 # scripts and sometimes mixes them inside one word ("mлн", "ilуаsut").
@@ -62,19 +66,27 @@ _CYR_TO_LAT = {c: lat for lat, c in _LAT_TO_CYR.items()}
 
 
 class Line(NamedTuple):
-    """One line read on a frame. `y` is its vertical center in frame heights."""
+    """One line read on a frame. `y` is its vertical center and `h` its height, in frame heights."""
 
     text: str
     score: float
     y: float | None = None
+    h: float | None = None
 
 
-def is_low_information(text: str) -> bool:
-    """True for lines that tell a reader nothing: hex dumps, bare numbers, grids of short tokens."""
+def is_low_information(text: str, height: float | None = None) -> bool:
+    """True for lines that tell a reader nothing: hex dumps, bare numbers, grids of short tokens.
+
+    A number standing alone in large type (`height` of the line at least
+    `BIG_NUMBER_H` of the frame) is kept: a price, a score, a code flashed
+    on screen. Timers ("00:42") and rows of numbers are still dropped.
+    """
     if not any(not c.isspace() for c in text):
         return True
     tokens = text.split()
     if not any(c.isalpha() for c in text):
+        if height is not None and height >= BIG_NUMBER_H and _NUMBER.fullmatch(text.strip()):
+            return False
         return not any(c in _UNITS for c in text)  # "26,2 %" and "11.27%" say something
     if len(tokens) >= 4:
         hexish = [t for t in tokens if _HEXISH.fullmatch(t)]
@@ -162,6 +174,7 @@ def _line(group: list, height: int) -> Line:
         text=" ".join(g[4] for g in group),
         score=sum(g[5] for g in group) / len(group),
         y=((top + bottom) / 2) / height if height else None,
+        h=(bottom - top) / height if height else None,
     )
 
 
@@ -171,7 +184,7 @@ def _cache_dir() -> Path:
 
 
 class Engine:
-    def __init__(self, device: str = "auto") -> None:
+    def __init__(self, device: str = "auto", cjk: bool = False) -> None:
         import onnxruntime as ort
         from rapidocr import RapidOCR
         from rapidocr.utils.typings import LangDet, LangRec, ModelType, OCRVersion
@@ -185,19 +198,27 @@ class Engine:
                 ort.preload_dlls()
             except Exception as exc:  # system libraries may still work
                 log.debug("onnxruntime.preload_dlls failed: %s", exc)
-        self._ocr = RapidOCR(
-            params={
-                "Global.log_level": "error",
-                "Global.model_root_dir": str(cache),
-                "Det.ocr_version": v5,
-                "Det.lang_type": LangDet.CH,
-                "Det.model_type": ModelType.MOBILE,
-                "Rec.ocr_version": v5,
-                "Rec.lang_type": LangRec.ESLAV,
-                "Rec.model_type": ModelType.MOBILE,
-                "EngineConfig.onnxruntime.use_cuda": self.device == "cuda",
-            }
-        )
+
+        def engine(rec_lang):
+            return RapidOCR(
+                params={
+                    "Global.log_level": "error",
+                    "Global.model_root_dir": str(cache),
+                    "Det.ocr_version": v5,
+                    "Det.lang_type": LangDet.CH,
+                    "Det.model_type": ModelType.MOBILE,
+                    "Rec.ocr_version": v5,
+                    "Rec.lang_type": rec_lang,
+                    "Rec.model_type": ModelType.MOBILE,
+                    "EngineConfig.onnxruntime.use_cuda": self.device == "cuda",
+                }
+            )
+
+        self._ocr = engine(LangRec.ESLAV)
+        # The eslav recognizer reads Chinese and Japanese as nothing at all, and
+        # RapidOCR drops boxes read as nothing, so there is no cheap sign that
+        # CJK text was missed: the second recognizer is a whole second pass.
+        self._cjk = engine(LangRec.CH) if cjk else None
 
     def check_device(self) -> str:
         """The provider the detector session really got (ONNX Runtime may fall back to CPU)."""
@@ -216,9 +237,29 @@ class Engine:
         if img is None:
             return []
         result = self._ocr(img)
-        if result.txts is None or result.boxes is None:
-            return []
-        return group_boxes(list(zip(result.boxes, result.txts, result.scores)), width=img.shape[1], height=img.shape[0])
+        boxes = [] if result.txts is None or result.boxes is None else list(zip(result.boxes, result.txts, result.scores))
+        if self._cjk is not None:
+            more = self._cjk(img)
+            if more.txts is not None and more.boxes is not None:
+                boxes = merge_cjk(boxes, list(zip(more.boxes, more.txts, more.scores)))
+        return group_boxes(boxes, width=img.shape[1], height=img.shape[0])
+
+
+def has_cjk(text: str) -> bool:
+    """Chinese characters, Japanese kana or Korean hangul in `text`."""
+    return any("\u3040" <= c <= "\u30ff" or "\u3400" <= c <= "\u9fff" or "\uf900" <= c <= "\ufaff" or "\uac00" <= c <= "\ud7af" for c in text)
+
+
+def merge_cjk(boxes: list[tuple[list, str, float]], cjk_boxes: list[tuple[list, str, float]]) -> list[tuple[list, str, float]]:
+    """Add the CJK pass's boxes that hold CJK text; drop the eslav boxes they cover (misreads of the same text)."""
+    keep = [(box, text, score) for box, text, score in cjk_boxes if has_cjk(str(text)) and float(score) >= MIN_SCORE]
+
+    def inside(box, outer) -> bool:
+        cx, cy = sum(p[0] for p in box) / len(box), sum(p[1] for p in box) / len(box)
+        xs, ys = [p[0] for p in outer], [p[1] for p in outer]
+        return min(xs) <= cx <= max(xs) and min(ys) <= cy <= max(ys)
+
+    return [b for b in boxes if not any(inside(b[0], k[0]) for k in keep)] + keep
 
 
 @dataclass
@@ -261,7 +302,7 @@ def merge(
             text = fix_glyphs(line.text)
             norm = normalize(text)
             chars = len(norm.replace(" ", ""))
-            if chars < 2 or line.score < (SHORT_MIN_SCORE if chars <= SHORT_CHARS else min_score) or is_low_information(text):
+            if chars < 2 or line.score < (SHORT_MIN_SCORE if chars <= SHORT_CHARS else min_score) or is_low_information(text, line.h):
                 continue
             match = None
             for span in open_spans:
@@ -301,7 +342,8 @@ def _words_match(word: str, said: set[str]) -> bool:
 
 def _is_caption(span: OcrSpan, speech: list[tuple[float, float, str]]) -> bool:
     words = normalize(span.text).split()
-    if span.frames > CAPTION_MAX_FRAMES or not words or len(words) > CAPTION_MAX_WORDS:
+    too_long = span.frames > CAPTION_MAX_FRAMES and span.end - span.start > CAPTION_MAX_ON_S
+    if too_long or not words or len(words) > CAPTION_MAX_WORDS:
         return False
     said = {w for s, e, txt in speech if s <= span.end + CAPTION_SPEECH_SLACK_S and e >= span.start - CAPTION_SPEECH_SLACK_S for w in normalize(txt).split()}
     return sum(_words_match(w, said) for w in words) >= CAPTION_SPEECH_SHARE * len(words)
@@ -358,18 +400,20 @@ def _join_captions(spans: list[tuple[OcrSpan, float | None]], speech: list[tuple
     return sorted(out, key=lambda s: (s.start, s.end))
 
 
-def read_frames(frames: list[Frame], speech: list[tuple[float, float, str]] | None = None, device: str = "auto") -> tuple[list[OcrSpan], str]:
+def read_frames(frames: list[Frame], speech: list[tuple[float, float, str]] | None = None, device: str = "auto", cjk: bool = False) -> tuple[list[OcrSpan], str]:
     """OCR every frame; returns the spans and the device OCR really ran on.
 
+    `cjk` adds a second pass with the PP-OCRv5 Chinese recognizer (Chinese,
+    Japanese), which roughly doubles OCR time.
     If OCR fails on the GPU (driver too old, out of memory), it is run again on CPU.
     """
     try:
-        observations, used = _observe(frames, device)
+        observations, used = _observe(frames, device, cjk)
     except Exception as exc:  # a broken CUDA setup must not cost the on-screen text
         if device == "cpu" or not _is_gpu_failure(exc):
             raise
         log.warning("OCR on GPU failed, running it on CPU: %s", exc)
-        observations, used = _observe(frames, "cpu")
+        observations, used = _observe(frames, "cpu", cjk)
     return merge(observations, speech=speech), used
 
 
@@ -378,8 +422,8 @@ def _is_gpu_failure(exc: Exception) -> bool:
     return any(k in text for k in ("cuda", "cublas", "cudnn", "out of memory")) or type(exc).__module__.startswith("onnxruntime")
 
 
-def _observe(frames: list[Frame], device: str) -> tuple[list[tuple[float, list[Line]]], str]:
-    engine = Engine(device)
+def _observe(frames: list[Frame], device: str, cjk: bool = False) -> tuple[list[tuple[float, list[Line]]], str]:
+    engine = Engine(device, cjk=cjk)
     try:
         used = engine.check_device()
         observations = [(f.t, engine.read(f.path)) for f in sorted(frames, key=lambda f: f.t)]

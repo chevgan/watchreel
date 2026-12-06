@@ -9,8 +9,10 @@ from watchreel.ocr import (
     choose_device,
     fix_glyphs,
     group_boxes,
+    has_cjk,
     is_low_information,
     merge,
+    merge_cjk,
 )
 
 
@@ -96,6 +98,33 @@ def test_informative_lines_kept(text):
     assert not is_low_information(text)
 
 
+@pytest.mark.parametrize(("text", "height", "dropped"), [
+    ("4417", 0.11, False),  # flashed full screen
+    ("7395", 0.07, False),  # on a vertical video
+    ("19.99", 0.08, False),
+    ("4417", 0.03, True),  # small: a counter, a page number
+    ("14:50", 0.2, True),  # a timer, however large
+    ("10 11 12 13 14", 0.08, True),  # a row of a calendar
+    ("0x3F2A", 0.1, False),  # has letters: decided by the other rules
+])
+def test_bare_number_kept_only_when_large_and_alone(text, height, dropped):
+    assert is_low_information(text, height) is dropped
+
+
+def test_large_bare_number_survives_merging():
+    obs = [(47.2, [Line("4417", 0.99, 0.5, 0.12), Line("12", 0.99, 0.95, 0.02)])]
+    assert [s.text for s in merge(obs)] == ["4417"]
+
+
+def test_cjk_pass_replaces_misreads_and_ignores_latin():
+    square = lambda x0, y0, x1, y1: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]  # noqa: E731
+    eslav = [(square(100, 300, 700, 360), "]—", 0.55), (square(100, 50, 400, 90), "Quarterly report", 0.99)]
+    ch = [(square(90, 290, 710, 370), "我们一起去公园散步", 1.0), (square(100, 50, 400, 90), "Quarterly report", 0.98), (square(0, 0, 10, 10), "风", 0.4)]
+    texts = [t for _, t, _ in merge_cjk(eslav, ch)]
+    assert texts == ["Quarterly report", "我们一起去公园散步"]
+    assert has_cjk("東京は日本の首都です") and has_cjk("한국어") and not has_cjk("Привет, world")
+
+
 def test_hex_dump_dropped_before_merging():
     obs = [(0.0, [("00 00 00 00 ff ff 00 00 68 00", 0.9), ("Transparency", 0.95)])]
     assert [s.text for s in merge(obs)] == ["Transparency"]
@@ -179,6 +208,18 @@ def test_repeated_words_of_an_animated_caption_are_not_doubled():
     assert [s.text for s in merge(obs, speech=speech)] == ["Well, maybe not just yet."]
 
 
+def test_word_captions_seen_on_three_frames_each_still_join():
+    # A short clip sampled every 0.4 s: each two-word group stays about 1 s and is read on 3 frames.
+    groups = [(0.5, "Это самый"), (1.3, "простой способ"), (2.1, "выучить язык"), (3.7, "Сохрани это"), (4.5, "видео себе")]
+    obs = [(round(0.1 + 0.4 * i, 2), []) for i in range(16)]
+    for start, text in groups:
+        for t, lines in obs:
+            if start <= t < start + 1.0:
+                lines.append(Line(text, 0.95, 0.72))
+    speech = [(0.0, 3.0, "Это самый простой способ выучить язык."), (3.0, 6.0, "Сохрани это видео себе.")]
+    assert [s.text for s in merge(obs, speech=speech)] == ["Это самый простой способ выучить язык Сохрани это видео себе"]
+
+
 def test_ocr_device_choice():
     cuda = ["CUDAExecutionProvider", "CPUExecutionProvider"]
     assert choose_device("auto", cuda) == "cuda"
@@ -193,7 +234,7 @@ def test_ocr_falls_back_to_cpu_when_cuda_breaks(monkeypatch):
     from watchreel.report import Frame
 
     class FakeEngine:
-        def __init__(self, device="auto"):
+        def __init__(self, device="auto", cjk=False):
             self.device = "cpu" if device == "cpu" else "cuda"
 
         def check_device(self):

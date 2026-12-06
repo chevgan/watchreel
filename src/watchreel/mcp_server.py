@@ -110,6 +110,7 @@ async def analyze_video(
     cookies: str | None = None,
     device: Literal["auto", "cuda", "cpu"] = "auto",
     ocr: bool = True,
+    ocr_cjk: bool = False,
     subtitles: bool = True,
     max_frames: int = DEFAULT_MAX_FRAMES,
     timeout_s: float = DEFAULT_TIMEOUT_S,
@@ -136,6 +137,9 @@ async def analyze_video(
             read unless given.
         device: speech recognition and OCR device.
         ocr: read on-screen text.
+        ocr_cjk: also read Chinese and Japanese on screen (a second OCR
+            pass: OCR takes about twice as long). Use it when the video has
+            CJK text.
         subtitles: use platform subtitles in the original language when present.
         max_frames: key frame budget.
         timeout_s: stop the analysis after this many seconds.
@@ -149,6 +153,8 @@ async def analyze_video(
     cmd = [sys.executable, "-m", f"{PACKAGE}.cli", source, "--out", str(out), "--format", "md", "--mode", mode, "--device", device, "--max-frames", str(max_frames)]
     if not ocr:
         cmd.append("--no-ocr")
+    if ocr_cjk:
+        cmd.append("--ocr-cjk")
     if not subtitles:
         cmd.append("--no-subtitles")
     if cookies:

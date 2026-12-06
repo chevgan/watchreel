@@ -47,6 +47,7 @@ def analyze(
     max_frames: int = frames_mod.DEFAULT_MAX_FRAMES,
     subtitles: bool = True,
     mode: str = "full",
+    ocr_cjk: bool = False,
 ) -> Report:
     """Analyze a video URL or local file.
 
@@ -66,6 +67,9 @@ def analyze(
         subtitles: use platform subtitles in the original language when present.
         mode: ``full``, or ``reel`` to add the ``reel`` section (hook, cuts,
             pace, captions, CTA, loop) for short vertical videos.
+        ocr_cjk: also read Chinese and Japanese on screen, with a second
+            recognizer pass (PP-OCRv5 ch, a 17 MB model downloaded on first
+            use); OCR takes about twice as long.
     """
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}, got {mode!r}")
@@ -166,8 +170,8 @@ def analyze(
             t = time.monotonic()
             log.info("stage ocr: reading on-screen text on %d frames", len(items))
             said = [(s.start, s.end, s.text) for s in transcript.segments if s.cls == "speech" and not s.suspect]
-            spans, ocr_device = ocr_mod.read_frames(items, speech=said, device=device)
-            ocr_report = Ocr(engine=ocr_mod.ENGINE_NAME, device=ocr_device, items=spans)
+            spans, ocr_device = ocr_mod.read_frames(items, speech=said, device=device, cjk=ocr_cjk)
+            ocr_report = Ocr(engine=ocr_mod.ENGINE_NAME_CJK if ocr_cjk else ocr_mod.ENGINE_NAME, device=ocr_device, items=spans)
             timings["ocr"] = _since(t)
         if not frames:
             shutil.rmtree(frame_dir, ignore_errors=True)
