@@ -12,9 +12,11 @@ from pathlib import Path
 from . import audio as audio_mod
 from . import frames as frames_mod
 from . import media, source
+from . import subtitles as subtitles_mod
 from .errors import SourceNotFound
 from .report import (
     Audio,
+    AudioRegion,
     Frames,
     Language,
     Metadata,
@@ -24,6 +26,7 @@ from .report import (
     Transcript,
 )
 from .segments import RawSegment, assess_all, has_speech, mark_untranscribed
+from .subtitles import Cue, TrackChoice
 
 log = logging.getLogger(__name__)
 
@@ -54,7 +57,7 @@ def analyze(
     ocr: bool = True,
     frames: bool = True,
     max_frames: int = frames_mod.DEFAULT_MAX_FRAMES,
-    subtitles: bool = True,
+    subtitles: str = "manual",
     mode: str = "full",
     ocr_cjk: bool = False,
 ) -> Report:
@@ -73,7 +76,12 @@ def analyze(
         ocr: read on-screen text from key frames.
         frames: keep key frames as files in the report.
         max_frames: frame budget.
-        subtitles: use platform subtitles in the original language when present.
+        subtitles: where the transcript of a URL comes from. ``manual``: the
+            platform's manual subtitles in the original language, otherwise
+            local recognition; the platform's automatic captions only if local
+            recognition fails. ``any``: automatic captions in the original
+            language too, before local recognition. ``off``: always local
+            recognition.
         mode: ``full``, or ``reel`` to add the ``reel`` section (hook, cuts,
             pace, captions, CTA, loop) for short vertical videos.
         ocr_cjk: also read Chinese and Japanese on screen, with a second
@@ -83,6 +91,8 @@ def analyze(
     """
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}, got {mode!r}")
+    if subtitles not in subtitles_mod.SUBTITLES:
+        raise ValueError(f"subtitles must be one of {subtitles_mod.SUBTITLES}, got {subtitles!r}")
     t_total = time.monotonic()
     timings: dict[str, float] = {}
     warnings: list[str] = []
@@ -96,7 +106,7 @@ def analyze(
     cues, track, info = None, None, None
     if source.is_url(source_ref):
         log.info("stage fetch: downloading %s", source_ref)
-        dl = source.download(source_ref, out, cookies_file)
+        dl = source.download(source_ref, out, cookies_file, subtitles)
         media_path, info, cues, track = dl.media_path, dl.info, dl.cues, dl.track
         kind = "url"
     else:
@@ -130,32 +140,35 @@ def analyze(
     t = time.monotonic()
     transcript = Transcript()
     phrases: list[tuple[float, float]] = []
-    if subtitles and cues and track:
-        raw = [RawSegment(start=s, end=e, text=txt) for s, e, txt in cues]
-        transcript = Transcript(
-            source=f"{track.kind}_subtitles",
-            language=track.language,
-            languages=[Language(code=track.language, share=1.0)],
-            track=track.key,
-            segments=assess_all(raw, timeline, from_asr=False),
-        )
+    if cues and track and subtitles_mod.use_track(track, subtitles):
+        transcript = _from_subtitles(track, cues, timeline, warnings, "run with --subtitles manual (MCP: subtitles=\"manual\") to transcribe the audio locally instead")
     elif samples is not None and len(samples):
         from . import speech
 
         log.info("stage speech: transcribing locally")
         dev = speech.resolve_device(device)
-        result = speech.transcribe(samples, timeline, model, dev, warnings)
-        transcript = Transcript(
-            source="whisper",
-            language=result.language,
-            language_probability=result.language_probability,
-            languages=result.languages,
-            mixed_language=result.mixed,
-            model=result.model,
-            device=result.device,
-            segments=assess_all(result.segments, timeline, from_asr=True),
-        )
-        phrases = result.phrases
+        try:
+            result = speech.transcribe(samples, timeline, model, dev, warnings)
+        except Exception as exc:
+            # Recognition is unavailable here (no model, a broken runtime): the
+            # platform's automatic captions are better than no transcript.
+            if not (cues and track):
+                raise
+            log.warning("local speech recognition failed, using automatic captions: %s", exc)
+            warnings.append(f"local speech recognition failed ({str(exc).strip()[:200]}); the transcript is the platform's automatic captions instead")
+            transcript = _from_subtitles(track, cues, timeline, warnings, "local recognition needs the failure above fixed")
+        else:
+            transcript = Transcript(
+                source="whisper",
+                language=result.language,
+                language_probability=result.language_probability,
+                languages=result.languages,
+                mixed_language=result.mixed,
+                model=result.model,
+                device=result.device,
+                segments=assess_all(result.segments, timeline, from_asr=True),
+            )
+            phrases = result.phrases
     timings["speech"] = _since(t)
     # Speech nobody transcribed is said out loud, never left as a silent hole.
     transcript.segments, lost = mark_untranscribed(transcript.segments, timeline, phrases)
@@ -224,6 +237,22 @@ def analyze(
     report.tool = {"name": PACKAGE, "version": package_version()}
     report.generated_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     return report
+
+
+def _from_subtitles(track: TrackChoice, cues: list[Cue], timeline: list[AudioRegion], warnings: list[str], local_hint: str) -> Transcript:
+    """A transcript from a subtitle track; automatic captions come with a warning that says what they cannot do."""
+    if track.kind == "auto":
+        warnings.append(
+            f"the transcript is the platform's automatic captions (track {track.key}): their quality is not checked and they can be garbled; "
+            f"they assume one language for the whole video, so a second language is not detected and its words are often lost or misspelled; {local_hint}"
+        )
+    return Transcript(
+        source=f"{track.kind}_subtitles",
+        language=track.language,
+        languages=[Language(code=track.language, share=1.0)],
+        track=track.key,
+        segments=assess_all([RawSegment(start=s, end=e, text=txt) for s, e, txt in cues], timeline, from_asr=False),
+    )
 
 
 def _since(t: float) -> float:

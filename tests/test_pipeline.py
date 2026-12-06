@@ -16,6 +16,8 @@ import pytest
 
 from watchreel import Report, analyze
 from watchreel.cli import main
+from watchreel.segments import RawSegment
+from watchreel.subtitles import TrackChoice
 
 jsonschema = pytest.importorskip("jsonschema")
 
@@ -142,6 +144,24 @@ def test_cli_bad_arguments_exit_code():
     assert exc.value.code == 2
 
 
+@pytest.mark.parametrize(
+    ("args", "policy"),
+    [([], "manual"), (["--subtitles", "any"], "any"), (["--subtitles", "off"], "off"), (["--no-subtitles"], "off")],
+)
+def test_cli_subtitles_policy(tmp_path, monkeypatch, args, policy):
+    from watchreel import cli
+
+    seen = {}
+
+    def fake_analyze(source, **kw):
+        seen.update(kw)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli, "analyze", fake_analyze)
+    assert main(["x.mp4", "--out", str(tmp_path), *args]) == 130
+    assert seen["subtitles"] == policy
+
+
 def test_cli_version(capsys):
     with pytest.raises(SystemExit) as exc:
         main(["--version"])
@@ -153,6 +173,100 @@ def test_full_mode_has_no_reel_section(tmp_path):
     video = make_video(tmp_path / "mute.mp4", None, seconds=2)
     data = validate(analyze(str(video), out_dir=tmp_path / "out", ocr=False, max_frames=2))
     assert data["reel"] is None
+
+
+# --- URL sources: a fake download stands in for yt-dlp ----------------------
+
+URL = "https://www.youtube.com/watch?v=xyz"
+AUTO = TrackChoice(kind="auto", key="ru-orig", language="ru", ext="json3", url="u")
+MANUAL = TrackChoice(kind="manual", key="ru", language="ru", ext="json3", url="u")
+CUES = [(0.0, 4.0, "обувь и наелся спасибо стенки iphone")]
+LOCAL = [RawSegment(0.0, 4.0, "Как я наелась, спасибо. Thank you.", -0.2, 0.05, 1.3)]
+
+
+@pytest.fixture
+def from_url(tmp_path, monkeypatch):
+    """Make analyze() see a URL that yields the given file and subtitle track; returns the calls made."""
+    from watchreel import audio, source, speech
+    from watchreel.report import AudioRegion
+
+    calls = {"download": [], "transcribe": 0}
+
+    def setup(media: Path, track=None, cues=None, duration=None, transcribe=LOCAL):
+        def download(url, out, cookies_file=None, subtitles="manual"):
+            calls["download"].append(subtitles)
+            info = {"id": "xyz", "title": "t", "extractor_key": "Youtube", "webpage_url": url, "duration": duration}
+            return source.Download(media_path=media, info=info, cues=cues, track=track)
+
+        def fake_transcribe(*a, **k):
+            calls["transcribe"] += 1
+            if isinstance(transcribe, Exception):
+                raise transcribe
+            return speech.Result(segments=transcribe, language="ru", model="tiny", device="cpu")
+
+        monkeypatch.setattr(source, "download", download)
+        monkeypatch.setattr(audio, "classify", lambda samples: [AudioRegion(0.0, 4.0, "speech", 0.9)])
+        monkeypatch.setattr(speech, "transcribe", fake_transcribe)
+        return calls
+
+    return setup
+
+
+def test_default_transcribes_locally_rather_than_use_automatic_captions(tmp_path, from_url):
+    calls = from_url(make_video(tmp_path / "v.mp4", "sine=frequency=440:sample_rate=16000", seconds=4), track=AUTO, cues=CUES)
+    data = validate(analyze(URL, out_dir=tmp_path / "out", device="cpu", ocr=False, frames=False))
+    assert calls == {"download": ["manual"], "transcribe": 1}
+    assert data["transcript"]["source"] == "whisper" and data["transcript"]["track"] is None
+    assert data["transcript"]["segments"][0]["text"] == LOCAL[0].text
+    assert data["warnings"] == []
+
+
+def test_default_uses_a_manual_track(tmp_path, from_url):
+    calls = from_url(make_video(tmp_path / "v.mp4", "sine=frequency=440:sample_rate=16000", seconds=4), track=MANUAL, cues=CUES)
+    data = validate(analyze(URL, out_dir=tmp_path / "out", device="cpu", ocr=False, frames=False))
+    assert calls["transcribe"] == 0
+    assert (data["transcript"]["source"], data["transcript"]["track"]) == ("manual_subtitles", "ru")
+    assert data["warnings"] == []
+
+
+def test_automatic_captions_when_local_recognition_fails(tmp_path, from_url):
+    video = make_video(tmp_path / "v.mp4", "sine=frequency=440:sample_rate=16000", seconds=4)
+    from_url(video, track=AUTO, cues=CUES, transcribe=RuntimeError("could not download model large-v3"))
+    report = analyze(URL, out_dir=tmp_path / "out", device="cpu", ocr=False, frames=False)
+    data = validate(report)
+    assert (data["transcript"]["source"], data["transcript"]["track"]) == ("auto_subtitles", "ru-orig")
+    assert data["transcript"]["segments"][0]["text"] == CUES[0][2]
+    failed, auto = data["warnings"]
+    assert failed.startswith("local speech recognition failed (could not download model large-v3)")
+    assert "automatic captions" in auto and "not checked" in auto and "second language" in auto
+    assert "**Warning:** local speech recognition failed" in report.to_markdown()
+
+
+def test_local_recognition_failure_without_captions_is_an_error(tmp_path, from_url):
+    from_url(make_video(tmp_path / "v.mp4", "sine=frequency=440:sample_rate=16000", seconds=4), transcribe=RuntimeError("boom"))
+    with pytest.raises(RuntimeError, match="boom"):
+        analyze(URL, out_dir=tmp_path / "out", device="cpu", ocr=False, frames=False)
+
+
+def test_any_uses_automatic_captions_and_says_how_to_transcribe_locally(tmp_path, from_url):
+    calls = from_url(make_video(tmp_path / "v.mp4", "sine=frequency=440:sample_rate=16000", seconds=4), track=AUTO, cues=CUES)
+    data = validate(analyze(URL, out_dir=tmp_path / "out", device="cpu", ocr=False, frames=False, subtitles="any"))
+    assert calls == {"download": ["any"], "transcribe": 0}
+    assert data["transcript"]["source"] == "auto_subtitles"
+    [warning] = data["warnings"]
+    assert "automatic captions (track ru-orig)" in warning and "--subtitles manual" in warning and 'subtitles="manual"' in warning
+
+
+def test_off_never_uses_subtitles(tmp_path, from_url):
+    calls = from_url(make_video(tmp_path / "v.mp4", "sine=frequency=440:sample_rate=16000", seconds=4), track=MANUAL, cues=CUES)
+    data = validate(analyze(URL, out_dir=tmp_path / "out", device="cpu", ocr=False, frames=False, subtitles="off"))
+    assert calls == {"download": ["off"], "transcribe": 1}
+    assert data["transcript"]["source"] == "whisper"
+
+
+def test_bad_subtitles_policy_is_rejected(tmp_path):
+    with pytest.raises(ValueError, match="subtitles"):
+        analyze(str(tmp_path / "x.mp4"), subtitles=True)
 
 
 def test_cli_reel_mode(tmp_path, capsys):

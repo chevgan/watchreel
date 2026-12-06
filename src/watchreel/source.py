@@ -139,7 +139,13 @@ class Download:
     track: TrackChoice | None
 
 
-def download(url: str, out_dir: Path, cookies_file: str | None = None) -> Download:
+def download(url: str, out_dir: Path, cookies_file: str | None = None, subtitles: str = "manual") -> Download:
+    """Download the media and, unless `subtitles` is "off", the subtitle track in the original language.
+
+    The track (manual first, else automatic) comes back whatever the policy;
+    the pipeline decides whether to use it (`subtitles.use_track`) or to keep
+    automatic captions as the fallback for failed local recognition.
+    """
     import yt_dlp
     from yt_dlp.utils import DownloadError
 
@@ -185,7 +191,7 @@ def download(url: str, out_dir: Path, cookies_file: str | None = None) -> Downlo
         if path is None or not path.exists():
             raise DownloadFailed("yt-dlp finished but no media file was written")
 
-        track = choose_track(info.get("subtitles") or {}, info.get("automatic_captions") or {}, original_language(info))
+        track = None if subtitles == "off" else choose_track(info.get("subtitles") or {}, info.get("automatic_captions") or {}, original_language(info))
         cues = None
         if track is not None:
             try:

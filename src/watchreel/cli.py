@@ -18,6 +18,7 @@ from pathlib import Path
 from .errors import AnalysisError
 from .frames import DEFAULT_MAX_FRAMES
 from .pipeline import MODES, PACKAGE, analyze, default_out_dir, package_version
+from .subtitles import SUBTITLES
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -34,7 +35,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-ocr", action="store_true", help="skip on-screen text recognition")
     p.add_argument("--ocr-cjk", action="store_true", help="also read Chinese and Japanese on screen (a second OCR pass: two to three times the OCR time)")
     p.add_argument("--no-frames", action="store_true", help="do not keep key frames")
-    p.add_argument("--no-subtitles", action="store_true", help="ignore platform subtitles, always transcribe locally")
+    p.add_argument(
+        "--subtitles",
+        choices=SUBTITLES,
+        default="manual",
+        help="where the transcript of a URL comes from. manual: the platform's manual subtitles in the original language, otherwise local recognition, "
+        "and the platform's automatic captions only if local recognition fails; any: automatic captions in the original language too "
+        "(faster, quality not checked, one language assumed); off: always local recognition (default: manual)",
+    )
+    p.add_argument("--no-subtitles", dest="subtitles", action="store_const", const="off", help="same as --subtitles off")
     p.add_argument("--max-frames", type=int, default=DEFAULT_MAX_FRAMES, metavar="N", help=f"frame budget (default: {DEFAULT_MAX_FRAMES})")
     p.add_argument("--cookies", metavar="FILE", help="Netscape cookies file for posts that need a login (never read implicitly)")
     p.add_argument("--device", choices=("auto", "cuda", "cpu"), default="auto", help="speech recognition device (default: auto)")
@@ -67,7 +76,7 @@ def main(argv: list[str] | None = None) -> int:
             ocr=not args.no_ocr,
             frames=not args.no_frames,
             max_frames=args.max_frames,
-            subtitles=not args.no_subtitles,
+            subtitles=args.subtitles,
             mode=args.mode,
             ocr_cjk=args.ocr_cjk,
         )

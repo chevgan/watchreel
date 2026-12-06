@@ -54,7 +54,11 @@ Then use get_frames to look at moments (questions about what is shown), and
 get_transcript for exact wording of a stretch. If the summary says NO SPEECH
 DETECTED, say so; never quote suspect text as something that was said. If it
 marks speech as "(speech, not transcribed)", tell the user that part was not
-transcribed, with the times; do not guess what was said there."""
+transcribed, with the times; do not guess what was said there. If a warning
+says the transcript is the platform's automatic captions and the text reads as
+garbled (words that make no sense, a second language missing), tell the user
+so and how to get local recognition, as the warning says; do not quote it as
+exact wording."""
 
 server = MCPServer(PACKAGE, instructions=INSTRUCTIONS, version=package_version())
 
@@ -113,7 +117,7 @@ async def analyze_video(
     device: Literal["auto", "cuda", "cpu"] = "auto",
     ocr: bool = True,
     ocr_cjk: bool = False,
-    subtitles: bool = True,
+    subtitles: Literal["manual", "any", "off"] = "manual",
     max_frames: int = DEFAULT_MAX_FRAMES,
     timeout_s: float = DEFAULT_TIMEOUT_S,
 ) -> str:
@@ -142,7 +146,13 @@ async def analyze_video(
         ocr_cjk: also read Chinese and Japanese on screen (a second OCR
             pass: OCR takes two to three times as long). Use it only when the
             video shows CJK text: elsewhere it can read icons as characters.
-        subtitles: use platform subtitles in the original language when present.
+        subtitles: where the transcript of a URL comes from. "manual": the
+            platform's manual subtitles in the original language, otherwise
+            local recognition (both languages of a mixed video), and the
+            platform's automatic captions only if local recognition fails.
+            "any": automatic captions in the original language too: faster,
+            but their quality is not checked and they assume one language.
+            "off": always local recognition.
         max_frames: key frame budget.
         timeout_s: stop the analysis after this many seconds.
     """
@@ -152,13 +162,11 @@ async def analyze_video(
     if out_dir and _is_relative(out_dir) and dirs:
         out_dir = str(dirs[0] / out_dir)
     out = Path(out_dir).expanduser() if out_dir else _runs_dir() / run_key(source)
-    cmd = [sys.executable, "-m", f"{PACKAGE}.cli", source, "--out", str(out), "--format", "md", "--mode", mode, "--device", device, "--max-frames", str(max_frames)]
+    cmd = [sys.executable, "-m", f"{PACKAGE}.cli", source, "--out", str(out), "--format", "md", "--mode", mode, "--device", device, "--max-frames", str(max_frames), "--subtitles", subtitles]
     if not ocr:
         cmd.append("--no-ocr")
     if ocr_cjk:
         cmd.append("--ocr-cjk")
-    if not subtitles:
-        cmd.append("--no-subtitles")
     if cookies:
         cmd += ["--cookies", str(Path(cookies).expanduser())]
 

@@ -121,6 +121,25 @@ def choose_track(subtitles: dict, automatic_captions: dict, original_lang: str |
     return None
 
 
+# What --subtitles accepts. "manual": a manual track in the original language,
+# otherwise local recognition, and automatic captions only when local recognition
+# fails. "any": automatic captions in the original language too. "off": always
+# local recognition.
+SUBTITLES = ("manual", "any", "off")
+
+
+def use_track(track: TrackChoice | None, policy: str) -> bool:
+    """Whether `track` replaces local speech recognition under the --subtitles `policy`.
+
+    Automatic captions are not used by default: on a Russian short with
+    English phrases YouTube's ``ru-orig`` track was garbled and had none of
+    the English, while local recognition got both languages right.
+    """
+    if track is None or policy == "off":
+        return False
+    return track.kind == "manual" or policy == "any"
+
+
 # --- parsing ---------------------------------------------------------------
 
 Cue = tuple[float, float, str]

@@ -89,6 +89,13 @@ async def test_lists_three_tools():
     assert set(tools["get_frames"].input_schema["properties"]) >= {"report_path", "timestamps", "start", "end"}
 
 
+async def test_analyze_video_subtitles_policy_defaults_to_manual():
+    async with Client(server) as client:
+        tools = {t.name: t for t in (await client.list_tools()).tools}
+    subtitles = tools["analyze_video"].input_schema["properties"]["subtitles"]
+    assert subtitles["enum"] == ["manual", "any", "off"] and subtitles["default"] == "manual"
+
+
 async def test_every_tool_has_a_title_and_safety_hints():
     # Tool directories (Claude's among them) require a title and readOnlyHint/destructiveHint.
     async with Client(server) as client:

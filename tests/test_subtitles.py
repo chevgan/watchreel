@@ -1,4 +1,11 @@
-from watchreel.subtitles import choose_track, original_language, parse_json3, parse_vtt
+from watchreel.subtitles import (
+    SUBTITLES,
+    choose_track,
+    original_language,
+    parse_json3,
+    parse_vtt,
+    use_track,
+)
 
 
 def fmt(ext="json3"):
@@ -127,3 +134,34 @@ second line
 def test_parse_srt():
     srt = "1\n00:00:01,000 --> 00:00:02,500\nHi there\n\n2\n00:00:03,000 --> 00:00:04,000\nBye\n"
     assert parse_vtt(srt) == [(1.0, 2.5, "Hi there"), (3.0, 4.0, "Bye")]
+
+
+# --- which track replaces local recognition, by --subtitles policy ----------
+
+
+def test_default_policy_uses_a_manual_track_in_the_original_language():
+    pick = choose_track({"ru": fmt()}, {"ru-orig": fmt()}, "ru")
+    assert use_track(pick, "manual") and use_track(pick, "any")
+
+
+def test_default_policy_does_not_use_automatic_captions():
+    # The julish.english short: Russian with English phrases, only YouTube's ru-orig
+    # auto track. Its text was garbage and the English was gone; transcribe locally.
+    pick = choose_track({}, {"ru-orig": fmt(), "en": fmt()}, "ru")
+    assert (pick.kind, pick.key) == ("auto", "ru-orig")
+    assert not use_track(pick, "manual")
+
+
+def test_any_policy_uses_automatic_captions_in_the_original_language():
+    pick = choose_track({"en": fmt()}, {"ru-orig": fmt()}, "ru")
+    assert use_track(pick, "any")
+
+
+def test_off_policy_uses_no_track():
+    for pick in (choose_track({"ru": fmt()}, {}, "ru"), choose_track({}, {"ru-orig": fmt()}, "ru")):
+        assert not use_track(pick, "off")
+
+
+def test_no_track_is_never_used():
+    for policy in SUBTITLES:
+        assert not use_track(None, policy)
