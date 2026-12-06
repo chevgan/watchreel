@@ -1,0 +1,12 @@
+{
+  "name": "watchreel",
+  "version": "0.2.0",
+  "description": "Watch videos from a link or a file: honest transcript, on-screen text, key frames you can look at, and reel facts. Runs locally, no API keys. Needs the watchreel command (pip install watchreel) and FFmpeg.",
+  "mcpServers": {
+    "watchreel": {
+      "command": "watchreel",
+      "args": ["mcp"],
+      "timeout": 1800000
+    }
+  }
+}
