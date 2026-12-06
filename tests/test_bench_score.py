@@ -106,6 +106,7 @@ def test_text_table_shows_the_range_over_repeated_runs():
     assert [(r["recall"], r["garbage"]) for r in s["runs"]] == [(0.5, 0.0), (0.5, 0.5), (0.5, 0.0)]
     scored = {"text_latin": {"category": "text", "truth": truth, "tools": {"mva": s}}}
     table = results.tables(scored, [SimpleNamespace(name="mva")])["text"]
+    assert table[0] == "| clip | mva: recall · garbage (3 runs) |"
     assert table[2] == "| text_latin | 50% · 0–50% (1–2 items) |"
     assert table[3] == "| **mean** | **50%** · **0–50%** |"
     # One run: single numbers, as before.

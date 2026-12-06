@@ -192,7 +192,8 @@ def tables(scored: dict, runners) -> dict[str, list[str]]:
             garbage = [sum(r["garbage"] for r in run) / len(run) for run in per_run]
             means.append(f"**{_span(recall, '.0%')}** · **{_span(garbage, '.0%')}**" if vals else "—")
         rows.append(["**mean**"] + means)
-        out["text"] = _table(["clip"] + [f"{n}: recall · garbage" for n in names], rows)
+        counts = {t: max((len(v.get("runs") or [v]) for v in _ok_runs(cases, t)), default=1) for t in names}
+        out["text"] = _table(["clip"] + [f"{n}: recall · garbage" + (f" ({counts[n]} runs)" if counts[n] > 1 else "") for n in names], rows)
 
     cases = by_cat("fast_events")
     if cases:
