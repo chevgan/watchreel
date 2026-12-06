@@ -24,6 +24,15 @@ def test_every_manifest_carries_the_package_version():
     assert versions == dict.fromkeys(versions, version("watchreel"))
 
 
+def test_pypi_readme_images_point_at_this_release_tag():
+    # PyPI cannot show README images by relative path; pyproject.toml rewrites them to the release tag.
+    pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    urls = re.findall(r"https://raw\.githubusercontent\.com/chevgan/watchreel/([^/]+)/assets/", pyproject)
+    assert urls == [f"v{version('watchreel')}"]
+    paths = re.findall(r'(?:src|srcset)="([^"]+)"', (ROOT / "README.md").read_text(encoding="utf-8"))
+    assert paths and all(p.startswith("assets/") for p in paths)  # GitHub shows them from the repository
+
+
 def test_readme_proves_ownership_of_the_registry_name():
     # The MCP Registry checks this line in the PyPI description of each version.
     name = load("server.json")["name"]

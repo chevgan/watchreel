@@ -1,8 +1,8 @@
 [project]
 name = "watchreel"
-version = "0.3.0"
+version = "0.4.0"
 description = "Turn a video link or file into structured JSON for LLMs and agents: honest speech, language, on-screen text, key frames, metadata."
-readme = "README.md"
+dynamic = ["readme"]  # README.md with image paths made absolute for PyPI, see [tool.hatch.metadata.hooks.fancy-pypi-readme]
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "chevgan" }]
@@ -45,8 +45,21 @@ Changelog = "https://github.com/chevgan/watchreel/releases"
 dev = ["pytest>=8", "jsonschema>=4.21"]
 
 [build-system]
-requires = ["hatchling>=1.26"]
+requires = ["hatchling>=1.26", "hatch-fancy-pypi-readme>=24.1"]
 build-backend = "hatchling.build"
+
+# PyPI shows README.md but cannot resolve its relative image paths (assets/...):
+# in the package description they point at the release tag on GitHub instead.
+# The tag must match the version (tests/test_manifests.py checks it).
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]
+path = "README.md"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '(src|srcset)="assets/'
+replacement = '\1="https://raw.githubusercontent.com/chevgan/watchreel/v0.4.0/assets/'
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
