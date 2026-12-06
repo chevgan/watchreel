@@ -1,0 +1,76 @@
+"""Command line: ``vidsight <url|path> [options]``.
+
+Prints the report (JSON or Markdown) to stdout, writes report.json and
+report.md next to the frames, logs progress to stderr.
+
+Exit codes: 0 ok, 1 unexpected error, 2 bad arguments, 3 source not found
+or unsupported, 4 the post needs cookies, 5 download failed, 6 missing
+dependency (ffmpeg, CUDA), 7 media could not be processed, 130 interrupted.
+"""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import sys
+from pathlib import Path
+
+from .errors import VidsightError
+from .frames import DEFAULT_MAX_FRAMES
+from .pipeline import PACKAGE, analyze, default_out_dir
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog=PACKAGE, description="Turn a video URL or file into structured JSON for LLMs and agents.")
+    p.add_argument("source", help="video URL (anything yt-dlp supports) or local file path")
+    p.add_argument("--out", metavar="DIR", help=f"output directory (default: ./{PACKAGE}-out/<slug>)")
+    p.add_argument("--format", choices=("json", "md"), default="json", help="what to print to stdout (default: json)")
+    p.add_argument("--no-ocr", action="store_true", help="skip on-screen text recognition")
+    p.add_argument("--no-frames", action="store_true", help="do not keep key frames")
+    p.add_argument("--no-subtitles", action="store_true", help="ignore platform subtitles, always transcribe locally")
+    p.add_argument("--max-frames", type=int, default=DEFAULT_MAX_FRAMES, metavar="N", help=f"frame budget (default: {DEFAULT_MAX_FRAMES})")
+    p.add_argument("--cookies", metavar="FILE", help="Netscape cookies file for posts that need a login (never read implicitly)")
+    p.add_argument("--device", choices=("auto", "cuda", "cpu"), default="auto", help="speech recognition device (default: auto)")
+    p.add_argument("--model", metavar="NAME", help="faster-whisper model (default: large-v3 on CUDA, small on CPU)")
+    p.add_argument("-q", "--quiet", action="store_true", help="no progress on stderr")
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    logging.basicConfig(level=logging.WARNING if args.quiet else logging.INFO, format=f"{PACKAGE}: %(message)s", stream=sys.stderr)
+    for noisy in ("faster_whisper", "httpx", "huggingface_hub", "RapidOCR"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
+    if args.max_frames < 0:
+        print(f"{PACKAGE}: error: --max-frames must be >= 0", file=sys.stderr)
+        return 2
+
+    out_dir = Path(args.out) if args.out else default_out_dir(args.source)
+    try:
+        report = analyze(
+            args.source,
+            out_dir=out_dir,
+            cookies_file=args.cookies,
+            device=args.device,
+            model=args.model,
+            ocr=not args.no_ocr,
+            frames=not args.no_frames,
+            max_frames=args.max_frames,
+            subtitles=not args.no_subtitles,
+        )
+    except VidsightError as exc:
+        print(f"{PACKAGE}: error: {exc}", file=sys.stderr)
+        return exc.exit_code
+    except KeyboardInterrupt:
+        print(f"{PACKAGE}: interrupted", file=sys.stderr)
+        return 130
+
+    (out_dir / "report.json").write_text(report.to_json(), encoding="utf-8")
+    (out_dir / "report.md").write_text(report.to_markdown(), encoding="utf-8")
+    logging.getLogger(PACKAGE).info("report written to %s", out_dir)
+    sys.stdout.write(report.to_json() + "\n" if args.format == "json" else report.to_markdown())
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
