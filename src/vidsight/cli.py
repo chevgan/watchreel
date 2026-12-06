@@ -15,7 +15,7 @@ import logging
 import sys
 from pathlib import Path
 
-from .errors import VidsightError
+from .errors import AnalysisError
 from .frames import DEFAULT_MAX_FRAMES
 from .pipeline import PACKAGE, analyze, default_out_dir
 
@@ -57,7 +57,7 @@ def main(argv: list[str] | None = None) -> int:
             max_frames=args.max_frames,
             subtitles=not args.no_subtitles,
         )
-    except VidsightError as exc:
+    except AnalysisError as exc:
         print(f"{PACKAGE}: error: {exc}", file=sys.stderr)
         return exc.exit_code
     except KeyboardInterrupt:
