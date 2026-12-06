@@ -359,7 +359,26 @@ def _join_captions(spans: list[tuple[OcrSpan, float | None]], speech: list[tuple
 
 
 def read_frames(frames: list[Frame], speech: list[tuple[float, float, str]] | None = None, device: str = "auto") -> tuple[list[OcrSpan], str]:
-    """OCR every frame; returns the spans and the device OCR really ran on."""
+    """OCR every frame; returns the spans and the device OCR really ran on.
+
+    If OCR fails on the GPU (driver too old, out of memory), it is run again on CPU.
+    """
+    try:
+        observations, used = _observe(frames, device)
+    except Exception as exc:  # a broken CUDA setup must not cost the on-screen text
+        if device == "cpu" or not _is_gpu_failure(exc):
+            raise
+        log.warning("OCR on GPU failed, running it on CPU: %s", exc)
+        observations, used = _observe(frames, "cpu")
+    return merge(observations, speech=speech), used
+
+
+def _is_gpu_failure(exc: Exception) -> bool:
+    text = str(exc).lower()
+    return any(k in text for k in ("cuda", "cublas", "cudnn", "out of memory")) or type(exc).__module__.startswith("onnxruntime")
+
+
+def _observe(frames: list[Frame], device: str) -> tuple[list[tuple[float, list[Line]]], str]:
     engine = Engine(device)
     try:
         used = engine.check_device()
@@ -368,4 +387,4 @@ def read_frames(frames: list[Frame], speech: list[tuple[float, float, str]] | No
         # The GPU is shared: give the memory back as soon as we are done.
         del engine
         gc.collect()
-    return merge(observations, speech=speech), used
+    return observations, used

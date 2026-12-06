@@ -188,6 +188,27 @@ def test_ocr_device_choice():
     assert choose_device("cuda", ["CPUExecutionProvider"]) == "cpu"  # OCR never fails for lack of a GPU
 
 
+def test_ocr_falls_back_to_cpu_when_cuda_breaks(monkeypatch):
+    from watchreel import ocr
+    from watchreel.report import Frame
+
+    class FakeEngine:
+        def __init__(self, device="auto"):
+            self.device = "cpu" if device == "cpu" else "cuda"
+
+        def check_device(self):
+            if self.device == "cuda":
+                raise RuntimeError("CUDA error: no kernel image is available for execution on the device")
+            return self.device
+
+        def read(self, path):
+            return [Line("hello world", 0.9, 0.5)]
+
+    monkeypatch.setattr(ocr, "Engine", FakeEngine)
+    spans, used = ocr.read_frames([Frame(t=0.0, path="f.jpg", reason="start")], device="auto")
+    assert used == "cpu" and [s.text for s in spans] == ["hello world"]
+
+
 def _font() -> str | None:
     for path in ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/Library/Fonts/Arial Unicode.ttf", "C:/Windows/Fonts/arial.ttf"):
         if Path(path).exists():
