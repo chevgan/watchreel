@@ -61,7 +61,7 @@ class VramPeak(threading.Thread):
         if not shutil.which("nvidia-smi"):
             return
         while not self._halt.is_set():
-            proc = subprocess.run(["nvidia-smi", "--query-compute-apps=pid,used_memory", "--format=csv,noheader,nounits"], capture_output=True, text=True)
+            proc = subprocess.run(["nvidia-smi", "--query-compute-apps=pid,used_memory", "--format=csv,noheader,nounits"], capture_output=True, text=True, check=False)
             tree = _children(self.pid)
             used = sum(int(m) for p, m in (ln.split(",") for ln in proc.stdout.strip().splitlines() if "," in ln) if int(p) in tree)
             self.peak = max(self.peak, used)
@@ -216,7 +216,7 @@ PARSERS = {"watchreel": Watchreel.parse, "faster-whisper": FasterWhisper.parse, 
 
 
 def _git_head(path: str) -> str:
-    proc = subprocess.run(["git", "-C", path, "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True)
+    proc = subprocess.run(["git", "-C", path, "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True, check=False)
     return proc.stdout.strip() or "unknown"
 
 
@@ -228,10 +228,10 @@ def available(args) -> list[Tool]:
         FasterWhisper("faster-whisper", SPEECH, version=f"{version('faster-whisper')}, large-v3, CUDA float16, beam 5, no VAD"),
     ]
     if args.mva_bin:
-        mva_version = subprocess.run([args.mva_bin, "--version"], capture_output=True, text=True).stdout.strip() or "unknown"
+        mva_version = subprocess.run([args.mva_bin, "--version"], capture_output=True, text=True, check=False).stdout.strip() or "unknown"
         wct2 = ""
         if args.whisper_bin:
-            wct2 = subprocess.run([args.whisper_bin, "--version"], capture_output=True, text=True).stdout.strip()
+            wct2 = subprocess.run([args.whisper_bin, "--version"], capture_output=True, text=True, check=False).stdout.strip()
         for name, model, cats in (("mcp-video-analyzer", "large-v3", SPEECH | {"text", "fast_events"}), ("mcp-video-analyzer-tiny", "tiny", SPEECH)):
             t = Mva(name, cats, args.mva_bin, args.whisper_bin, model, work)
             t.version = f"{mva_version}, Whisper {model} " + (f"via {wct2} on CUDA" if wct2 else "via its default whisper CLI") + ("" if model == "large-v3" else " (its default model)")
@@ -278,7 +278,7 @@ def run_all(runners: list[Tool], prepared: dict, work: Path, rescore: bool = Fal
             if not meta.get("error"):
                 try:
                     meta |= PARSERS[tool.name](out)
-                except Exception as exc:  # an output we cannot read is a failed run, not a crash of the benchmark
+                except Exception as exc:  # noqa: BLE001 - an output we cannot read is a failed run, not a crash of the benchmark
                     meta["error"] = f"unreadable output: {exc}"
             outputs.setdefault(case_id, {})[tool.name] = meta
     return outputs

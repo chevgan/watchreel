@@ -196,7 +196,7 @@ class Engine:
         if self.device == "cuda" and hasattr(ort, "preload_dlls"):
             try:  # CUDA/cuDNN from the nvidia-* pip packages, if that is how they were installed
                 ort.preload_dlls()
-            except Exception as exc:  # system libraries may still work
+            except Exception as exc:  # noqa: BLE001 - system libraries may still work
                 log.debug("onnxruntime.preload_dlls failed: %s", exc)
 
         def engine(rec_lang):

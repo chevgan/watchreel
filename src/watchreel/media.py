@@ -27,7 +27,7 @@ def require_tools() -> None:
 
 
 def _run(cmd: list[str], what: str) -> subprocess.CompletedProcess:
-    proc = subprocess.run(cmd, capture_output=True)
+    proc = subprocess.run(cmd, capture_output=True, check=False)
     if proc.returncode != 0:
         tail = proc.stderr.decode("utf-8", "replace").strip().splitlines()[-3:]
         raise ProcessingFailed(f"{what} failed: {' | '.join(tail) or 'ffmpeg exited with ' + str(proc.returncode)}")
@@ -139,6 +139,7 @@ def extract_frame(path: Path, t: float, dest: Path, max_side: int = 1920) -> boo
     proc = subprocess.run(
         ["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{t:.3f}", "-i", str(path), "-frames:v", "1", "-vf", scale, "-q:v", "2", str(dest)],
         capture_output=True,
+        check=False,
     )
     return proc.returncode == 0 and dest.exists() and dest.stat().st_size > 0
 
@@ -147,6 +148,7 @@ def _thumbnail(path: Path, t: float, size: int = 32) -> np.ndarray | None:
     proc = subprocess.run(
         ["ffmpeg", "-nostdin", "-v", "error", "-ss", f"{max(t, 0.0):.3f}", "-i", str(path), "-frames:v", "1", "-vf", f"scale={size}:{size},format=gray", "-f", "rawvideo", "-"],
         capture_output=True,
+        check=False,
     )
     if proc.returncode != 0 or len(proc.stdout) != size * size:
         return None

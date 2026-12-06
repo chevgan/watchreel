@@ -97,7 +97,7 @@ def annotation_class(text: str) -> str | None:
 def has_inner_loop(norm: str, repeats: int = INNER_REPEATS) -> bool:
     words = norm.split()
     for n in range(1, 5):
-        for i in range(0, len(words) - n * repeats + 1):
+        for i in range(len(words) - n * repeats + 1):
             gram = words[i : i + n]
             if all(words[i + k * n : i + (k + 1) * n] == gram for k in range(1, repeats)):
                 return True

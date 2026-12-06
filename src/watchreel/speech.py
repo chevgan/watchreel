@@ -17,6 +17,8 @@ import gc
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
+from itertools import pairwise
 
 import numpy as np
 
@@ -50,7 +52,7 @@ def cuda_device_count() -> int:
         import ctranslate2
 
         return int(ctranslate2.get_cuda_device_count())
-    except Exception:  # broken driver/runtime counts as "no GPU"
+    except Exception:  # noqa: BLE001 - a broken driver or runtime counts as "no GPU"
         return 0
 
 
@@ -152,7 +154,7 @@ def split_at_switches(pieces: list[tuple[int, int, str | None]], detect: Callabl
     """
     repl: dict[int, list[tuple[int, int, str | None]]] = {}
     labeled = [i for i, p in enumerate(pieces) if p[2]]
-    for i, j in zip(labeled, labeled[1:]):
+    for i, j in pairwise(labeled):
         (a1, b1, l1), (a2, b2, l2) = pieces[i], pieces[j]
         if l1 == l2:
             continue
@@ -244,13 +246,8 @@ def _transcribe(samples: np.ndarray, timeline: list[AudioRegion], model_name: st
             # multilingual mode picks one language per 30 s, which is the whole clip.
             major = {x.code for x in languages if x.share >= MIXED_SHARE}
             usable = [(a, b, lang if prob >= PHRASE_MIN_PROB and lang in major else None) for a, b, lang, prob in phrases]
-
-            def detect(a: int, b: int) -> str | None:
-                lang, prob, _ = model.detect_language(audio=samples[a:b])
-                return lang if prob >= PHRASE_MIN_PROB else None
-
             raw, info = [], None
-            for a, b, lang in language_runs(split_at_switches(usable, detect), len(samples), major):
+            for a, b, lang in language_runs(split_at_switches(usable, partial(_language, model, samples)), len(samples), major):
                 segments, info = _run(model, samples[a:b], language=lang)
                 raw += [_raw(s, a / SAMPLE_RATE) for s in segments]
         else:
@@ -276,6 +273,11 @@ def _transcribe(samples: np.ndarray, timeline: list[AudioRegion], model_name: st
         # The GPU is shared: give the memory back as soon as we are done.
         del model
         gc.collect()
+
+
+def _language(model, samples: np.ndarray, a: int, b: int) -> str | None:
+    lang, prob, _ = model.detect_language(audio=samples[a:b])
+    return lang if prob >= PHRASE_MIN_PROB else None
 
 
 def _run(model, audio: np.ndarray, **kw):

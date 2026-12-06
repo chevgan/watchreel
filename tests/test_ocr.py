@@ -257,7 +257,7 @@ def _font() -> str | None:
         if Path(path).exists():
             return path
     if shutil.which("fc-match"):
-        out = subprocess.run(["fc-match", "-f", "%{file}", "sans:lang=ru"], capture_output=True, text=True).stdout.strip()
+        out = subprocess.run(["fc-match", "-f", "%{file}", "sans:lang=ru"], capture_output=True, text=True, check=False).stdout.strip()
         return out or None
     return None
 
@@ -265,7 +265,7 @@ def _font() -> str | None:
 def _has_drawtext() -> bool:
     if shutil.which("ffmpeg") is None:
         return False
-    out = subprocess.run(["ffmpeg", "-hide_banner", "-filters"], capture_output=True, text=True).stdout
+    out = subprocess.run(["ffmpeg", "-hide_banner", "-filters"], capture_output=True, text=True, check=False).stdout
     return " drawtext " in out
 
 

@@ -1,8 +1,22 @@
 import numpy as np
 
-from watchreel.audio import class_shares, label_window, merge_windows, ratios, spectral_flatness
+from watchreel.audio import (
+    class_shares,
+    label_window,
+    merge_windows,
+    ratios,
+    spectral_flatness,
+)
 from watchreel.report import Audio, AudioRegion, Report, Segment, SourceInfo, Transcript
-from watchreel.segments import RawSegment, annotation_class, assess_all, has_inner_loop, has_speech, mark_untranscribed, untranscribed_speech
+from watchreel.segments import (
+    RawSegment,
+    annotation_class,
+    assess_all,
+    has_inner_loop,
+    has_speech,
+    mark_untranscribed,
+    untranscribed_speech,
+)
 
 SPEECH_THEN_MUSIC = [AudioRegion(0, 10, "speech", 0.9), AudioRegion(10, 20, "music", 0.8), AudioRegion(20, 25, "silence", 1.0)]
 

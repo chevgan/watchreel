@@ -19,7 +19,14 @@ from urllib.parse import urlparse
 
 from .errors import DownloadFailed, NeedsCookies, SourceNotFound
 from .report import Metadata
-from .subtitles import Cue, TrackChoice, choose_track, original_language, parse_json3, parse_vtt
+from .subtitles import (
+    Cue,
+    TrackChoice,
+    choose_track,
+    original_language,
+    parse_json3,
+    parse_vtt,
+)
 
 log = logging.getLogger(__name__)
 
@@ -35,7 +42,7 @@ _AUTH_HINTS = (
 
 
 def is_url(text: str) -> bool:
-    return bool(re.match(r"^[a-z][a-z0-9+.-]*://", text, re.I))
+    return bool(re.match(r"^[a-z][a-z0-9+.-]*://", text, re.IGNORECASE))
 
 
 def slug_for(source: str) -> str:
@@ -184,7 +191,7 @@ def download(url: str, out_dir: Path, cookies_file: str | None = None) -> Downlo
             try:
                 body = ydl.urlopen(track.url).read().decode("utf-8", "replace")
                 cues = parse_json3(json.loads(body)) if track.ext == "json3" else parse_vtt(body)
-            except Exception as exc:  # subtitles are optional: fall back to local recognition
+            except Exception as exc:  # noqa: BLE001 - subtitles are optional: fall back to local recognition
                 log.warning("could not fetch subtitles %s: %s", track.key, exc)
                 cues = None
     return Download(media_path=path, info=info, cues=cues, track=track)

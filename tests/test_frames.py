@@ -1,5 +1,6 @@
 import shutil
 import subprocess
+from itertools import pairwise
 
 import pytest
 
@@ -9,7 +10,7 @@ from watchreel.media import scene_changes
 
 def gaps(times, duration):
     ts = sorted(times) + [duration]
-    return [b - a for a, b in zip(ts, ts[1:])]
+    return [b - a for a, b in pairwise(ts)]
 
 
 def test_respects_budget_and_keeps_start():

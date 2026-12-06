@@ -13,6 +13,7 @@ from __future__ import annotations
 import html
 import re
 from dataclasses import dataclass
+from itertools import pairwise
 
 # Formats we can parse, best first.
 PARSEABLE = ("json3", "vtt", "srt")
@@ -98,7 +99,7 @@ def choose_track(subtitles: dict, automatic_captions: dict, original_lang: str |
         same = [(k, f) for k, f in manual if base_language(k) == original_lang]
         if same:
             # Exact code first ("en" before "en-GB"), then shortest key.
-            key, fmt = sorted(same, key=lambda kf: (kf[0] != original_lang, len(kf[0]), kf[0]))[0]
+            key, fmt = min(same, key=lambda kf: (kf[0] != original_lang, len(kf[0]), kf[0]))
             return _choice("manual", key, fmt, original_lang)
         for wanted in (f"{original_lang}-orig", original_lang):
             for key, fmt in auto:
@@ -145,7 +146,7 @@ def parse_json3(data: dict) -> list[Cue]:
         end = start + ev.get("dDurationMs", 0) / 1000.0
         raw.append([start, end, text])
     # Auto captions overlap (a line stays up while the next one is typed in).
-    for cur, nxt in zip(raw, raw[1:]):
+    for cur, nxt in pairwise(raw):
         if nxt[0] > cur[0]:
             cur[1] = min(cur[1], nxt[0])
     return [(round(s, 3), round(e, 3), t) for s, e, t in raw]

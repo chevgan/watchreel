@@ -13,7 +13,16 @@ from . import audio as audio_mod
 from . import frames as frames_mod
 from . import media, source
 from .errors import SourceNotFound
-from .report import Audio, Frames, Language, Metadata, Ocr, Report, SourceInfo, Transcript
+from .report import (
+    Audio,
+    Frames,
+    Language,
+    Metadata,
+    Ocr,
+    Report,
+    SourceInfo,
+    Transcript,
+)
 from .segments import RawSegment, assess_all, has_speech, mark_untranscribed
 
 log = logging.getLogger(__name__)

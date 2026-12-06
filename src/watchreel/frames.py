@@ -77,7 +77,7 @@ def select_times(
     target_gap = SHORT_CLIP_STEP_S if duration < SHORT_CLIP_S else duration / max_frames
     while len(picks) < max_frames:
         times = sorted(p[0] for p in picks) + [duration]
-        gaps = [(b - a, a, b) for a, b in zip(times, times[1:])]
+        gaps = [(b - a, a, b) for a, b in pairwise(times)]
         width, a, b = max(gaps)
         if width <= target_gap:
             break

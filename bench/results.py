@@ -77,7 +77,7 @@ def score_all(prepared: dict, outputs: dict) -> dict:
 
 def _cmd(cmd: list[str]) -> str:
     try:
-        return subprocess.run(cmd, capture_output=True, text=True, timeout=30).stdout.strip()
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=30, check=False).stdout.strip()
     except (OSError, subprocess.TimeoutExpired):
         return ""
 
@@ -262,4 +262,4 @@ def update_readme(readme: Path, scored: dict, runners, meta: dict) -> None:
             body = rows if key in ("reel", "cost") else rows[:2] + rows[-1:]
             summary += [f"**{TITLES[key][0]}**", "", *body, ""]
     block = start + "\n" + "\n".join(summary).rstrip() + "\n" + end
-    readme.write_text(re.sub(re.escape(start) + r".*?" + re.escape(end), lambda _: block, text, flags=re.S), encoding="utf-8")
+    readme.write_text(re.sub(re.escape(start) + r".*?" + re.escape(end), lambda _: block, text, flags=re.DOTALL), encoding="utf-8")
