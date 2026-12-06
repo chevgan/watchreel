@@ -8,6 +8,7 @@ back.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import re
@@ -45,6 +46,15 @@ def slug_for(source: str) -> str:
         raw = Path(source).stem
     slug = re.sub(r"[^A-Za-z0-9_-]+", "_", raw).lstrip("_")
     return slug[:80] or "video"
+
+
+def run_key(source: str) -> str:
+    """Folder name for a source's default output: readable slug plus a short hash of the full URL or absolute path.
+
+    The slug alone collides: two different ``reel.mp4`` would overwrite each other.
+    """
+    full = source if is_url(source) else str(Path(source).expanduser().resolve())
+    return f"{slug_for(source)}-{hashlib.sha256(full.encode('utf-8')).hexdigest()[:8]}"
 
 
 def platform_of(info: dict) -> str:

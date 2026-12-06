@@ -1,7 +1,7 @@
 import pytest
 
 from watchreel.errors import DownloadFailed, MissingDependency, NeedsCookies, SourceNotFound
-from watchreel.source import explain_download_error, is_url, metadata_from_info, platform_of, slug_for
+from watchreel.source import explain_download_error, is_url, metadata_from_info, platform_of, run_key, slug_for
 from watchreel.speech import resolve_device, summarize_languages
 
 
@@ -11,6 +11,17 @@ def test_is_url_and_slug():
     assert slug_for("https://www.instagram.com/reel/DfeCnF1O6U_/") == "instagram_com_reel_DfeCnF1O6U_"
     assert slug_for("https://youtu.be/abc?t=5") == "youtu_be_abc_t_5"
     assert slug_for("/x/y/My clip.mp4") == "My_clip"
+
+
+def test_run_key_tells_apart_files_with_the_same_name(tmp_path, monkeypatch):
+    # Two different reel.mp4 must not share a default output folder.
+    a, b = run_key("/one/reel.mp4"), run_key("/two/reel.mp4")
+    assert a != b and a.startswith("reel-") and b.startswith("reel-")
+    # The key follows the file, not how its path was spelled.
+    monkeypatch.chdir(tmp_path)
+    assert run_key("reel.mp4") == run_key(str(tmp_path / "reel.mp4"))
+    assert run_key("https://youtu.be/abc") != run_key("https://youtu.be/abd")
+    assert run_key("https://youtu.be/abc").startswith("youtu_be_abc-")
 
 
 def test_instagram_login_wall_asks_for_cookies():
