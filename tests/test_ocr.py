@@ -58,7 +58,14 @@ def _font() -> str | None:
     return None
 
 
-@pytest.mark.skipif(shutil.which("ffmpeg") is None or _font() is None, reason="needs ffmpeg and a Cyrillic font")
+def _has_drawtext() -> bool:
+    if shutil.which("ffmpeg") is None:
+        return False
+    out = subprocess.run(["ffmpeg", "-hide_banner", "-filters"], capture_output=True, text=True).stdout
+    return " drawtext " in out
+
+
+@pytest.mark.skipif(not _has_drawtext() or _font() is None, reason="needs ffmpeg with drawtext and a Cyrillic font")
 def test_cyrillic_and_latin_on_screen_text(tmp_path):
     from vidsight.frames import extract
     from vidsight.ocr import read_frames
