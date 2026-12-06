@@ -50,4 +50,5 @@ build-backend = "hatchling.build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]  # bench/ (the benchmark scripts) is imported by tests/test_bench_score.py
 markers = ["integration: needs network or real media (set WATCHREEL_IT_SOURCES)"]
