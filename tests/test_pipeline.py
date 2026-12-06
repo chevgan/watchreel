@@ -8,6 +8,7 @@ a pure tone or noise the report must not contain trusted speech.
 import json
 import shutil
 import subprocess
+from importlib.metadata import version
 from importlib.resources import files
 from pathlib import Path
 
@@ -100,6 +101,13 @@ def test_cli_bad_arguments_exit_code():
     with pytest.raises(SystemExit) as exc:
         main(["x.mp4", "--format", "xml"])
     assert exc.value.code == 2
+
+
+def test_cli_version(capsys):
+    with pytest.raises(SystemExit) as exc:
+        main(["--version"])
+    assert exc.value.code == 0
+    assert capsys.readouterr().out.strip() == f"watchreel {version('watchreel')}"
 
 
 def test_full_mode_has_no_reel_section(tmp_path):

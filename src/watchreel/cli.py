@@ -17,7 +17,7 @@ from pathlib import Path
 
 from .errors import AnalysisError
 from .frames import DEFAULT_MAX_FRAMES
-from .pipeline import MODES, PACKAGE, analyze, default_out_dir
+from .pipeline import MODES, PACKAGE, analyze, default_out_dir, package_version
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -26,8 +26,9 @@ def build_parser() -> argparse.ArgumentParser:
         description="Turn a video URL or file into structured JSON for LLMs and agents.",
         epilog=f"Run '{PACKAGE} mcp' to start the MCP server on stdio (tools: analyze_video, get_frames, get_transcript). A file named 'mcp' is './mcp'.",
     )
+    p.add_argument("--version", action="version", version=f"{PACKAGE} {package_version()}")
     p.add_argument("source", help="video URL (anything yt-dlp supports) or local file path")
-    p.add_argument("--out", metavar="DIR", help=f"output directory (default: ./{PACKAGE}-out/<slug>)")
+    p.add_argument("--out", metavar="DIR", help=f"output directory (default: ./{PACKAGE}-out/<slug>-<hash>)")
     p.add_argument("--format", choices=("json", "md"), default="json", help="what to print to stdout (default: json)")
     p.add_argument("--mode", choices=MODES, default="full", help="reel: add hook, cuts, pace, captions, CTA and loop facts for short vertical videos (default: full)")
     p.add_argument("--no-ocr", action="store_true", help="skip on-screen text recognition")

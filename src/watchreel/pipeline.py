@@ -22,8 +22,17 @@ PACKAGE = __name__.split(".")[0]
 MODES = ("full", "reel")
 
 
+def package_version() -> str:
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        return version(PACKAGE)
+    except PackageNotFoundError:
+        return "unknown"
+
+
 def default_out_dir(source_ref: str) -> Path:
-    return Path.cwd() / f"{PACKAGE}-out" / source.slug_for(source_ref)
+    return Path.cwd() / f"{PACKAGE}-out" / source.run_key(source_ref)
 
 
 def analyze(
@@ -44,7 +53,7 @@ def analyze(
     Args:
         source_ref: any URL yt-dlp supports, or a path to a local media file.
         out_dir: where downloaded media and frames go. Default
-            ``./watchreel-out/<slug>``.
+            ``./watchreel-out/<slug>-<hash>``.
         cookies_file: Netscape cookies file for sites that need a login.
             Never read implicitly, never written to.
         device: ``auto`` (CUDA when available), ``cuda`` or ``cpu``. Speech
@@ -58,8 +67,6 @@ def analyze(
         mode: ``full``, or ``reel`` to add the ``reel`` section (hook, cuts,
             pace, captions, CTA, loop) for short vertical videos.
     """
-    from importlib.metadata import PackageNotFoundError, version
-
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}, got {mode!r}")
     t_total = time.monotonic()
@@ -188,12 +195,8 @@ def analyze(
         timings["reel"] = _since(t)
 
     timings["total"] = _since(t_total)
-    try:
-        tool_version = version(PACKAGE)
-    except PackageNotFoundError:
-        tool_version = "unknown"
     report.timings = timings
-    report.tool = {"name": PACKAGE, "version": tool_version}
+    report.tool = {"name": PACKAGE, "version": package_version()}
     report.generated_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     return report
 
