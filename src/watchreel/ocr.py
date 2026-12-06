@@ -27,6 +27,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
+from itertools import pairwise
 from pathlib import Path
 from typing import NamedTuple
 
@@ -328,7 +329,7 @@ def _join_captions(spans: list[tuple[OcrSpan, float | None]], speech: list[tuple
         else:
             members = sorted(group, key=lambda p: (p[0].start, p[1]))
             text = members[0][0].text
-            for prev, (span, _) in zip(members, members[1:]):
+            for prev, (span, _) in pairwise(members):
                 # Animated captions often repeat the last words on the next frame.
                 text = _append_words(text, span.text) if span.start != prev[0].start else f"{text} {span.text}"
             n = sum(s.frames for s, _ in members)

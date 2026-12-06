@@ -4,7 +4,14 @@ from pathlib import Path
 
 import pytest
 
-from watchreel.ocr import Line, choose_device, fix_glyphs, group_boxes, is_low_information, merge
+from watchreel.ocr import (
+    Line,
+    choose_device,
+    fix_glyphs,
+    group_boxes,
+    is_low_information,
+    merge,
+)
 
 
 def test_repeated_text_merges_into_one_span():

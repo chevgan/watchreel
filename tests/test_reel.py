@@ -3,8 +3,18 @@ import subprocess
 
 import pytest
 
-from watchreel.reel import build, find_cta, count_cuts
-from watchreel.report import Frame, Frames, Metadata, Ocr, OcrSpan, Report, Segment, SourceInfo, Transcript
+from watchreel.reel import build, count_cuts, find_cta
+from watchreel.report import (
+    Frame,
+    Frames,
+    Metadata,
+    Ocr,
+    OcrSpan,
+    Report,
+    Segment,
+    SourceInfo,
+    Transcript,
+)
 
 
 def make_report(duration=30.0, segments=(), spans=(), frame_times=()):

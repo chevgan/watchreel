@@ -14,7 +14,15 @@ from mcp import Client, StdioServerParameters
 from mcp.types import ImageContent, TextContent
 
 from watchreel.mcp_server import server
-from watchreel.report import Frame, Frames, Metadata, Report, Segment, SourceInfo, Transcript
+from watchreel.report import (
+    Frame,
+    Frames,
+    Metadata,
+    Report,
+    Segment,
+    SourceInfo,
+    Transcript,
+)
 
 pytestmark = [
     pytest.mark.anyio,
