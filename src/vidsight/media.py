@@ -1,0 +1,117 @@
+"""Thin wrappers around ffmpeg and ffprobe.
+
+Only options that exist in ffmpeg 4 through 8 are used (no -vsync, which
+ffmpeg 7+ removed in favor of -fps_mode).
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import numpy as np
+
+from .errors import MissingDependency, ProcessingFailed
+
+SAMPLE_RATE = 16000
+
+
+def require_tools() -> None:
+    missing = [t for t in ("ffmpeg", "ffprobe") if shutil.which(t) is None]
+    if missing:
+        raise MissingDependency(f"{' and '.join(missing)} not found on PATH; install FFmpeg (https://ffmpeg.org/download.html)")
+
+
+def _run(cmd: list[str], what: str) -> subprocess.CompletedProcess:
+    proc = subprocess.run(cmd, capture_output=True)
+    if proc.returncode != 0:
+        tail = proc.stderr.decode("utf-8", "replace").strip().splitlines()[-3:]
+        raise ProcessingFailed(f"{what} failed: {' | '.join(tail) or 'ffmpeg exited with ' + str(proc.returncode)}")
+    return proc
+
+
+def probe(path: Path) -> dict:
+    proc = _run(
+        ["ffprobe", "-v", "error", "-print_format", "json", "-show_format", "-show_streams", str(path)],
+        f"ffprobe {path.name}",
+    )
+    data = json.loads(proc.stdout or b"{}")
+    video = next((s for s in data.get("streams", []) if s.get("codec_type") == "video" and not (s.get("disposition") or {}).get("attached_pic")), None)
+    audio = next((s for s in data.get("streams", []) if s.get("codec_type") == "audio"), None)
+    fmt = data.get("format", {})
+    duration = _float(fmt.get("duration")) or _float((video or {}).get("duration")) or _float((audio or {}).get("duration"))
+    out = {"duration": duration, "has_video": video is not None, "has_audio": audio is not None, "tags": fmt.get("tags") or {}}
+    if video:
+        w, h = video.get("width"), video.get("height")
+        rotation = _rotation(video)
+        if rotation in (90, 270) and w and h:
+            w, h = h, w
+        out.update(width=w, height=h, fps=_fps(video.get("avg_frame_rate")))
+    return out
+
+
+def _float(value) -> float | None:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _fps(rate: str | None) -> float | None:
+    try:
+        num, den = (rate or "").split("/")
+        return round(int(num) / int(den), 3) if int(den) else None
+    except ValueError:
+        return None
+
+
+def _rotation(stream: dict) -> int:
+    for side in stream.get("side_data_list") or []:
+        if "rotation" in side:
+            return abs(int(side["rotation"])) % 360
+    return abs(int((stream.get("tags") or {}).get("rotate", 0) or 0)) % 360
+
+
+def decode_audio(path: Path) -> np.ndarray:
+    """Mono 16 kHz float32 PCM of the first audio stream."""
+    proc = _run(
+        ["ffmpeg", "-nostdin", "-v", "error", "-i", str(path), "-map", "0:a:0", "-vn", "-ac", "1", "-ar", str(SAMPLE_RATE), "-f", "f32le", "-"],
+        "audio decode",
+    )
+    return np.frombuffer(proc.stdout, dtype=np.float32).copy()
+
+
+def scene_changes(path: Path, threshold: float = 0.1) -> list[tuple[float, float]]:
+    """(time, score) of every frame whose scene-change score exceeds `threshold`.
+
+    Frames are downscaled first: the score only needs coarse structure and
+    this keeps the pass fast on long videos.
+    """
+    proc = _run(
+        [
+            "ffmpeg", "-nostdin", "-hide_banner", "-nostats", "-v", "error", "-i", str(path), "-an", "-sn", "-dn",
+            "-vf", f"scale=160:-2,select='gt(scene\\,{threshold})',metadata=mode=print:file=-", "-f", "null", "-",
+        ],
+        "scene detection",
+    )
+    out: list[tuple[float, float]] = []
+    t = None
+    for line in proc.stdout.decode("utf-8", "replace").splitlines():
+        if "pts_time:" in line:
+            t = _float(line.rsplit("pts_time:", 1)[1].split()[0])
+        elif line.startswith("lavfi.scene_score=") and t is not None:
+            out.append((round(t, 3), round(float(line.split("=", 1)[1]), 4)))
+            t = None
+    return out
+
+
+def extract_frame(path: Path, t: float, dest: Path, max_side: int = 1920) -> bool:
+    """Write the frame at `t` seconds to `dest` (JPEG). False if there is none."""
+    scale = f"scale='if(gte(iw,ih),min({max_side},iw),-2)':'if(gte(iw,ih),-2,min({max_side},ih))'"
+    proc = subprocess.run(
+        ["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{t:.3f}", "-i", str(path), "-frames:v", "1", "-vf", scale, "-q:v", "2", str(dest)],
+        capture_output=True,
+    )
+    return proc.returncode == 0 and dest.exists() and dest.stat().st_size > 0
