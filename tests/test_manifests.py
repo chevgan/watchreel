@@ -33,8 +33,8 @@ def test_readme_proves_ownership_of_the_registry_name():
 def test_skill_frontmatter_follows_agent_skills_spec():
     text = (ROOT / "skills/watchreel/SKILL.md").read_text(encoding="utf-8")
     front = text.split("---")[1]
-    name = re.search(r"^name: (.+)$", front, re.M).group(1)
-    description = re.search(r"^description: (.+)$", front, re.M).group(1)
+    name = re.search(r"^name: (.+)$", front, re.MULTILINE).group(1)
+    description = re.search(r"^description: (.+)$", front, re.MULTILINE).group(1)
     assert name == "watchreel" and re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", name)
     assert 0 < len(description) <= 1024
-    assert re.search(r"^license: ", front, re.M) and re.search(r"^compatibility: ", front, re.M)
+    assert re.search(r"^license: ", front, re.MULTILINE) and re.search(r"^compatibility: ", front, re.MULTILINE)
