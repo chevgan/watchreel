@@ -7,90 +7,104 @@
 
 <p align="center"><b>Let your AI agent actually watch the video.</b></p>
 
+[![PyPI version](https://img.shields.io/pypi/v/watchreel)](https://pypi.org/project/watchreel/)
+[![Python versions](https://img.shields.io/pypi/pyversions/watchreel)](https://pypi.org/project/watchreel/)
+[![License: MIT](https://img.shields.io/pypi/l/watchreel)](LICENSE)
+[![Tests](https://github.com/chevgan/watchreel/actions/workflows/tests.yml/badge.svg)](https://github.com/chevgan/watchreel/actions/workflows/tests.yml)
+
 <!-- mcp-name: io.github.chevgan/watchreel -->
 
-Turn a video link or a local file into structured JSON and Markdown for LLMs and agents:
+watchreel turns a video link or file into a report an AI agent can read: what is said, what is written on screen, what the key frames show and, for reels and shorts, the hook, the cuts and the calls to action. It is for people who give agents videos to watch: through Claude Code, Codex, Gemini CLI, any MCP client, or the command line.
 
-- **speech** with an honest label for every segment (speech / music / noise / silence), a `suspect` flag on text the recognizer probably made up, and an explicit `(speech, not transcribed)` mark where someone speaks but no text came out;
-- **language** detected from the audio, including videos that mix languages; never translated;
-- **on-screen text** (Latin and Cyrillic; Chinese and Japanese with `--ocr-cjk`) merged into time spans, with animated word-by-word captions joined into lines;
-- **key frames** saved as files, picked at scene changes and on flashes too short for the sampled frames;
-- **metadata**: platform, title, author, duration, date, views, likes;
-- **reel facts** (`--mode reel`): hook, cuts, speech pace, on-screen text share, word captions, ending, calls to action, loop.
+## Why
 
-Everything runs locally, on GPU or CPU, with no API keys and no model calls besides local speech recognition and OCR.
+- **It does not invent speech.** On 9 clips with no speech in them (music, noise, silence) it gives 0 words as speech. Bare faster-whisper gives 38 words, mcp-video-analyzer 91. Text the recognizer probably made up stays in the report, flagged `suspect`, and speech that came out without text is marked as missing instead of dropped.
+- **It reads the text on screen.** 83 % of on-screen lines found with 1 % garbage, in Latin and Cyrillic, with word-by-word captions joined into lines. mcp-video-analyzer: 31 % found, 54 % garbage.
+- **It sees what flashes by.** All 11 flashes of 0.08–0.5 s are in its key frames and their text is read. mcp-video-analyzer has 1 of 11 in its frames, claude-video 11 of 11 without reading them.
 
-Agents use it through an MCP server (`watchreel mcp`) or an agent skill; both ship in this repository, which is also a Claude Code and Codex plugin marketplace and a Gemini CLI extension.
+Numbers from [the open benchmark](bench/README.md): one command, synthetic and openly licensed clips, no LLM judges. [Full results](bench/RESULTS.md), including where watchreel loses.
+
+## What an agent gets
+
+A 56-second short from VOA Learning English, with `--mode reel`. Real output of watchreel 0.4.2, shortened where marked `…`:
+
+```console
+$ watchreel https://www.youtube.com/shorts/V8bavr7_k8A --mode reel --format md --out out
+```
+
+<p align="center"><img alt="Four of the 40 key frames watchreel saved: the hosts with the captions 'Welcome to English in a Minute!', 'Why? What did you do?', 'I will offer to give him pool lessons!' and 'And that's English in a Minute!'" src="assets/demo/voa-let-sleeping-dogs-lie-frames.jpg" width="720"></p>
+
+```markdown
+# English in a Minute: Let Sleeping Dogs Lie
+youtube · VOA Learning English · 0:56 · 2024-06-09 · 101.7K views · 3.0K likes
+https://www.youtube.com/watch?v=V8bavr7_k8A
+
+**Speech:** yes · source: local recognition (large-v3 on cuda) · language: en
+**Audio:** speech 93% · music 2% · silence 5%
+
+## Reel
+- **Duration:** 0:56 · loops: unknown
+- **Hook (0:00–0:03):** speech: [0:00–0:02] Welcome to English in a Minute. [0:02–0:06] Dogs, like most animals, need sleep. · on-screen text: Welcome to English in a Minute! | ENGLISH | VOA English in a Minute: | LEARNING | LET SLEEPING DOGS LIE · first frame: out/frames/frame_001_00000.100s.jpg
+- **Cuts:** 7 (1.25 per 10 s) at 2.2s, 11.5s, 15.8s, 18.0s, 34.8s, 47.8s, 53.2s
+- **Speech pace:** 135.4 words/min (125 words)
+- **On-screen text:** on 100% of key frames · word-by-word captions: yes (5 word fragments joined)
+- **Ending (0:51–0:56):** speech: [0:47–0:53] Anna, offering Rick pool lessons is not going to make him feel better. [0:53–0:55] And that's English in a minute. · on-screen text: … | And that's English in a Minute!
+- **Calls to action:** none found
+
+## Transcript
+[0:00–0:30] Welcome to English in a Minute. Dogs, like most animals, need sleep. So what could it mean to let sleeping dogs lie? Oh, Dan, my friend Rick is so upset with me. Why? What did you do? I beat him in a game of pool. By a lot. …
+[0:30–0:55] That's not going to help. Just let sleeping dogs lie. When we let sleeping dogs lie, we try to avoid making a problem any worse. …
+
+## On-screen text (rapidocr/PP-OCRv5 eslav (Latin+Cyrillic), on cpu)
+[0:00–0:02] Welcome to English in a Minute!
+[0:00–0:55] VOA English in a Minute: | LEARNING | LET SLEEPING DOGS LIE
+[0:14] My friend Rick is so upset with me.
+[0:16–0:17] Why? What did you do?
+[0:22–0:26] (caption) by a lot. Some people just hate to lose. I know,
+…
+
+## Key frames (40, in out/frames)
+0:00 frame_001_00000.100s.jpg · 0:02 frame_002_00002.250s.jpg · 0:05 frame_003_00004.562s.jpg · …
+```
+
+The agent reads this, opens frames when the question is about the picture, and gets the same facts as JSON in `report.json`. `loops: unknown` is a bug in 0.4.2: the loop check asks for a frame at the site's rounded duration, 56 s, which is past the end of this 55.7 s file, gets none, and says unknown rather than guessing.
+
+Video: [*English in a Minute: Let Sleeping Dogs Lie*](https://www.youtube.com/watch?v=V8bavr7_k8A) by [VOA Learning English](https://www.youtube.com/channel/UCKyTokYo0nK2OA-az-sDijA), licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) (YouTube's Creative Commons Attribution license). The frame strip above is four of watchreel's key frames, scaled and placed side by side.
 
 ## Install
 
-Requires Python 3.10+ and FFmpeg (`ffmpeg` and `ffprobe` on `PATH`, any version from 4 to 8).
+Needs Python 3.10+ and FFmpeg on `PATH`.
 
 ```bash
-uv tool install watchreel     # puts `watchreel` on PATH
-# or: pipx install watchreel
-# or, from a clone: uv sync && uv run watchreel ...
+uvx watchreel <url-or-file>                       # run it once, no install step
+uv tool install watchreel && claude plugin marketplace add chevgan/watchreel && claude plugin install watchreel@watchreel
+uv tool install watchreel && claude mcp add watchreel -- watchreel mcp
 ```
 
-Speech recognition uses [faster-whisper](https://github.com/SYSTRAN/faster-whisper). A CUDA GPU is used automatically when CTranslate2 can see one; otherwise it runs on CPU. Models are downloaded on first use into `~/.cache`.
+The second line gives Claude Code the plugin: the MCP server and the skill. The third adds only the MCP server; any other MCP client runs the same `watchreel mcp` over stdio (see [Integrations](#integrations)). Models are downloaded on first use. A CUDA GPU is used when there is one; otherwise everything runs on CPU. More in [the reference](docs/reference.md#install), including OCR on GPU.
 
-**GPU for on-screen text (optional).** OCR runs on ONNX Runtime. The default `onnxruntime` package is CPU-only. To run OCR on an NVIDIA GPU, replace it with `onnxruntime-gpu` in the same environment:
+## What is in the report
 
-```bash
-pip uninstall -y onnxruntime
-pip install "onnxruntime-gpu[cuda,cudnn]"    # pulls the CUDA and cuDNN libraries from PyPI (~2.5 GB)
-```
+`report.json` (schema in [`src/watchreel/schema/report.schema.json`](src/watchreel/schema/report.schema.json)) and a shorter `report.md` for an LLM context:
 
-watchreel then uses the CUDA provider and falls back to CPU if it is missing or fails; `ocr.device` in the report says which one ran. On a 43-second 1080×1920 TikTok (40 frames) OCR took 33 s on CPU and 6 s on an RTX 5060 Ti.
-
-## Command line
-
-```bash
-watchreel https://www.youtube.com/watch?v=... --format md
-watchreel https://www.tiktok.com/@user/video/... --mode reel --format md
-watchreel clip.mp4 --out analysis/ --no-ocr
-watchreel https://www.instagram.com/reel/... --cookies cookies.txt
-```
-
-```
-watchreel <url|path> [--out DIR] [--format json|md] [--mode full|reel] [--no-ocr] [--ocr-cjk]
-                    [--no-frames] [--no-subtitles] [--max-frames N] [--cookies FILE]
-                    [--device auto|cuda|cpu] [--model NAME] [-q]
-watchreel --version
-watchreel mcp        # MCP server on stdio
-```
-
-The report is printed to stdout and written to `report.json` and `report.md` in the output directory (default `./watchreel-out/<slug>-<hash>/`, where the hash comes from the full URL or absolute path, so two files with the same name do not share a folder), together with the downloaded media and `frames/`.
-
-| Exit code | Meaning |
+| Part | What it holds |
 |---|---|
-| 0 | ok |
-| 2 | bad arguments |
-| 3 | file not found, or URL not supported |
-| 4 | the post needs a login: pass `--cookies FILE` |
-| 5 | download failed |
-| 6 | missing dependency (FFmpeg, or `--device cuda` without a GPU for speech) |
-| 7 | the media could not be decoded |
+| `metadata` | platform, title, author, duration, date, views, likes |
+| `audio` | a timeline of speech / music / noise / silence and their shares |
+| `transcript` | segments with times; where the text came from (original-language subtitles or local recognition); the language, or languages with `mixed_language` when a video switches between them; a `suspect` flag with reasons on text the recognizer probably made up; empty-text segments where speech was heard but not transcribed |
+| `ocr` | on-screen text merged into time spans, captions joined into lines |
+| `frames` | key frames saved as files, with the reason each was picked: start, scene change, brief flash, interval |
+| `reel` (`--mode reel`) | hook, cuts, speech pace, on-screen text share, word-by-word captions, ending, calls to action, loop |
+| `has_speech`, `warnings` | whether any trusted speech is left, and what the agent should tell the user |
 
-## MCP server
-
-`watchreel mcp` is a stdio MCP server built on the official Python SDK. Tools:
-
-| Tool | Returns |
-|---|---|
-| `analyze_video(source, mode="full"\|"reel", out_dir?, cookies?, device?, ocr?, ocr_cjk?, subtitles?, max_frames?, timeout_s?)` | the Markdown summary and the path of `report.json` |
-| `get_frames(report_path, timestamps? \| start?, end?, count?, max_side?)` | frames as images (MCP image content), at exact times or spread over a range, up to 12 per call |
-| `get_transcript(report_path, start?, end?)` | a stretch of the transcript, suspect text marked |
-
-`analyze_video` runs the analysis in a child process. Each stage (download, audio, speech, frames, OCR, reel) is sent as a progress notification, with a heartbeat every 10 s while a stage runs. It stops with an explicit error after `timeout_s` (default 1800). Output goes to `~/.cache/watchreel/runs/<slug>-<hash>/` unless `out_dir` is given. GPU memory is released when the child process ends.
-
-Relative paths (`source="clip.mp4"`, `out_dir="out"`) are resolved against the client's MCP roots when the client sends them: the source is looked up in every root, `out_dir` is taken from the first. Some hosts start the server in the plugin's folder rather than your project, so without roots a relative path that does not exist gives an error naming the server's working directory; pass an absolute path then.
+The command line, the MCP tools (`analyze_video`, `get_frames`, `get_transcript`), the Python API and how each decision is made are in [docs/reference.md](docs/reference.md).
 
 ## Integrations
 
-Every integration runs the same local stdio server, `watchreel mcp`, or the skill in [`skills/watchreel/SKILL.md`](skills/watchreel/SKILL.md), which teaches an agent to run watchreel, read `report.md`, open frames when the question is about the picture, say "no speech" and never quote `suspect` text, tell the user about speech that was not transcribed, and break down a reel from the facts. Install the `watchreel` command first (see Install). A long video takes minutes, so where a client cuts tool calls short, the snippets raise its limit to 30 minutes.
+Every integration runs the same local stdio server, `watchreel mcp`, or the skill in [`skills/watchreel/SKILL.md`](skills/watchreel/SKILL.md), which teaches an agent to run watchreel, read `report.md`, open frames when the question is about the picture, say "no speech" and never quote `suspect` text, tell the user about speech that was not transcribed, and break down a reel from the facts. Install the `watchreel` command first (`uv tool install watchreel` or `pipx install watchreel`). A long video takes minutes, so where a client cuts tool calls short, the snippets raise its limit to 30 minutes.
 
-### Plugins: MCP server and skill together
+<details>
+<summary><b>Plugins</b>: Claude Code, Codex, Gemini CLI, Devin (MCP server and skill together)</summary>
 
 **Claude Code**
 
@@ -120,7 +134,10 @@ gemini extensions install https://github.com/chevgan/watchreel
 devin plugins install chevgan/watchreel
 ```
 
-### Skill only
+</details>
+
+<details>
+<summary><b>Skill only</b>: Agent Skills, Hermes Agent, OpenClaw</summary>
 
 ```bash
 npx skills add chevgan/watchreel                               # Claude Code, Codex, Cursor and other agents that read Agent Skills
@@ -128,7 +145,10 @@ hermes skills install chevgan/watchreel/skills/watchreel       # Hermes Agent
 openclaw skills install skills-sh:chevgan/watchreel/watchreel  # OpenClaw, once the skill is listed on skills.sh
 ```
 
-### MCP server
+</details>
+
+<details>
+<summary><b>MCP server</b>: Claude Code, Codex, Cursor, VS Code + Copilot, Cline, Roo Code, Windsurf, Zed, Hermes Agent, OpenClaw</summary>
 
 **Claude Code**
 
@@ -221,7 +241,10 @@ mcp_servers:
 }
 ```
 
-### Python agent frameworks
+</details>
+
+<details>
+<summary><b>Python agent frameworks</b>: Pydantic AI, CrewAI, LangChain</summary>
 
 **Pydantic AI** (`pip install "pydantic-ai-slim[mcp]"`)
 
@@ -260,99 +283,31 @@ async def make_agent():
 
 With the older `langchain-mcp-adapters` package: `MultiServerMCPClient({"watchreel": {"transport": "stdio", "command": "watchreel", "args": ["mcp"]}})`, then `await client.get_tools()`.
 
-## Reel mode
-
-`--mode reel` (or `mode="reel"` in MCP) adds a `reel` section to the JSON and the Markdown. It contains measurements and pattern matches only; why a reel works is left to the agent (the skill has a step-by-step breakdown).
-
-| Field | What it is |
-|---|---|
-| `hook` | trusted speech and on-screen text in the first 3 s, and the opening key frame |
-| `cuts`, `cuts_per_10s` | times of edits: ffmpeg scene score ≥ 0.15 on frames compared at 4 fps, scores within 0.5 s merged; hard cuts and short dissolves count, slow dissolves can be missed |
-| `speech_words`, `words_per_minute` | words in trusted speech over the time from the first to the last speech segment |
-| `on_screen_text_share` | share of key frames that show text |
-| `word_captions`, `caption_fragments` | animated word-by-word captions: 5 or more short fragments joined into caption lines |
-| `ending` | trusted speech and on-screen text in the last 5 s |
-| `cta` | calls to action in speech or on screen, English and Russian: comment, code word ("comment GUIDE", «пиши YouTube в комментариях»), follow, subscribe, like, link (in bio, «переходи по ссылке», "visit example.org"), save, share, DM, channel (go to or join a channel, chat or community: «залетай в …», «всё в моём телеграме», "join my Discord", "everything I use is on my Telegram"); with time and whether it is in the ending |
-| `loop_similarity`, `loops` | how alike the first and last frame are (32×32 grayscale: the lower of pixel closeness and correlation, so two different dark frames do not match); `loops` is true at 0.9 and above |
-
-## Python
-
-```python
-import watchreel
-
-report = watchreel.analyze("https://www.youtube.com/shorts/...", device="auto", ocr=True, mode="reel")
-print(report.has_speech, report.transcript.language, report.transcript.source)
-trusted = [s.text for s in report.transcript.segments if not s.suspect]
-print(report.reel.cuts_per_10s, report.reel.words_per_minute)
-print(report.to_markdown())          # compact summary for an LLM context
-data = report.to_dict()              # JSON-ready, with "schema_version"
-```
-
-The JSON schema (version 0.2) is in [`src/watchreel/schema/report.schema.json`](src/watchreel/schema/report.schema.json).
-
-## How it decides
-
-- **Transcript source.** Platform subtitles are used only when they are in the video's *original* language: a manual track first, then the automatic (speech-recognized) track. Auto-translations are never used. On dubbed videos with several `-orig` tracks the original is taken from the original audio track. Otherwise the audio is transcribed locally. `transcript.source` says which one was used.
-- **Language.** With up to two minutes of speech (reels, shorts, clips), detected on every piece of about 2 s of speech: Silero VAD phrases split at pauses of 0.15 s, phrases under 1.3 s joined with the next one, longer ones cut into equal pieces of 1.3–3 s. Pieces are short because fluent speech can run for 15 s without a pause and an edit can join two languages with no pause at all, and on a piece that holds both, Whisper names only one. If at least two languages each hold 20 % or more, the report says `mixed_language: true` and each run of pieces is transcribed in its own language: a 30-second reel switching between Russian and English every sentence keeps both. Where the language changes, the halves of the two pieces around the change are checked once more, so the switch is placed to about a second. The cost is one language check per 2 s of speech: about 0.15 s each on a GPU with large-v3, 0.9 s on a CPU with small. Longer videos are checked on up to six 30-second windows of real speech spread across the video; if the windows disagree, transcription runs in faster-whisper's multilingual mode, which picks a language per 30 seconds.
-- **Honest speech.** The audio is split into speech / music / noise / silence from loudness, Silero VAD and spectral flatness. A segment is `suspect` when it sits on non-speech audio, loops, has a high compression ratio, matches a known recognizer artifact ("Субтитры сделал DimaTorzok", "Amara.org"), or shows two weak signals together (high `no_speech_prob`, low log-probability, a stock sign-off). `has_speech` is true only if some non-suspect speech remains. Speech is never dropped silently: where the audio sounds like speech for 2 s or more and no segment has text, the report adds a segment with empty text over that stretch, a warning with the times, and a `(speech, not transcribed)` line in Markdown. An agent should tell the user that this part is missing rather than present the transcript as complete (the skill and the MCP server tell it so).
-- **Frames.** One decoding pass scores scene changes twice: on frames sampled at 4 fps (for cuts and dissolves) and on every frame. A picture that appears and is gone again within 0.6 s (a flash, a very short shot) is a brief event; its first frame is kept first (`reason: "brief"`, up to a quarter of the budget). Then the strongest cuts are kept and the largest gaps are filled. Clips shorter than 10 s are sampled every 0.5 s. Default budget: 40 frames (`--max-frames`). A flash only one frame long is not found: ffmpeg's scene score does not see where it ends.
-- **On-screen text.** [RapidOCR](https://github.com/RapidAI/RapidOCR) on ONNX Runtime with the PP-OCRv5 "eslav" recognizer, which reads Latin and Cyrillic in one pass and installs from PyPI without system packages. Word boxes on one row are joined into lines. Lines without information are dropped: hex dumps, timers, bare numbers in small type and calendar grids, rows of one- and two-character tokens, and fragments of up to 3 characters below a 0.8 score; a number standing alone in large type (at least 5 % of the frame height) is kept. Latin/Cyrillic look-alikes mixed inside one word are fixed. Short word groups that appear one after another at the same height while the same words are spoken are joined into caption lines (`parts` > 1). `--ocr-cjk` (`ocr_cjk` in Python and MCP) adds a second pass with the PP-OCRv5 Chinese recognizer (Chinese and Japanese, a 17 MB model downloaded on first use). It is off by default: it is a whole second recognition pass (OCR two to three times slower), and on videos without CJK text it can read icons and dot patterns as Chinese characters; see [the benchmark](bench/README.md#where-watchreel-loses).
-- **Cookies.** yt-dlp is used through its Python API, which does not read yt-dlp config files. Cookies are only used when you pass `--cookies`, and the file is never written back.
-
-## Example output (`--format md`, shortened)
-
-A Fireship video:
-
-```
-# Python in 100 Seconds
-youtube · Fireship · 2:23 · 2021-10-25 · 3.1M views · 116.5K likes
-https://www.youtube.com/watch?v=x7X9w_GIm1s
-
-**Speech:** yes · source: auto subtitles (track en-orig) · language: en
-**Audio:** speech 100%
-
-## Transcript
-[0:00–0:29] python a highlevel interpreted programming language famous for its zen-like code …
-
-## On-screen text (rapidocr/PP-OCRv5 eslav (Latin+Cyrillic), on cuda)
-[0:08] TIOBE INDEX 2020 | RATING | 1. PYTHON | 11.27% | 11.16% | 3.JAVA | 10.46% | …
-[0:26] def spam(): | def foo(): | eggs = 10 | bar = 10 | return | return
-[0:41–0:45] The Zen of Python, by Tim Peters | Beautiful is better than ugly. | Explicit is better than implicit. | …
-
-## Key frames (40, in out/frames)
-0:00 frame_001_00000.100s.jpg · 0:04 frame_002_00003.925s.jpg · …
-```
-
-A BBC News TikTok with `--mode reel`:
-
-```
-## Reel
-- **Duration:** 0:43 · loops: no (first/last frame similarity 0.0)
-- **Hook (0:00–0:03):** speech: [0:00–0:02] Should we be digging out the woolly winter thermals? … · on-screen text: Should we be digging | Is the UK going to | get COLDER? | BBC WEATHER | … · first frame: out/frames/frame_001_00000.100s.jpg
-- **Cuts:** 18 (4.19 per 10 s) at 2.5s, 4.5s, 7.2s, 9.5s, 11.0s, …
-- **Speech pace:** 197.1 words/min (143 words)
-- **On-screen text:** on 100% of key frames · word-by-word captions: yes (32 word fragments joined)
-- **Ending (0:38–0:43):** speech: [0:40–0:44] and the latest thoughts are that any chillier interval could be fairly short-lived. · on-screen text: … | the latest thoughts are that any chillier interval
-- **Calls to action:** none found
-```
-
-On a clip with only music, the report says `**Speech:** NO SPEECH DETECTED`, and any text the recognizer produced is listed as `⚠ suspect (non_speech_audio)`.
+</details>
 
 ## Benchmark
 
-[`bench/`](bench/) is a small open benchmark run with one command (`uv run python -m bench`): invented speech on clips with no speech, non-English and language-switching speech, on-screen text in several scripts, short flashes between frames, and reel facts. It uses synthetic clips and openly licensed media, deterministic metrics and no LLM judges, and compares watchreel with bare faster-whisper and, where they run locally without API keys, mcp-video-analyzer and claude-video. Results, including where watchreel loses, are in [`bench/README.md`](bench/README.md).
+[`bench/`](bench/README.md) runs with one command (`uv run python -m bench`) on 27 clips: synthetic ones made with FFmpeg, the same on every run, and openly licensed recordings (FLEURS speech, public-domain music, Blender's Big Buck Bunny). It compares watchreel with bare faster-whisper and, where they run locally without API keys, mcp-video-analyzer and claude-video. Besides the three results above: 1.7 % character error rate on Russian, German, Spanish and language-switching speech, against 21.7 % for bare faster-whisper, which loses the second language.
 
-## Tests
+Where watchreel loses, from [the same run](bench/README.md#where-watchreel-loses):
 
-```bash
-uv run pytest
-```
+- **Speed.** 15.2 s per clip against 4.0 s for bare faster-whisper on the same GPU: watchreel also classifies the audio, detects the language, extracts frames and runs OCR.
+- **German.** 1.5 % CER against 0.0 % for bare faster-whisper.
+- **Slow dissolves.** 2 of 5 found as cuts.
+- **Chinese and Japanese on screen** are read only with `--ocr-cjk`, which is off by default.
+- **Words right at a language switch.** Up to about 0.4 s of words next to a switch inside continuous speech can be missing without a mark.
 
-Synthetic fixtures (silence, tones, noise, Cyrillic `drawtext`, cuts) are generated with FFmpeg inside the tests. The MCP tests drive the server with the SDK client, in process and as a `watchreel mcp` subprocess. Real-world runs are opt-in:
+## Limits and rules
 
-```bash
-WATCHREEL_IT_SOURCES="https://youtu.be/...,/path/clip.mp4" uv run pytest tests/test_integration.py
-```
+- **Your content, your responsibility.** You are responsible for having the right to download and analyze a video and for following the terms of the site it comes from.
+- **Cookies.** Pass only your own cookies (`--cookies FILE`), for posts you can see yourself. They are used for that download only and never written back.
+- **Local only.** No LLM and no cloud API is called. Speech recognition and OCR run on your machine; the network is used to download the video and, once, the models.
+- **What it does not do.** It does not summarize or judge the video: it reports what is in it, and the agent draws the conclusions. A second language in a video with more than two minutes of speech is marked, not transcribed. A flash only one frame long is not found.
+
+## More
+
+- [docs/reference.md](docs/reference.md): command line, exit codes, MCP tools, reel mode fields, Python API, how it decides
+- [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [CITATION.cff](CITATION.cff)
 
 ## License
 

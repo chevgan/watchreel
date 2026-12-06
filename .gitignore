@@ -23,5 +23,6 @@ bench/work/
 cookies*.txt
 *cookies*
 
-# Brand images are the only pictures tracked in git
+# Brand images and the README demo (openly licensed video) are the only pictures tracked in git
 !assets/*.png
+!assets/demo/*.jpg

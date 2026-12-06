@@ -61,6 +61,11 @@ path = "README.md"
 pattern = '(src|srcset)="assets/'
 replacement = '\1="https://raw.githubusercontent.com/chevgan/watchreel/v0.4.2/assets/'
 
+# Links to files in the repository: to the same files at the release tag.
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '\]\((?![a-z]+:|#)'
+replacement = '](https://github.com/chevgan/watchreel/blob/v0.4.2/'
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]  # bench/ (the benchmark scripts) is imported by tests/test_bench_score.py
