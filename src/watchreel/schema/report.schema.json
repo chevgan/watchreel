@@ -212,7 +212,7 @@
                 }
               }
             },
-            "loop_similarity": {"anyOf": [{"$ref": "#/$defs/prob"}, {"type": "null"}], "description": "1 - mean absolute difference of 32x32 grayscale thumbnails of the first and last frame."},
+            "loop_similarity": {"anyOf": [{"$ref": "#/$defs/prob"}, {"type": "null"}], "description": "How alike the first and last frame are (32x32 grayscale): the lower of 1 - mean absolute difference and the correlation of the two pictures."},
             "loops": {"type": ["boolean", "null"], "description": "loop_similarity >= 0.9: the last frame looks like the first."}
           }
         }

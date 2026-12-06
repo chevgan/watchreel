@@ -129,8 +129,18 @@ def _thumbnail(path: Path, t: float, size: int = 32) -> np.ndarray | None:
 
 
 def frame_similarity(path: Path, t1: float, t2: float) -> float | None:
-    """1 minus the mean absolute difference of two 32x32 grayscale thumbnails; None if a frame is missing."""
+    """How alike two frames are, 0..1, from 32x32 grayscale thumbnails; None if a frame is missing.
+
+    Brightness alone is not enough: two different dark frames differ little
+    pixel by pixel. So the score is the lower of (1 - mean absolute
+    difference) and the correlation of the two pictures; for flat frames
+    (no structure to correlate) only the first one is used.
+    """
     a, b = _thumbnail(path, t1), _thumbnail(path, t2)
     if a is None or b is None:
         return None
-    return round(1.0 - float(np.mean(np.abs(a - b))) / 255.0, 3)
+    close = 1.0 - float(np.mean(np.abs(a - b))) / 255.0
+    if a.std() < 4.0 or b.std() < 4.0:
+        return round(close, 3)
+    alike = float(np.corrcoef(a, b)[0, 1])
+    return round(max(0.0, min(close, alike)), 3)

@@ -144,7 +144,7 @@ npx skills add chevgan/watchreel
 | `word_captions`, `caption_fragments` | animated word-by-word captions: 5 or more short fragments joined into caption lines |
 | `ending` | trusted speech and on-screen text in the last 5 s |
 | `cta` | calls to action in speech or on screen, English and Russian: comment, code word ("comment GUIDE", «пиши YouTube в комментариях»), follow, subscribe, like, link in bio, save, share, DM; with time and whether it is in the ending |
-| `loop_similarity`, `loops` | similarity of the first and last frame (32×32 grayscale); `loops` is true at 0.9 and above |
+| `loop_similarity`, `loops` | how alike the first and last frame are (32×32 grayscale: the lower of pixel closeness and correlation, so two different dark frames do not match); `loops` is true at 0.9 and above |
 
 ## Python
 

@@ -135,3 +135,21 @@ def test_frame_similarity_tells_loop_from_cut(tmp_path):
     )
     assert frame_similarity(loop, 0.1, 3.9) > 0.95
     assert frame_similarity(cut, 0.1, 3.9) < 0.8
+
+
+@needs_ffmpeg
+def test_dark_frames_with_different_content_are_not_a_loop(tmp_path):
+    from watchreel.media import frame_similarity
+
+    video = tmp_path / "dark.mp4"
+    dark = "lutyuv=y=val/5"
+    subprocess.run(
+        [
+            "ffmpeg", "-v", "error", "-y",
+            "-f", "lavfi", "-i", f"testsrc2=s=320x240:d=2:r=25,{dark}",
+            "-f", "lavfi", "-i", f"smptebars=s=320x240:d=2:r=25,{dark}",
+            "-filter_complex", "[0][1]concat=n=2:v=1,format=yuv420p", str(video),
+        ],
+        check=True,
+    )
+    assert frame_similarity(video, 0.1, 3.9) < 0.9
