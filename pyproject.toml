@@ -1,0 +1,36 @@
+[project]
+name = "vidsight"
+version = "0.1.0"
+description = "Turn a video link or file into structured JSON for LLMs and agents: honest speech, language, on-screen text, key frames, metadata."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "chevgan" }]
+requires-python = ">=3.10"
+keywords = ["video", "transcript", "whisper", "ocr", "llm", "agents", "yt-dlp"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Topic :: Multimedia :: Video",
+]
+dependencies = [
+    "faster-whisper>=1.1",
+    "yt-dlp[default]>=2025.11.12",
+    "rapidocr>=3.4",
+    "onnxruntime>=1.17",
+    "numpy>=1.24",
+]
+
+[project.scripts]
+vidsight = "vidsight.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "jsonschema>=4.21"]
+
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["integration: needs network or real media (set VIDSIGHT_IT_SOURCES)"]
