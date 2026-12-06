@@ -1,9 +1,10 @@
 """Local speech recognition with faster-whisper.
 
 The language is never forced from outside. With up to two minutes of speech
-(reels, shorts, clips) it is detected on every spoken phrase, so a clip that
-switches between Russian and English every sentence is seen as mixed, and
-each run of phrases in one language is transcribed in that language. Longer
+(reels, shorts, clips) it is detected on every two seconds or so of speech, so
+a clip that switches between Russian and English every sentence, with or
+without a pause between them, is seen as mixed, and each run of speech in one
+language is transcribed in that language. Longer
 videos are checked on several 30-second windows of speech spread over the
 video; if those disagree, transcription runs in faster-whisper's
 multilingual mode, which picks the language per 30 seconds. Nothing is ever
@@ -14,6 +15,7 @@ from __future__ import annotations
 
 import gc
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -30,9 +32,15 @@ COMPUTE_TYPES = {"cuda": "float16", "cpu": "int8"}
 DETECT_WINDOW_S = 30.0
 DETECT_WINDOWS = 6
 MIXED_SHARE = 0.2
-# Up to this much speech, the language is detected per phrase rather than per
-# 30 s window: a 30 s clip is one window, and one window has one language.
+# Up to this much speech, the language is detected on short pieces of speech rather
+# than per 30 s window: a 30 s clip is one window, and one window has one language.
 PHRASE_SPEECH_S = 120.0
+PHRASE_PAUSE_MS = 150  # a pause this long ends a phrase
+# Language is told on pieces of about this length. Fluent speech can go on for
+# 15 s without a pause, and two languages can be joined with no pause at all;
+# on a piece that holds both, Whisper names one of them, so a longer piece can
+# hide a whole sentence in the other language.
+PHRASE_PIECE_S = 2.0
 PHRASE_MIN_S = 1.0  # shorter phrases are too short to tell the language reliably
 PHRASE_MIN_PROB = 0.5  # a phrase counts for its language only above this probability
 
@@ -77,11 +85,32 @@ def summarize_languages(detections: list[tuple[str, float]]) -> tuple[list[Langu
 
 
 def speech_phrases(samples: np.ndarray) -> list[tuple[int, int]]:
-    """(start, end) sample offsets of spoken phrases: Silero VAD, split at pauses of 0.3 s."""
+    """(start, end) sample offsets of spoken phrases: Silero VAD, split at pauses of 0.15 s."""
     from faster_whisper.vad import VadOptions, get_speech_timestamps
 
-    chunks = get_speech_timestamps(samples, VadOptions(min_silence_duration_ms=300, speech_pad_ms=100, max_speech_duration_s=15))
+    chunks = get_speech_timestamps(samples, VadOptions(min_silence_duration_ms=PHRASE_PAUSE_MS, speech_pad_ms=100, max_speech_duration_s=15))
     return [(c["start"], c["end"]) for c in chunks]
+
+
+def phrase_pieces(phrases: list[tuple[int, int]], piece_s: float = PHRASE_PIECE_S) -> list[tuple[int, int]]:
+    """Cut the phrases into pieces of about `piece_s` (from 2/3 to 3/2 of it) to tell the language on.
+
+    Phrases shorter than 2/3 of a piece are joined with the next one (across a
+    pause of under a second) instead of being too short to tell; longer ones
+    are cut into equal pieces.
+    """
+    size = piece_s * SAMPLE_RATE
+    groups: list[list[int]] = []
+    for a, b in phrases:
+        if groups and groups[-1][1] - groups[-1][0] < size * 2 / 3 and a - groups[-1][1] < SAMPLE_RATE:
+            groups[-1][1] = b
+        else:
+            groups.append([a, b])
+    out = []
+    for a, b in groups:
+        n = max(1, round((b - a) / size))
+        out += [(a + (b - a) * i // n, a + (b - a) * (i + 1) // n) for i in range(n)]
+    return out
 
 
 def language_runs(phrases: list[tuple[int, int, str | None]], total: int, languages: set[str]) -> list[tuple[int, int, str]]:
@@ -107,6 +136,34 @@ def language_runs(phrases: list[tuple[int, int, str | None]], total: int, langua
         b = total if i == len(runs) - 1 else (end + runs[i + 1][0]) // 2
         out.append((a, b, lang))
     return out
+
+
+def split_at_switches(pieces: list[tuple[int, int, str | None]], detect: Callable[[int, int], str | None]) -> list[tuple[int, int, str | None]]:
+    """Place each language switch to half a piece, as (start, end, language) pieces.
+
+    Two languages often meet inside a piece, and Whisper names only one of
+    them, so the switch is placed up to a whole piece off and the other
+    language's words there go missing. Where the language changes from A to
+    B, the first half of the B piece is checked for A, then the second half of
+    the A piece for B; a half that says so becomes a piece of its own.
+    `detect(start, end)` names the language of a stretch, or None. The halves
+    are shorter than a phrase needs to tell a language; they only choose
+    between the two already found on either side.
+    """
+    repl: dict[int, list[tuple[int, int, str | None]]] = {}
+    labeled = [i for i, p in enumerate(pieces) if p[2]]
+    for i, j in zip(labeled, labeled[1:]):
+        (a1, b1, l1), (a2, b2, l2) = pieces[i], pieces[j]
+        if l1 == l2:
+            continue
+        mid = (a2 + b2) // 2
+        if detect(a2, mid) == l1:
+            repl[j] = [(a2, mid, l1), (mid, b2, l2)]
+            continue
+        mid = (a1 + b1) // 2
+        if i not in repl and detect(mid, b1) == l2:
+            repl[i] = [(a1, mid, l1), (mid, b1, l2)]
+    return [x for k, p in enumerate(pieces) for x in repl.get(k, [p])]
 
 
 def speech_windows(samples: np.ndarray, timeline: list[AudioRegion], count: int = DETECT_WINDOWS, length_s: float = DETECT_WINDOW_S) -> list[np.ndarray]:
@@ -162,7 +219,7 @@ def _transcribe(samples: np.ndarray, timeline: list[AudioRegion], model_name: st
         speech_s = sum(r.end - r.start for r in timeline if r.cls == "speech")
         phrases: list[tuple[int, int, str | None, float]] = []
         if 0 < speech_s <= PHRASE_SPEECH_S:
-            for a, b in speech_phrases(samples):
+            for a, b in phrase_pieces(speech_phrases(samples)):
                 lang, prob = None, 0.0
                 if b - a >= PHRASE_MIN_S * SAMPLE_RATE:
                     lang, prob, _ = model.detect_language(audio=samples[a:b])
@@ -176,18 +233,24 @@ def _transcribe(samples: np.ndarray, timeline: list[AudioRegion], model_name: st
                 detections.append((lang, prob, prob))
         languages, mixed = summarize_languages([(lang, weight) for lang, _, weight in detections])
         primary = languages[0].code if languages else None
-        log.info(
-            "language %s: %s -> %s%s",
-            "phrases" if phrases else "windows", [(lang, round(prob, 2)) for lang, prob, _ in detections], primary, " (mixed)" if mixed else "",
-        )
+        if phrases:
+            seen = [(round(a / SAMPLE_RATE, 1), lang if prob >= PHRASE_MIN_PROB else None, round(prob, 2)) for a, _, lang, prob in phrases]
+        else:
+            seen = [(lang, round(prob, 2)) for lang, prob, _ in detections]
+        log.info("language %s: %s -> %s%s", "pieces" if phrases else "windows", seen, primary, " (mixed)" if mixed else "")
 
         if mixed and phrases:
             # Each run of phrases in one language is transcribed in that language:
             # multilingual mode picks one language per 30 s, which is the whole clip.
             major = {x.code for x in languages if x.share >= MIXED_SHARE}
-            usable = [(a, b, lang if prob >= PHRASE_MIN_PROB else None) for a, b, lang, prob in phrases]
+            usable = [(a, b, lang if prob >= PHRASE_MIN_PROB and lang in major else None) for a, b, lang, prob in phrases]
+
+            def detect(a: int, b: int) -> str | None:
+                lang, prob, _ = model.detect_language(audio=samples[a:b])
+                return lang if prob >= PHRASE_MIN_PROB else None
+
             raw, info = [], None
-            for a, b, lang in language_runs(usable, len(samples), major):
+            for a, b, lang in language_runs(split_at_switches(usable, detect), len(samples), major):
                 segments, info = _run(model, samples[a:b], language=lang)
                 raw += [_raw(s, a / SAMPLE_RATE) for s in segments]
         else:

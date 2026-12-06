@@ -2,7 +2,7 @@ import pytest
 
 from watchreel.errors import DownloadFailed, MissingDependency, NeedsCookies, SourceNotFound
 from watchreel.source import explain_download_error, is_url, metadata_from_info, platform_of, run_key, slug_for
-from watchreel.speech import language_runs, resolve_device, summarize_languages
+from watchreel.speech import language_runs, phrase_pieces, resolve_device, split_at_switches, summarize_languages
 
 
 def test_is_url_and_slug():
@@ -89,3 +89,39 @@ def test_language_runs_cover_the_audio_and_keep_unsure_phrases_with_a_neighbour(
     # Leading unsure phrases belong to the first run, which starts at 0.
     assert language_runs([(0, 50, None), (100, 200, "es")], 300, {"es"}) == [(0, 300, "es")]
     assert language_runs([(0, 50, None)], 300, {"es"}) == []
+
+
+def test_phrases_are_cut_into_pieces_of_about_two_seconds():
+    sr = 16000
+    # 14.3 s of speech without a pause: seven pieces of about 2 s that cover it exactly.
+    pieces = phrase_pieces([(0, int(14.3 * sr))])
+    assert len(pieces) == 7 and pieces[0][0] == 0 and pieces[-1][1] == int(14.3 * sr)
+    assert all(b == c for (_, b), (c, _) in zip(pieces, pieces[1:]))
+    assert all(1.9 * sr < b - a < 2.1 * sr for a, b in pieces)
+    # Short phrases stay whole; pieces never get shorter than 2/3 of the size.
+    assert phrase_pieces([(0, int(2.9 * sr)), (5 * sr, int(5.5 * sr))]) == [(0, int(2.9 * sr)), (5 * sr, int(5.5 * sr))]
+    assert phrase_pieces([(0, int(3.1 * sr))]) == [(0, int(1.55 * sr)), (int(1.55 * sr), int(3.1 * sr))]
+
+
+def test_short_phrases_are_joined_to_tell_their_language():
+    sr = 16000
+    # "You type," "are you an idiot?" "They get," then a long sentence: 0.7, 1.0 and 0.6 s with short pauses.
+    phrases = [(0, int(0.7 * sr)), (int(0.7 * sr), int(1.7 * sr)), (int(1.9 * sr), int(2.5 * sr)), (int(2.6 * sr), int(4.5 * sr))]
+    assert phrase_pieces(phrases) == [(0, int(1.7 * sr)), (int(1.9 * sr), int(4.5 * sr))]
+    # Not across a pause of a second or more.
+    assert phrase_pieces([(0, int(0.7 * sr)), (int(2.0 * sr), int(4.0 * sr))]) == [(0, int(0.7 * sr)), (int(2.0 * sr), int(4.0 * sr))]
+
+
+def test_language_switch_is_placed_inside_the_piece_that_holds_it():
+    # Russian until 26.0 s, English after; the piece 25.4-27.1 holds both and was named ru.
+    truth = lambda a, b: "ru" if b <= 260 else "en" if a >= 260 else None  # noqa: E731 - times in 0.1 s
+    pieces = [(227, 254, "ru"), (254, 271, "ru"), (272, 289, "en"), (291, 317, "en")]
+    assert split_at_switches(pieces, truth) == [(227, 254, "ru"), (254, 262, "ru"), (262, 271, "en"), (272, 289, "en"), (291, 317, "en")]
+    # English until 17.0 s; the piece 16.2-17.8 holds both and was named ru: its first half is English.
+    truth = lambda a, b: "en" if b <= 170 else "ru" if a >= 170 else None  # noqa: E731
+    pieces = [(145, 162, "en"), (162, 178, "ru"), (178, 226, "ru")]
+    assert split_at_switches(pieces, truth) == [(145, 162, "en"), (162, 170, "en"), (170, 178, "ru"), (178, 226, "ru")]
+    # A switch right at the edge of two pieces stays where it is; unsure pieces are skipped.
+    truth = lambda a, b: "ru" if b <= 89 else "en" if a >= 89 else None  # noqa: E731
+    pieces = [(74, 89, "ru"), (89, 95, None), (95, 108, "en")]
+    assert split_at_switches(pieces, truth) == pieces
