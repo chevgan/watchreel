@@ -68,7 +68,7 @@ class Audio:
 class Frame:
     t: float
     path: str
-    reason: str  # start | scene | interval
+    reason: str  # start | brief | scene | interval
     scene_score: float | None = None
 
 

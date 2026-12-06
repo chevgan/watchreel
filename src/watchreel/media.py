@@ -7,6 +7,7 @@ ffmpeg 7+ removed in favor of -fps_mode).
 from __future__ import annotations
 
 import json
+import math
 import shutil
 import subprocess
 from pathlib import Path
@@ -16,6 +17,7 @@ import numpy as np
 from .errors import MissingDependency, ProcessingFailed
 
 SAMPLE_RATE = 16000
+_EVERY_FRAME = "watchreel_every_frame"  # marks the scores of the every-frame branch in ffmpeg's output
 
 
 def require_tools() -> None:
@@ -83,29 +85,50 @@ def decode_audio(path: Path) -> np.ndarray:
     return np.frombuffer(proc.stdout, dtype=np.float32).copy()
 
 
-def scene_changes(path: Path, threshold: float = 0.1, sample_fps: int = 4) -> list[tuple[float, float]]:
-    """(time, score) of every sampled frame whose scene-change score exceeds `threshold`.
+def scene_changes(path: Path, threshold: float = 0.1, sample_fps: int = 4, frame_threshold: float = 0.15) -> tuple[list[tuple[float, float]], list[tuple[float, float]]]:
+    """Scene-change scores in one decoding pass, as two lists of (time, score).
 
-    Frames are compared at `sample_fps` rather than at the native rate, so a
-    short crossfade still scores as a change, and they are downscaled first:
-    the score only needs coarse structure and this keeps long videos fast.
+    * sampled: frames compared at `sample_fps` rather than at the native rate,
+      so a short crossfade still scores as a change; scores over `threshold`.
+    * every frame: each frame compared with the one before it, so something
+      on screen for a frame or two (a flash) shows up; scores over
+      `frame_threshold`.
+
+    Frames are downscaled first: the score only needs coarse structure, and
+    decoding, not scoring, is what costs time on long videos.
     """
     proc = _run(
         [
-            "ffmpeg", "-nostdin", "-hide_banner", "-nostats", "-v", "error", "-i", str(path), "-an", "-sn", "-dn",
-            "-vf", f"fps={sample_fps},scale=160:-2,select='gt(scene\\,{threshold})',metadata=mode=print:file=-", "-f", "null", "-",
+            "ffmpeg", "-nostdin", "-hide_banner", "-nostats", "-v", "error", "-i", str(path),
+            "-filter_complex",
+            "[0:v:0]scale=160:-2,split[a][b];"
+            f"[a]fps={sample_fps},select='gt(scene\\,{threshold})',metadata=mode=print:file=-[s];"
+            f"[b]select='gt(scene\\,{frame_threshold})',metadata=mode=add:key={_EVERY_FRAME}:value=1,metadata=mode=print:file=-[f]",
+            "-map", "[s]", "-f", "null", "-", "-map", "[f]", "-f", "null", "-",
         ],
         "scene detection",
     )
-    out: list[tuple[float, float]] = []
-    t = None
-    for line in proc.stdout.decode("utf-8", "replace").splitlines():
-        if "pts_time:" in line:
-            t = _float(line.rsplit("pts_time:", 1)[1].split()[0])
-        elif line.startswith("lavfi.scene_score=") and t is not None:
-            out.append((round(t, 3), round(float(line.split("=", 1)[1]), 4)))
-            t = None
-    return out
+    sampled: list[tuple[float, float]] = []
+    every: list[tuple[float, float]] = []
+    t, score, marked = None, None, False
+    for line in proc.stdout.decode("utf-8", "replace").splitlines() + ["frame:"]:
+        if line.startswith("frame:"):
+            # One printed block per frame: the header, then its metadata lines.
+            if t is not None and score is not None:
+                (every if marked else sampled).append((t, score))
+            t, score, marked = None, None, False
+            if "pts_time:" in line:
+                t = _float(line.rsplit("pts_time:", 1)[1].split()[0])
+        elif line.startswith("lavfi.scene_score="):
+            score = round(float(line.split("=", 1)[1]), 4)
+        elif line.startswith(f"{_EVERY_FRAME}="):
+            marked = True
+    # Times are floored to the millisecond, never rounded up past the frame they
+    # describe, so seeking to them lands on that frame and not the next one.
+    return (
+        [(round(t, 3), s) for t, s in sorted(sampled)],
+        [(math.floor(t * 1000 + 1e-6) / 1000, s) for t, s in sorted(every)],
+    )
 
 
 def extract_frame(path: Path, t: float, dest: Path, max_side: int = 1920) -> bool:

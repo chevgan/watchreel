@@ -3,7 +3,8 @@ import subprocess
 
 import pytest
 
-from watchreel.frames import extract, select_times
+from watchreel.frames import brief_events, extract, select_times
+from watchreel.media import scene_changes
 
 
 def gaps(times, duration):
@@ -56,6 +57,28 @@ def test_degenerate_inputs():
     assert select_times(30, [], 1) == [(0.1, "start", None)]
 
 
+def test_brief_events_are_pictures_that_change_back_quickly():
+    changes = [(3.2, 0.48), (3.72, 0.48), (9.0, 0.9), (15.12, 0.46), (15.2, 0.5), (20.0, 0.3), (20.3, 0.1)]
+    # 3.2 -> 3.72 and 15.12 -> 15.2 are flashes; 9.0 is a cut that stays; 20.3 is too weak to end anything.
+    assert brief_events(changes) == [(3.2, 0.48), (15.12, 0.46)]
+
+
+def test_brief_events_win_over_scene_changes_next_to_them():
+    # The sampled pass saw the flash at 47.25, after it had already started; the frame at
+    # the flash onset (47.2) must be the one kept, and the min gap must not drop it.
+    brief = [(47.2, 0.46), (66.08, 0.53), (101.4, 0.39)]
+    picks = select_times(120, [(47.25, 0.9), (30.0, 0.5)], max_frames=40, brief=brief)
+    times = [p[0] for p in picks]
+    assert {47.2, 66.08, 101.4} <= set(times) and 47.25 not in times
+    assert next(p for p in picks if p[0] == 47.2)[1:] == ("brief", 0.46)
+
+
+def test_brief_events_take_at_most_a_quarter_of_the_budget():
+    brief = [(t + 0.1, 0.5) for t in range(1, 60, 2)]
+    picks = select_times(60, [], max_frames=20, brief=brief)
+    assert len(picks) == 20 and sum(p[1] == "brief" for p in picks) == 5
+
+
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
 
 
@@ -76,3 +99,27 @@ def test_extract_finds_cut_and_writes_files(tmp_path):
     assert all((tmp_path / "frames" / f.path.split("/")[-1]).stat().st_size > 0 for f in frames)
     cut = [f for f in frames if f.reason == "scene"]
     assert cut and abs(cut[0].t - 6.0) < 0.1
+
+
+@needs_ffmpeg
+def test_two_frame_flash_is_in_the_frames(tmp_path):
+    # 29.97 fps, so frame times are not round numbers: the flash starts on frame 362
+    # at 12.07873 s. Its time must not be rounded up past that frame.
+    video = tmp_path / "flash.mp4"
+    onset = 362 * 1001 / 30000
+    subprocess.run(
+        [
+            "ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x240:d=20:r=30000/1001",
+            "-vf", "drawbox=x=0:y=0:w=iw:h=ih:color=0xFF00FF:t=fill:enable='between(n,362,363)',format=yuv420p", str(video),
+        ],
+        check=True,
+    )
+    scenes, changes = scene_changes(video)
+    frames = extract(video, tmp_path / "frames", duration=20.0, max_frames=10, scenes=scenes, changes=changes)
+    flash = [f for f in frames if f.reason == "brief"]
+    assert len(flash) == 1 and onset - 0.001 <= flash[0].t <= onset
+    pixel = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", flash[0].path, "-vf", "scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+        capture_output=True, check=True,
+    ).stdout
+    assert pixel[0] > 200 and pixel[1] < 60 and pixel[2] > 200  # magenta

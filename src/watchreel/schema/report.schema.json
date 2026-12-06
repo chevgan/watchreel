@@ -139,7 +139,7 @@
             "properties": {
               "t": {"$ref": "#/$defs/seconds"},
               "path": {"type": "string"},
-              "reason": {"enum": ["start", "scene", "interval"]},
+              "reason": {"enum": ["start", "brief", "scene", "interval"]},
               "scene_score": {"type": ["number", "null"]}
             }
           }

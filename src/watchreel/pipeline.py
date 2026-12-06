@@ -145,17 +145,18 @@ def analyze(
     # 4. Frames and on-screen text
     frames_report, ocr_report = Frames(), Ocr()
     scenes: list[tuple[float, float]] = []
+    changes: list[tuple[float, float]] = []
     if probe["has_video"] and (frames or ocr or mode == "reel"):
         t = time.monotonic()
         log.info("stage frames: finding scene changes and key frames")
-        scenes = media.scene_changes(media_path)
+        scenes, changes = media.scene_changes(media_path)
     if probe["has_video"] and (frames or ocr):
         frame_dir = out / "frames" if frames else Path(tempfile.mkdtemp(prefix=f"{PACKAGE}-frames-"))
         if frames and frame_dir.exists():
             # Only our own files from an earlier run; never anything else in --out.
             for old in frame_dir.glob("frame_*.jpg"):
                 old.unlink()
-        items = frames_mod.extract(media_path, frame_dir, duration, max_frames, scenes=scenes)
+        items = frames_mod.extract(media_path, frame_dir, duration, max_frames, scenes=scenes, changes=changes)
         timings["frames"] = _since(t)
         if frames:
             frames_report = Frames(dir=str(frame_dir), items=items)
