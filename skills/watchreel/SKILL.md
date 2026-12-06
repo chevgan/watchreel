@@ -1,0 +1,118 @@
+---
+name: watchreel
+description: Watch a video from a URL (YouTube, Shorts, TikTok, Instagram Reels, X, anything yt-dlp supports) or a local file and answer questions about it from facts - transcript with speech/music labels and suspect text flagged, on-screen text, key frames you can open, metadata. Use when the user shares a video link or file, asks what a video says or shows, or wants a reel/TikTok/Short broken down (hook, cuts, pace, captions, call to action, why it worked).
+license: MIT
+compatibility: Needs the watchreel command (Python 3.10+, FFmpeg) or its MCP server. Downloads the video and runs speech recognition and OCR locally.
+---
+
+# watchreel
+
+watchreel turns a video into a report you can read: what is said (and whether it
+is really speech), what is written on screen, key frames as image files, and for
+short vertical videos a set of reel facts. You read the report; you never guess
+what a video contains from its title.
+
+## 1. Run it
+
+Use the MCP tools if they are available, otherwise the command line.
+
+**MCP** (server `watchreel`):
+
+- `analyze_video(source, mode="full"|"reel")` returns the Markdown summary and the
+  `report.json` path. It takes from seconds to a few minutes; wait for it.
+- `get_frames(report_path, timestamps=[...])` or `get_frames(report_path, start=, end=, count=)`
+  returns frames as images you can see.
+- `get_transcript(report_path, start, end)` returns exact wording of a stretch.
+
+**Command line:**
+
+```bash
+watchreel "<url or path>" --format md --out ./watchreel-out/<short-name>
+watchreel "<url>" --mode reel --format md --out ./watchreel-out/<short-name>   # reels, TikToks, Shorts
+watchreel "<url>" --cookies <cookies.txt> ...   # only if the user gives a cookies file
+```
+
+It prints the Markdown report and writes `report.md`, `report.json` and `frames/`
+into `--out`. If the command is missing, tell the user to install it
+(`uv tool install git+https://github.com/chevgan/watchreel`) instead of installing
+it yourself. If it exits with code 4 the post needs a login: ask the user for a
+cookies file; never look for one on disk.
+
+## 2. Read the report
+
+`report.md` is built to be read top to bottom:
+
+- **Header:** platform, author, duration, date, views, likes.
+- **Speech:** `yes` or `NO SPEECH DETECTED`, where the transcript came from
+  (original-language subtitles or local recognition) and the language.
+- **Audio:** shares of speech, music, noise, silence.
+- **Transcript:** time-stamped lines. `(music, no speech)` marks stretches without
+  speech. `⚠ suspect (...)` marks text the recognizer probably invented.
+- **On-screen text:** time-stamped text read from the frames; `(caption)` marks a
+  line joined from animated word-by-word subtitles.
+- **Key frames:** file names with times, in `frames/`.
+- **Reel** (with `--mode reel`): the facts listed in section 5.
+
+Use `report.json` (schema in the package, `schema_version` first) when you need
+exact numbers or every segment.
+
+## 3. Look at frames when the question is visual
+
+The transcript and the on-screen text do not tell you what is shown. When the user
+asks about the picture (who is on screen, the setting, a chart, the UI, the first
+shot, a product), open the frames before answering:
+
+- MCP: `get_frames` at the moments that matter; a range with `count` to skim.
+- Command line: open the files in `frames/` closest to the time (the name carries
+  the time, `frame_007_00012.500s.jpg` is 12.5 s). For an exact moment:
+  `ffmpeg -ss 12.5 -i <media file> -frames:v 1 /tmp/f.jpg` (the media file is in `--out`).
+
+Say which frame (time) a visual claim comes from.
+
+## 4. Be honest about speech
+
+- If the report says **NO SPEECH DETECTED**, say the video has no speech
+  (music, noise or silence) and describe it from the frames and on-screen text.
+  Do not invent dialogue or narration.
+- Never quote a segment marked **suspect** as something that was said. If it
+  matters, say the recognizer produced text there that is probably not real
+  speech (for example over music) and give the reason from the report.
+- Non-speech segments (`(music)`, `(noise)`) are not speech either.
+- Text on screen is not speech. Keep the two apart when you quote.
+- If the transcript came from local recognition, small word errors are possible;
+  do not build a claim on one unusual word.
+
+## 5. Break down a reel (TikTok, Reels, Shorts)
+
+Run with `mode="reel"` (`--mode reel`). The Reel section gives facts only; the
+explanation is yours, and every point in it must rest on a fact with a time.
+
+Facts in the report:
+
+- **Hook (0-3 s):** speech and on-screen text in the first 3 seconds, and the first frame.
+- **Cuts:** times of hard cuts and cuts per 10 s.
+- **Speech pace:** words per minute over the talking time.
+- **On-screen text:** share of key frames with text; whether there are word-by-word captions.
+- **Ending (last 5 s):** speech and text.
+- **Calls to action:** comment / follow / subscribe / link in bio / save / share / DM,
+  in speech or on screen, with the code word if the viewer is asked to type one.
+- **Loop:** whether the last frame looks like the first.
+
+Steps:
+
+1. Open the first frame (and one or two frames in the first 3 s). Describe what
+   a viewer sees and hears in the first second: a face, text, motion, a question,
+   a bold claim. That is the hook.
+2. Read the hook speech and text word for word. Note the promise or tension it sets up.
+3. Read pace: cuts per 10 s (above ~2 is fast for a talking video), words per minute
+   (about 150 is conversational, 180+ is fast), whether captions are word-by-word.
+4. Follow the structure through the transcript: setup, payoff, where the promise is
+   paid off (time).
+5. Read the ending and the calls to action: what the viewer is asked to do, and
+   whether a code word is used (it drives comments).
+6. Note the loop: an ending that matches the opening invites rewatching.
+7. Put it together as **"Facts"** (with times) and **"Why it may work"**
+   (hypotheses, each tied to a fact). If the metadata has views or likes, quote
+   them; do not claim causes you cannot see.
+
+Do not judge a reel you have not run: if the analysis fails, say what failed.
