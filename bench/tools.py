@@ -225,7 +225,7 @@ def available(args) -> list[Tool]:
     repo = str(Path(__file__).resolve().parent.parent)
     out: list[Tool] = [
         Watchreel("watchreel", {"no_speech", "language", "text", "fast_events", "reel"}, version=f"{version('watchreel')} ({_git_head(repo)})"),
-        FasterWhisper("faster-whisper", SPEECH, version=f"faster-whisper {version('faster-whisper')}, large-v3, CUDA float16, beam 5, no VAD"),
+        FasterWhisper("faster-whisper", SPEECH, version=f"{version('faster-whisper')}, large-v3, CUDA float16, beam 5, no VAD"),
     ]
     if args.mva_bin:
         mva_version = subprocess.run([args.mva_bin, "--version"], capture_output=True, text=True).stdout.strip() or "unknown"
@@ -234,7 +234,7 @@ def available(args) -> list[Tool]:
             wct2 = subprocess.run([args.whisper_bin, "--version"], capture_output=True, text=True).stdout.strip()
         for name, model, cats in (("mcp-video-analyzer", "large-v3", SPEECH | {"text", "fast_events"}), ("mcp-video-analyzer-tiny", "tiny", SPEECH)):
             t = Mva(name, cats, args.mva_bin, args.whisper_bin, model, work)
-            t.version = f"{mva_version}, Whisper {model} via whisper-ctranslate2 {wct2} on CUDA" + ("" if model == "large-v3" else " (its default model)")
+            t.version = f"{mva_version}, Whisper {model} " + (f"via {wct2} on CUDA" if wct2 else "via its default whisper CLI") + ("" if model == "large-v3" else " (its default model)")
             out.append(t)
     if args.claude_video:
         t = ClaudeVideo("claude-video", {"fast_events"}, args.claude_video, work)
