@@ -29,6 +29,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--tools", help=f"comma-separated subset of: {', '.join(tools.ALL)}")
     p.add_argument("--prepare-only", action="store_true")
     p.add_argument("--rescore", action="store_true", help="do not run tools, score what is saved in --work")
+    p.add_argument("--text-runs", type=int, default=1, help="read every on-screen text clip this many times with each tool; tables show the range (OCR can differ between runs)")
     p.add_argument("--mva-bin", help="mcp-video-analyzer executable (node_modules/.bin/mcp-video-analyzer)")
     p.add_argument("--whisper-bin", help="whisper-ctranslate2 executable for mcp-video-analyzer's transcription")
     p.add_argument("--claude-video", help="checkout of bradautomates/claude-video")
@@ -46,7 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     runners = tools.available(args)
     if args.tools:
         runners = [r for r in runners if r.name in args.tools.split(",")]
-    outputs = tools.run_all(runners, prepared, work, rescore=args.rescore, log=lambda m: print(f"bench: {m}", file=sys.stderr, flush=True))
+    outputs = tools.run_all(runners, prepared, work, rescore=args.rescore, log=lambda m: print(f"bench: {m}", file=sys.stderr, flush=True), text_runs=args.text_runs)
     run_meta = work / "run.json"
     if not args.rescore:
         run_meta.write_text(json.dumps({"date": results.now(), "minutes": round((time.time() - started) / 60)}), encoding="utf-8")

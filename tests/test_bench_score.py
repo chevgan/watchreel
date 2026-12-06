@@ -91,3 +91,23 @@ def test_language_ok():
     assert score.language_ok(truth, {"language": "ru", "languages": ["ru", "en"], "mixed": True})
     assert not score.language_ok(truth, {"language": "ru", "languages": ["ru"], "mixed": False})
     assert score.language_ok(truth, {"language": None}) is False
+
+
+def test_text_table_shows_the_range_over_repeated_runs():
+    from types import SimpleNamespace
+
+    from bench import results
+
+    truth = {"lines": ["Limited offer ends tonight", "Free shipping on every order"]}
+    case = {"category": "text"}
+    # Three runs of one tool: the same lines read, garbage in the second run only.
+    out = {"seconds": 1.0, "ocr": [(0, 1, "Limited offer ends tonight")], "repeats": [{"ocr": [(0, 1, "Limited offer ends tonight"), (2, 3, "xq#@ 8f")]}, {"ocr": [(0, 1, "Limited offer ends tonight")]}]}
+    s = results.score_case(case, truth, out)
+    assert [(r["recall"], r["garbage"]) for r in s["runs"]] == [(0.5, 0.0), (0.5, 0.5), (0.5, 0.0)]
+    scored = {"text_latin": {"category": "text", "truth": truth, "tools": {"mva": s}}}
+    table = results.tables(scored, [SimpleNamespace(name="mva")])["text"]
+    assert table[2] == "| text_latin | 50% · 0–50% (1–2 items) |"
+    assert table[3] == "| **mean** | **50%** · **0–50%** |"
+    # One run: single numbers, as before.
+    single = results.score_case(case, truth, {"ocr": [(0, 1, "Limited offer ends tonight")]})
+    assert "runs" not in single

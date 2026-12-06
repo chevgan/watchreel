@@ -255,30 +255,39 @@ def skipped(args) -> list[tuple[str, str]]:
     return out
 
 
-def run_all(runners: list[Tool], prepared: dict, work: Path, rescore: bool = False, log=print) -> dict:
-    """{case_id: {tool: common-shape dict}}; raw outputs stay in <work>/runs/<tool>/<case>."""
+def run_all(runners: list[Tool], prepared: dict, work: Path, rescore: bool = False, log=print, text_runs: int = 1) -> dict:
+    """{case_id: {tool: common-shape dict}}; raw outputs stay in <work>/runs/<tool>/<case>.
+
+    With `text_runs` > 1 every tool reads each on-screen text clip that many
+    times; runs after the first go to <case>.run2, <case>.run3... and are kept
+    under "repeats" of the first run's dict.
+    """
     outputs: dict[str, dict] = {}
     for case_id, p in prepared.items():
         category = p["case"]["category"]
         for tool in runners:
             if not tool.applies(category):
                 continue
-            out = work / "runs" / tool.name / case_id
-            meta_path = out / "meta.json"
-            if not rescore:
-                if out.exists():
-                    shutil.rmtree(out)
-                out.mkdir(parents=True)
-                log(f"run {tool.name} on {case_id}")
-                meta = tool.run(p["clip"], out, category)
-                meta_path.write_text(json.dumps(meta), encoding="utf-8")
-            if not meta_path.is_file():
-                continue
-            meta = json.loads(meta_path.read_text(encoding="utf-8"))
-            if not meta.get("error"):
-                try:
-                    meta |= PARSERS[tool.name](out)
-                except Exception as exc:  # noqa: BLE001 - an output we cannot read is a failed run, not a crash of the benchmark
-                    meta["error"] = f"unreadable output: {exc}"
-            outputs.setdefault(case_id, {})[tool.name] = meta
+            for k in range(text_runs if category == "text" else 1):
+                out = work / "runs" / tool.name / (case_id if k == 0 else f"{case_id}.run{k + 1}")
+                meta_path = out / "meta.json"
+                if not rescore:
+                    if out.exists():
+                        shutil.rmtree(out)
+                    out.mkdir(parents=True)
+                    log(f"run {tool.name} on {case_id}" + (f" (run {k + 1})" if k else ""))
+                    meta = tool.run(p["clip"], out, category)
+                    meta_path.write_text(json.dumps(meta), encoding="utf-8")
+                if not meta_path.is_file():
+                    continue
+                meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                if not meta.get("error"):
+                    try:
+                        meta |= PARSERS[tool.name](out)
+                    except Exception as exc:  # noqa: BLE001 - an output we cannot read is a failed run, not a crash of the benchmark
+                        meta["error"] = f"unreadable output: {exc}"
+                if k == 0:
+                    outputs.setdefault(case_id, {})[tool.name] = meta
+                elif tool.name in outputs.get(case_id, {}):
+                    outputs[case_id][tool.name].setdefault("repeats", []).append(meta)
     return outputs

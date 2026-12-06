@@ -44,6 +44,12 @@ def score_case(case: dict, truth: dict, out: dict) -> dict:
         s["recall"] = round(score.text_recall(truth["lines"], items), 3)
         s["garbage"] = round(score.garbage_share(truth["lines"], items), 3)
         s["items"] = len(items)
+        if out.get("repeats"):
+            # --text-runs: the same clip read again; the tables show the range over all runs.
+            s["runs"] = []
+            for run in [out] + [r for r in out["repeats"] if not r.get("error")]:
+                got = [t for _, _, t in run.get("ocr", [])]
+                s["runs"].append({"recall": round(score.text_recall(truth["lines"], got), 3), "garbage": round(score.garbage_share(truth["lines"], got), 3), "items": len(got)})
     elif cat == "fast_events":
         frames = out.get("frames", [])
         shown = [f for f in frames if frame_shows_flash(f["path"])]
@@ -127,6 +133,12 @@ def _ok_runs(cases, tool):
     return [c["tools"][tool] for _, c in cases if tool in c["tools"] and not c["tools"][tool].get("error")]
 
 
+def _span(values: list, fmt: str) -> str:
+    """One number, or lowest–highest when repeated runs differ (as shown, so 19% and 19.4% are one number)."""
+    lo, hi = format(min(values), fmt), format(max(values), fmt)
+    return lo if lo == hi else f"{lo.rstrip('%')}–{hi}" if fmt.endswith("%") else f"{lo}–{hi}"
+
+
 def tables(scored: dict, runners) -> dict[str, list[str]]:
     out: dict[str, list[str]] = {}
 
@@ -164,11 +176,21 @@ def tables(scored: dict, runners) -> dict[str, list[str]]:
     cases = by_cat("text")
     if cases:
         names = _tools_for(scored, "text", runners)
-        rows = [[cid] + [_cell(c, t, lambda s: f"{s['recall']:.0%} · {s['garbage']:.0%} ({s['items']} items)") for t in names] for cid, c in cases]
+
+        def text_cell(s):
+            runs = s.get("runs") or [s]
+            return f"{_span([r['recall'] for r in runs], '.0%')} · {_span([r['garbage'] for r in runs], '.0%')} ({_span([r['items'] for r in runs], 'd')} items)"
+
+        rows = [[cid] + [_cell(c, t, text_cell) for t in names] for cid, c in cases]
         means = []
         for t in names:
             vals = _ok_runs(cases, t)
-            means.append(f"**{sum(v['recall'] for v in vals) / len(vals):.0%}** · **{sum(v['garbage'] for v in vals) / len(vals):.0%}**" if vals else "—")
+            # Mean over the clips for each run, then the range of those means.
+            n = min(len(v.get("runs") or [v]) for v in vals) if vals else 0
+            per_run = [[(v.get("runs") or [v])[k] for v in vals] for k in range(n)]
+            recall = [sum(r["recall"] for r in run) / len(run) for run in per_run]
+            garbage = [sum(r["garbage"] for r in run) / len(run) for run in per_run]
+            means.append(f"**{_span(recall, '.0%')}** · **{_span(garbage, '.0%')}**" if vals else "—")
         rows.append(["**mean**"] + means)
         out["text"] = _table(["clip"] + [f"{n}: recall · garbage" for n in names], rows)
 
@@ -227,7 +249,7 @@ def tables(scored: dict, runners) -> dict[str, list[str]]:
 TITLES = {
     "no_speech": ("Invented speech on clips without speech", "Words each tool gives as speech on music, noise and silence. Lower is better; 0 is the right answer. watchreel's `suspect` and non-speech segments are counted separately as *flagged*: they are in its report, marked as not trusted, and do not count as speech."),
     "language": ("Non-English speech and language switches", "Character error rate of the text given as speech against the FLEURS reference (lower is better), and whether the language was right: the main language, and for mixed clips also both languages and a mixed flag. Tools that do not report a language show —."),
-    "text": ("On-screen text", "Recall: share of reference lines found in the OCR output (normalized, up to 20 % of characters wrong). Garbage: share of OCR items that are neither a reference line nor a piece of one."),
+    "text": ("On-screen text", "Recall: share of reference lines found in the OCR output (normalized, up to 20 % of characters wrong). Garbage: share of OCR items that are neither a reference line nor a piece of one. With `--text-runs N` every tool reads each clip N times on the same files; a range is the lowest and highest of those runs."),
     "fast_events": ("Fast events", "A full-screen magenta card with text flashes for 0.08–0.5 s. *frame*: one of the images the tool hands to the agent shows it (checked on the image pixels, not on timestamps). *OCR*: the flashed text is in the tool's on-screen text at about that moment."),
     "reel": ("Reel facts (watchreel only)", "Edits on a synthetic montage with known times: hard cuts matched within ±0.3 s, dissolves anywhere in their window ±0.3 s; each detected cut can explain one edit only. Calls to action and loop against the known montage. The competitors have no reel facts to compare."),
     "cost": ("Time and GPU memory", "Wall time per clip including model loading (each run is a fresh process), and the peak GPU memory of the tool's process tree from nvidia-smi."),
