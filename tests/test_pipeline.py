@@ -81,6 +81,25 @@ def test_speech_the_recognizer_left_out_is_reported(tmp_path, monkeypatch):
     assert "[0:04–0:12] (speech, not transcribed)" in report.to_markdown()
 
 
+def test_a_short_phrase_the_recognizer_left_out_is_reported(tmp_path, monkeypatch):
+    # Speech all through by the classifier; the voice detector hears a phrase at 5.0-6.2 s with no text over it.
+    from watchreel import audio, speech
+    from watchreel.report import AudioRegion
+    from watchreel.segments import RawSegment
+
+    monkeypatch.setattr(audio, "classify", lambda samples: [AudioRegion(0.0, 12.0, "speech", 0.9)])
+    segs = [RawSegment(0.0, 4.9, "Hello there, friends.", -0.2, 0.05, 1.3), RawSegment(6.3, 12.0, "And goodbye.", -0.2, 0.05, 1.3)]
+    phrases = [(0.1, 4.8), (5.0, 6.2), (6.3, 11.9)]
+    monkeypatch.setattr(speech, "transcribe", lambda *a, **k: speech.Result(segments=segs, language="en", model="tiny", device="cpu", phrases=phrases))
+    video = make_video(tmp_path / "talk.mp4", "sine=frequency=440:sample_rate=16000")
+    report = analyze(str(video), out_dir=tmp_path / "out", device="cpu", ocr=False, frames=False)
+    data = validate(report)
+
+    assert [(s["start"], s["end"], s["text"]) for s in data["transcript"]["segments"]] == [(0.0, 4.9, "Hello there, friends."), (5.0, 6.2, ""), (6.3, 12.0, "And goodbye.")]
+    assert data["warnings"][0].startswith("speech not transcribed at 5.0–6.2 s")
+    assert "[0:05–0:06] (speech, not transcribed)" in report.to_markdown()
+
+
 def test_video_without_audio(tmp_path):
     video = make_video(tmp_path / "mute.mp4", None, seconds=3)
     report = analyze(str(video), out_dir=tmp_path / "out", ocr=False, max_frames=3)

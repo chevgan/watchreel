@@ -29,6 +29,14 @@ INNER_REPEATS = 4  # same n-gram back to back inside one segment
 # sentences and timestamp drift are shorter), while every such stretch probed on
 # a lossy transcript held a whole lost sentence. 2 s keeps a margin above that.
 UNTRANSCRIBED_MIN_S = 2.0
+# The same for a phrase the voice detector hears (Silero VAD, its own edges), when the
+# classifier's speech around it is otherwise covered. Measured on the 161 saved reports
+# with a Whisper transcript and the media at hand: on the 143 correct transcripts the
+# longest such stretch is 0.61 s (a segment that ends before its last word does);
+# stretches of 0.84 s or more appear only on transcripts known to have lost words.
+# There most hold the lost words, but not all: of 8 short ones probed on a dubbed talk,
+# 5 held words missing from the transcript and 2 were a segment ending 0.9 s early.
+UNTRANSCRIBED_PHRASE_MIN_S = 0.8
 
 # Text that only ever shows up as a recognizer artifact (subtitle credits
 # memorized from training data). Matched as a substring of normalized text.
@@ -167,31 +175,65 @@ def has_speech(segments: list[Segment]) -> bool:
     return any(s.cls == "speech" and not s.suspect and s.text for s in segments)
 
 
-def untranscribed_speech(segments: list[Segment], timeline: list[AudioRegion], min_s: float = UNTRANSCRIBED_MIN_S) -> list[tuple[float, float]]:
-    """Stretches of at least `min_s` that sound like speech and have no text over them.
-
-    Any segment with text covers its time, suspect or not: that time is
-    already reported, with its doubts.
-    """
-    covered = sorted((s.start, s.end) for s in segments if s.text.strip())
-    gaps = []
-    for region in timeline:
-        if region.cls != "speech":
-            continue
-        t = region.start
+def _uncovered(spans: list[tuple[float, float]], covered: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """The parts of each span that no covered interval overlaps (`covered` sorted by start)."""
+    out = []
+    for a, b in spans:
+        t = a
         for start, end in covered:
-            if end <= t or start >= region.end:
+            if end <= t or start >= b:
                 continue
-            if start - t >= min_s:
-                gaps.append((t, start))
+            if start > t:
+                out.append((t, start))
             t = max(t, end)
-        if region.end - t >= min_s:
-            gaps.append((t, region.end))
-    return gaps
+        if b > t:
+            out.append((t, b))
+    return out
 
 
-def mark_untranscribed(segments: list[Segment], timeline: list[AudioRegion]) -> tuple[list[Segment], list[tuple[float, float]]]:
-    """Add an empty-text speech segment over every stretch of speech nobody transcribed."""
-    gaps = untranscribed_speech(segments, timeline)
+def _covered(segments: list[Segment] | list[RawSegment]) -> list[tuple[float, float]]:
+    # Any segment with text covers its time, suspect or not: that time is
+    # already reported, with its doubts.
+    return sorted((s.start, s.end) for s in segments if s.text.strip())
+
+
+def untranscribed_speech(segments: list[Segment], timeline: list[AudioRegion], min_s: float = UNTRANSCRIBED_MIN_S) -> list[tuple[float, float]]:
+    """Stretches of at least `min_s` that sound like speech and have no text over them."""
+    speech = [(r.start, r.end) for r in timeline if r.cls == "speech"]
+    return [(a, b) for a, b in _uncovered(speech, _covered(segments)) if b - a >= min_s]
+
+
+def untranscribed_phrases(
+    segments: list[Segment] | list[RawSegment], phrases: list[tuple[float, float]], timeline: list[AudioRegion], min_s: float = UNTRANSCRIBED_PHRASE_MIN_S
+) -> list[tuple[float, float]]:
+    """Parts of voice-detector phrases with no text over them and at least `min_s` of classifier speech.
+
+    The classifier works on half-second windows and calls a short phrase
+    between two others part of one long stretch of speech, so a lost phrase of
+    a second never shows up as a gap there. Silero VAD phrases have the
+    phrase's own edges; requiring classifier speech under them keeps a voice
+    the detector hears in music from counting.
+    """
+    speech = [(r.start, r.end) for r in timeline if r.cls == "speech"]
+    out = []
+    for a, b in _uncovered(phrases, _covered(segments)):
+        if sum(max(0.0, min(b, d) - max(a, c)) for c, d in speech) >= min_s:
+            out.append((a, b))
+    return out
+
+
+def mark_untranscribed(
+    segments: list[Segment], timeline: list[AudioRegion], phrases: list[tuple[float, float]] | None = None
+) -> tuple[list[Segment], list[tuple[float, float]]]:
+    """Add an empty-text speech segment over every stretch of speech nobody transcribed.
+
+    `phrases` are the voice detector's phrases in seconds, when there are any.
+    """
+    gaps: list[tuple[float, float]] = []
+    for a, b in sorted(untranscribed_speech(segments, timeline) + untranscribed_phrases(segments, phrases or [], timeline)):
+        if gaps and a <= gaps[-1][1]:
+            gaps[-1] = (gaps[-1][0], max(gaps[-1][1], b))
+        else:
+            gaps.append((a, b))
     marks = [Segment(start=round(a, 2), end=round(b, 2), text="", cls="speech", confidence=round(region_confidence(timeline, a, b, "speech"), 3)) for a, b in gaps]
     return sorted(segments + marks, key=lambda s: s.start), gaps

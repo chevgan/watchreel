@@ -129,6 +129,7 @@ def analyze(
     # 3. Speech
     t = time.monotonic()
     transcript = Transcript()
+    phrases: list[tuple[float, float]] = []
     if subtitles and cues and track:
         raw = [RawSegment(start=s, end=e, text=txt) for s, e, txt in cues]
         transcript = Transcript(
@@ -154,9 +155,10 @@ def analyze(
             device=result.device,
             segments=assess_all(result.segments, timeline, from_asr=True),
         )
+        phrases = result.phrases
     timings["speech"] = _since(t)
     # Speech nobody transcribed is said out loud, never left as a silent hole.
-    transcript.segments, lost = mark_untranscribed(transcript.segments, timeline)
+    transcript.segments, lost = mark_untranscribed(transcript.segments, timeline, phrases)
     if lost:
         spans = ", ".join(f"{a:.1f}–{b:.1f} s" for a, b in lost)
         warnings.append(

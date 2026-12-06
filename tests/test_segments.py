@@ -15,6 +15,7 @@ from watchreel.segments import (
     has_inner_loop,
     has_speech,
     mark_untranscribed,
+    untranscribed_phrases,
     untranscribed_speech,
 )
 
@@ -137,6 +138,32 @@ def test_untranscribed_speech_gets_an_empty_segment_in_time_order():
     assert gap.cls == "speech" and not gap.suspect and gap.confidence == 0.8
     assert not has_speech([gap])
     assert mark_untranscribed(segs[:1], [AudioRegion(0, 5, "speech", 0.8)]) == (segs[:1], [])
+
+
+def test_a_short_phrase_left_without_text_is_found():
+    # o1TNt71Bk8M on 0.4.1: "No worries." (12.4-13.6 s) between two Russian sentences got no text;
+    # the classifier calls 13.5-14.5 s music, so it saw only 1.26 s of speech with no text.
+    timeline = [AudioRegion(9.5, 13.5, "speech", 0.84), AudioRegion(13.5, 14.5, "music", 0.6), AudioRegion(14.5, 17, "speech", 0.9)]
+    segs = assess_all([raw(9.74, 12.24, "Не беспокойся об этом."), raw(14.24, 16.94, "Никаких беспокойств.")], timeline, from_asr=True)
+    phrases = [(9.7, 12.2), (12.24, 13.76), (14.2, 17.0)]
+    assert untranscribed_speech(segs, timeline) == []
+    assert untranscribed_phrases(segs, phrases, timeline) == [(12.24, 13.76)]
+    marked, gaps = mark_untranscribed(segs, timeline, phrases)
+    assert gaps == [(12.24, 13.76)] and [s.text for s in marked] == ["Не беспокойся об этом.", "", "Никаких беспокойств."]
+
+
+def test_timestamp_drift_and_voice_over_music_are_not_lost_speech():
+    timeline = [AudioRegion(0, 6, "speech", 0.9), AudioRegion(6, 10, "music", 0.9)]
+    segs = assess_all([raw(0.0, 5.12, "Most people never learn this simple trick save this video for later")], timeline, from_asr=True)
+    # The voice detector hears the last word until 5.73 s: 0.61 s past the segment end.
+    assert untranscribed_phrases(segs, [(0.2, 5.73)], timeline) == []
+    # It also hears a voice in the music at 6.5-8 s; the classifier says music.
+    assert untranscribed_phrases(segs, [(0.2, 5.0), (6.5, 8.0)], timeline) == []
+    # A long gap and a short one are both marked, once each.
+    long_gap = [AudioRegion(0, 20, "speech", 0.8)]
+    segs = assess_all([raw(0, 5, "Первая фраза."), raw(12, 15, "Вторая."), raw(16.2, 20, "Last one.")], long_gap, from_asr=True)
+    _, gaps = mark_untranscribed(segs, long_gap, [(0, 4.9), (5.5, 11.0), (15.0, 16.2)])
+    assert gaps == [(5, 12), (15.0, 16.2)]
 
 
 def test_markdown_says_speech_was_not_transcribed():

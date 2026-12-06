@@ -8,6 +8,8 @@ from watchreel.errors import (
     NeedsCookies,
     SourceNotFound,
 )
+from watchreel.report import AudioRegion
+from watchreel.segments import RawSegment
 from watchreel.source import (
     explain_download_error,
     is_url,
@@ -17,6 +19,7 @@ from watchreel.source import (
     slug_for,
 )
 from watchreel.speech import (
+    fill_holes,
     language_runs,
     phrase_pieces,
     resolve_device,
@@ -145,3 +148,62 @@ def test_language_switch_is_placed_inside_the_piece_that_holds_it():
     truth = lambda a, b: "ru" if b <= 89 else "en" if a >= 89 else None
     pieces = [(74, 89, "ru"), (89, 95, None), (95, 108, "en")]
     assert split_at_switches(pieces, truth) == pieces
+
+
+class FakeModel:
+    """Whisper stand-in: English is the likelier of ru/en everywhere; says `text` for a stretch."""
+
+    def __init__(self, text):
+        self.text, self.calls = text, []
+
+    def detect_language(self, audio):
+        return "de", 0.4, [("de", 0.4), ("en", 0.35), ("ru", 0.1)]
+
+    def transcribe(self, audio, **kw):
+        from types import SimpleNamespace
+
+        self.calls.append((len(audio) / 16000, kw["language"]))
+        segs = [SimpleNamespace(start=0.0, end=len(audio) / 16000, text=self.text, avg_logprob=-0.5, no_speech_prob=0.1, compression_ratio=1.0)] if self.text else []
+        return iter(segs), None
+
+
+def test_speech_in_the_other_language_left_without_text_is_transcribed_on_its_own():
+    import numpy as np
+
+    samples = np.zeros(20 * 16000, dtype=np.float32)
+    timeline = [AudioRegion(0, 13.5, "speech", 0.84), AudioRegion(13.5, 14.5, "music", 0.6), AudioRegion(14.5, 20, "speech", 0.9)]
+    # o1TNt71Bk8M: the Russian run held "No worries." (12.24-13.76 s) and Whisper skipped it.
+    raw = [RawSegment(9.74, 12.24, " Не беспокойся об этом."), RawSegment(14.24, 16.94, " Никаких беспокойств.")]
+    phrases = [(9.7, 12.2), (12.24, 13.76), (14.2, 17.0), (17.0, 17.4)]
+    model = FakeModel(" No worries.")
+    out = fill_holes(model, samples, raw, phrases, timeline, [(0.0, 9.7, "en"), (9.7, 20.0, "ru")])
+    assert [(round(s.start, 2), round(s.end, 2), s.text) for s in out] == [
+        (9.74, 12.24, " Не беспокойся об этом."),
+        (12.24, 13.76, " No worries."),
+        (14.24, 16.94, " Никаких беспокойств."),
+    ]
+    # Told between the clip's own languages only; the 0.4 s tail past the last segment is too short to tell.
+    assert model.calls == [(1.52, "en")]
+    # When the stretch gives no text either, nothing is added (it is marked later).
+    assert fill_holes(FakeModel(""), samples, raw, phrases, timeline, [(0.0, 9.7, "en"), (9.7, 20.0, "ru")]) == raw
+
+
+def test_a_short_hole_in_the_run_s_own_language_is_left_alone():
+    import numpy as np
+
+    samples = np.zeros(20 * 16000, dtype=np.float32)
+    timeline = [AudioRegion(0, 10, "speech", 0.9)]
+    # chunks_4_5s: the switch to English was placed at 5.3 s, so the Russian run swallowed
+    # "I watched Durov's" (4.52-5.21 s): 0.69 s, English in a Russian run, decoded alone.
+    raw = [RawSegment(2.24, 4.52, " Рождается мальчик."), RawSegment(5.21, 8.67, " whole keynote.")]
+    model = FakeModel(" I watched Durov's")
+    out = fill_holes(model, samples, raw, [(2.2, 5.21), (5.21, 9.0)], timeline, [(0.0, 5.3, "ru"), (5.3, 10.0, "en")])
+    assert [s.text for s in out] == [" Рождается мальчик.", " I watched Durov's", " whole keynote."]
+    # The same 0.69 s at the end of an English sentence is a timestamp that ends early, not lost speech.
+    model = FakeModel(" keynote.")
+    out = fill_holes(model, samples, raw, [(2.2, 4.4), (5.21, 9.36)], timeline, [(0.0, 5.0, "ru"), (5.0, 10.0, "en")])
+    assert out == raw and model.calls == []
+    # From 0.8 s it is lost speech even in the run's own language (a real mixed-language reel: "Telegram needs...").
+    model = FakeModel(" Telegram needs...")
+    out = fill_holes(model, samples, raw, [(2.2, 4.4), (5.21, 9.6)], timeline, [(0.0, 5.0, "ru"), (5.0, 10.0, "en")])
+    assert [s.text for s in out] == [" Рождается мальчик.", " whole keynote.", " Telegram needs..."] and model.calls == [(0.93, "en")]

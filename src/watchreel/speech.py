@@ -4,7 +4,9 @@ The language is never forced from outside. With up to two minutes of speech
 (reels, shorts, clips) it is detected on every two seconds or so of speech, so
 a clip that switches between Russian and English every sentence, with or
 without a pause between them, is seen as mixed, and each run of speech in one
-language is transcribed in that language. Longer
+language is transcribed in that language. Speech that a run leaves without
+text (a short phrase in the other language near a switch) is transcribed on
+its own. Longer
 videos are checked on several 30-second windows of speech spread over the
 video; if those disagree, transcription runs in faster-whisper's
 multilingual mode, which picks the language per 30 seconds. Nothing is ever
@@ -25,7 +27,7 @@ import numpy as np
 from .audio import SAMPLE_RATE
 from .errors import MissingDependency
 from .report import AudioRegion, Language
-from .segments import RawSegment
+from .segments import UNTRANSCRIBED_PHRASE_MIN_S, RawSegment, untranscribed_phrases
 
 log = logging.getLogger(__name__)
 
@@ -45,6 +47,10 @@ PHRASE_PAUSE_MS = 150  # a pause this long ends a phrase
 PHRASE_PIECE_S = 2.0
 PHRASE_MIN_S = 1.0  # shorter phrases are too short to tell the language reliably
 PHRASE_MIN_PROB = 0.5  # a phrase counts for its language only above this probability
+# Speech left without text in a mixed clip is checked for the other language from this
+# length (see fill_holes). Shorter stretches are mostly timestamp drift, and too short
+# to tell a language on.
+FILL_MIN_S = 0.5
 
 
 def cuda_device_count() -> int:
@@ -191,6 +197,8 @@ class Result:
     mixed: bool = False
     model: str = ""
     device: str = ""
+    # Spoken phrases the voice detector found, in seconds: what the transcript is checked against.
+    phrases: list[tuple[float, float]] = field(default_factory=list)
 
 
 def _is_cuda_failure(exc: Exception) -> bool:
@@ -219,9 +227,10 @@ def _transcribe(samples: np.ndarray, timeline: list[AudioRegion], model_name: st
     model = WhisperModel(model_name, device=device, compute_type=COMPUTE_TYPES[device])
     try:
         speech_s = sum(r.end - r.start for r in timeline if r.cls == "speech")
+        vad = speech_phrases(samples) if speech_s > 0 else []
         phrases: list[tuple[int, int, str | None, float]] = []
         if 0 < speech_s <= PHRASE_SPEECH_S:
-            for a, b in phrase_pieces(speech_phrases(samples)):
+            for a, b in phrase_pieces(vad):
                 lang, prob = None, 0.0
                 if b - a >= PHRASE_MIN_S * SAMPLE_RATE:
                     lang, prob, _ = model.detect_language(audio=samples[a:b])
@@ -247,9 +256,12 @@ def _transcribe(samples: np.ndarray, timeline: list[AudioRegion], model_name: st
             major = {x.code for x in languages if x.share >= MIXED_SHARE}
             usable = [(a, b, lang if prob >= PHRASE_MIN_PROB and lang in major else None) for a, b, lang, prob in phrases]
             raw, info = [], None
-            for a, b, lang in language_runs(split_at_switches(usable, partial(_language, model, samples)), len(samples), major):
+            runs = language_runs(split_at_switches(usable, partial(_language, model, samples)), len(samples), major)
+            for a, b, lang in runs:
                 segments, info = _run(model, samples[a:b], language=lang)
                 raw += [_raw(s, a / SAMPLE_RATE) for s in segments]
+            # A phrase in the wrong run's language often comes back with no text at all.
+            raw = fill_holes(model, samples, raw, [(a / SAMPLE_RATE, b / SAMPLE_RATE) for a, b in vad], timeline, [(a / SAMPLE_RATE, b / SAMPLE_RATE, x) for a, b, x in runs])
         else:
             segments, info = _run(model, samples, language=None if mixed else primary, multilingual=mixed)
             raw = [_raw(s) for s in segments]
@@ -268,11 +280,43 @@ def _transcribe(samples: np.ndarray, timeline: list[AudioRegion], model_name: st
             mixed=mixed,
             model=model_name,
             device=device,
+            phrases=[(a / SAMPLE_RATE, b / SAMPLE_RATE) for a, b in vad],
         )
     finally:
         # The GPU is shared: give the memory back as soon as we are done.
         del model
         gc.collect()
+
+
+def fill_holes(
+    model, samples: np.ndarray, raw: list[RawSegment], phrases: list[tuple[float, float]], timeline: list[AudioRegion], runs: list[tuple[float, float, str]]
+) -> list[RawSegment]:
+    """Transcribe on its own every phrase the language runs left without text; return all segments in time order.
+
+    A run decoded in one language skips a phrase in the other one (\"No
+    worries.\" between two Russian sentences), and a language can't be told
+    reliably on a second or so of speech, so near a switch or in an unsure
+    piece a phrase can land in the wrong run. Each stretch of speech with no
+    text over it (`untranscribed_phrases`, from FILL_MIN_S) is checked: if the
+    likelier of the runs' languages there is not the language of its run
+    (`runs`: start and end in seconds, language), it is decoded alone in that
+    language. In the run's own language a stretch shorter than
+    UNTRANSCRIBED_PHRASE_MIN_S is a timestamp that ends early, and decoding it
+    would repeat words; a longer one is lost speech and is decoded too.
+    """
+    languages = {lang for _, _, lang in runs}
+    added, holes = [], untranscribed_phrases(raw, phrases, timeline, FILL_MIN_S)
+    for a, b in holes:
+        audio = samples[int(a * SAMPLE_RATE) : int(b * SAMPLE_RATE)]
+        _, _, probs = model.detect_language(audio=audio)
+        lang = max((p, code) for code, p in probs if code in languages)[1]
+        if lang == next((x for s, e, x in runs if s <= (a + b) / 2 < e), None) and b - a < UNTRANSCRIBED_PHRASE_MIN_S:
+            continue
+        # The voice detector already says this is speech; Whisper's own VAD would cut it again.
+        segments, _ = _run(model, audio, language=lang, vad_filter=False)
+        added += [_raw(s, a) for s in segments]
+    log.info("stretches of speech left without text: %d, decoded alone: %d segments", len(holes), len(added))
+    return sorted(raw + added, key=lambda s: s.start)
 
 
 def _language(model, samples: np.ndarray, a: int, b: int) -> str | None:
@@ -281,7 +325,8 @@ def _language(model, samples: np.ndarray, a: int, b: int) -> str | None:
 
 
 def _run(model, audio: np.ndarray, **kw):
-    return model.transcribe(audio, task="transcribe", vad_filter=True, condition_on_previous_text=False, beam_size=5, **kw)
+    kw.setdefault("vad_filter", True)
+    return model.transcribe(audio, task="transcribe", condition_on_previous_text=False, beam_size=5, **kw)
 
 
 def _raw(s, offset: float = 0.0) -> RawSegment:
