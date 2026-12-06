@@ -29,6 +29,7 @@ import anyio
 from mcp.server import MCPServer
 from mcp.server.mcpserver import Context, Image
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
 
 from . import media
 from .frames import DEFAULT_MAX_FRAMES
@@ -59,7 +60,12 @@ def _runs_dir() -> Path:
     return Path(base) / PACKAGE / "runs"
 
 
-@server.tool(structured_output=False)
+@server.tool(
+    title="Analyze video",
+    # Downloads the video and writes media, frames and reports into out_dir; replaces only its own earlier output there.
+    annotations=ToolAnnotations(title="Analyze video", read_only_hint=False, destructive_hint=False, open_world_hint=True),
+    structured_output=False,
+)
 async def analyze_video(
     source: str,
     ctx: Context,
@@ -162,7 +168,11 @@ def _label(t: float) -> str:
     return f"{int(t // 60)}:{t % 60:04.1f}"
 
 
-@server.tool(structured_output=False)
+@server.tool(
+    title="Get video frames",
+    annotations=ToolAnnotations(title="Get video frames", read_only_hint=True, open_world_hint=False),
+    structured_output=False,
+)
 def get_frames(
     report_path: str,
     timestamps: list[float] | None = None,
@@ -216,7 +226,11 @@ def get_frames(
     return out
 
 
-@server.tool(structured_output=False)
+@server.tool(
+    title="Get transcript",
+    annotations=ToolAnnotations(title="Get transcript", read_only_hint=True, open_world_hint=False),
+    structured_output=False,
+)
 def get_transcript(report_path: str, start: float = 0.0, end: float | None = None) -> str:
     """Return the transcript between `start` and `end` seconds (default: to the end).
 

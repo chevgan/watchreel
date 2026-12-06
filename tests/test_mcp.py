@@ -81,6 +81,18 @@ async def test_lists_three_tools():
     assert set(tools["get_frames"].input_schema["properties"]) >= {"report_path", "timestamps", "start", "end"}
 
 
+async def test_every_tool_has_a_title_and_safety_hints():
+    # Tool directories (Claude's among them) require a title and readOnlyHint/destructiveHint.
+    async with Client(server) as client:
+        tools = {t.name: t for t in (await client.list_tools()).tools}
+    for tool in tools.values():
+        assert tool.title and tool.annotations.title == tool.title
+    analyze = tools["analyze_video"].annotations
+    assert analyze.read_only_hint is False and analyze.destructive_hint is False and analyze.open_world_hint is True
+    for name in ("get_frames", "get_transcript"):
+        assert tools[name].annotations.read_only_hint is True and tools[name].annotations.open_world_hint is False
+
+
 async def test_get_transcript_window_marks_suspect_text(report_path):
     async with Client(server) as client:
         result = await client.call_tool("get_transcript", {"report_path": str(report_path), "start": 1.0, "end": 2.8})
