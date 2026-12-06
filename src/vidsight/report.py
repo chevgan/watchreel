@@ -1,0 +1,156 @@
+"""The report data model: what `analyze()` returns and what lands in report.json."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass, field
+from typing import Any
+
+SCHEMA_VERSION = "0.1"
+
+SPEECH_CLASSES = ("speech", "music", "noise", "silence")
+
+
+@dataclass
+class Segment:
+    """One piece of the transcript.
+
+    `cls` is what the audio under the segment sounds like (speech, music,
+    noise, silence) and `confidence` is how sure the classifier is about
+    that label. `suspect` marks text the recognizer probably made up.
+    """
+
+    start: float
+    end: float
+    text: str
+    cls: str = "speech"
+    confidence: float = 0.0
+    suspect: bool = False
+    suspect_reasons: list[str] = field(default_factory=list)
+    text_confidence: float | None = None
+
+
+@dataclass
+class AudioRegion:
+    start: float
+    end: float
+    cls: str
+    confidence: float
+
+
+@dataclass
+class Language:
+    code: str
+    share: float
+
+
+@dataclass
+class Transcript:
+    source: str = "none"  # manual_subtitles | auto_subtitles | whisper | none
+    language: str | None = None
+    language_probability: float | None = None
+    languages: list[Language] = field(default_factory=list)
+    mixed_language: bool = False
+    track: str | None = None
+    model: str | None = None
+    device: str | None = None
+    segments: list[Segment] = field(default_factory=list)
+
+
+@dataclass
+class Audio:
+    has_audio: bool = False
+    ratios: dict[str, float] = field(default_factory=dict)
+    timeline: list[AudioRegion] = field(default_factory=list)
+
+
+@dataclass
+class Frame:
+    t: float
+    path: str
+    reason: str  # start | scene | interval
+    scene_score: float | None = None
+
+
+@dataclass
+class Frames:
+    dir: str | None = None
+    items: list[Frame] = field(default_factory=list)
+
+
+@dataclass
+class OcrSpan:
+    start: float
+    end: float
+    text: str
+    confidence: float
+    frames: int
+
+
+@dataclass
+class Ocr:
+    engine: str | None = None
+    items: list[OcrSpan] = field(default_factory=list)
+
+
+@dataclass
+class Metadata:
+    platform: str | None = None
+    url: str | None = None
+    id: str | None = None
+    title: str | None = None
+    uploader: str | None = None
+    channel: str | None = None
+    duration: float | None = None
+    upload_date: str | None = None
+    view_count: int | None = None
+    like_count: int | None = None
+    comment_count: int | None = None
+    width: int | None = None
+    height: int | None = None
+    fps: float | None = None
+    description: str | None = None
+
+
+@dataclass
+class SourceInfo:
+    input: str
+    kind: str  # url | file
+    media_path: str | None = None
+
+
+@dataclass
+class Report:
+    source: SourceInfo
+    metadata: Metadata = field(default_factory=Metadata)
+    has_speech: bool = False
+    transcript: Transcript = field(default_factory=Transcript)
+    audio: Audio = field(default_factory=Audio)
+    frames: Frames = field(default_factory=Frames)
+    ocr: Ocr = field(default_factory=Ocr)
+    timings: dict[str, float] = field(default_factory=dict)
+    warnings: list[str] = field(default_factory=list)
+    tool: dict[str, str] = field(default_factory=dict)
+    generated_at: str | None = None
+    schema_version: str = SCHEMA_VERSION
+
+    def to_dict(self) -> dict[str, Any]:
+        data = _rename_cls(asdict(self))
+        # schema_version first: it is the first thing a consumer should check.
+        return {"schema_version": data.pop("schema_version"), **data}
+
+    def to_json(self, indent: int | None = 2) -> str:
+        return json.dumps(self.to_dict(), ensure_ascii=False, indent=indent)
+
+    def to_markdown(self) -> str:
+        from .markdown import render
+
+        return render(self)
+
+
+def _rename_cls(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {("class" if k == "cls" else k): _rename_cls(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_rename_cls(v) for v in value]
+    return value
