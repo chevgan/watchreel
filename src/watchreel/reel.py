@@ -29,7 +29,12 @@ _CTA = [
     ("follow", r"\bfollow (me|us|for|along)\b|\bhit (the )?follow\b"),
     ("subscribe", r"\bsubscribe\b|\bподпиш(ись|итесь)\b|\bподписыва(йся|йтесь)\b|\bподписаться\b"),
     ("like", r"\blike (and|&) (subscribe|follow)\b|\bставь(те)? лайк|\bлайкни"),
-    ("link", r"\blink in (my |the )?(bio|description|profile)\b|\bссылк\w* (в|во) (профиле|шапке|описании|био|bio)\b|\b(переходи|переходите|жми|жмите)\s+(по|на)\s+ссылк"),
+    ("link", (
+        r"\blink in (my |the )?(bio|description|profile)\b|\bссылк\w* (в|во) (профиле|шапке|описании|био|bio)\b|\b(переходи|переходите|жми|жмите)\s+(по|на)\s+ссылк"
+        # "please visit librivox dot org", "visit our website", "заходи на мой сайт"
+        r"|\bvisit\s+(us\s+at\s+)?[\w-]+(\.|\s+dot\s+)(org|com|net|io|ru|me|co|tv|app)\b|\bvisit\s+(my|our)\s+(website|site|page|store|shop)\b"
+        r"|\b(заходи|заходите|переходи|переходите)\s+на\s+((мой|наш)\s+)?сайт\b"
+    )),
     ("save", r"\bsave (this|it) (for|to)\b|\bсохрани(те)?\b"),
     ("share", r"\bshare (this|it) with\b|\bподелись\b|\bподелитесь\b|\bотправь(те)? (это |этот ролик )?(другу|подруге|друзьям)\b"),
     ("dm", r"\bdm me\b|\bsend me a dm\b|\bв директ\b|\bв личк"),

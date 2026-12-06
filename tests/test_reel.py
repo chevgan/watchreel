@@ -122,6 +122,9 @@ def test_ending_window_and_loop():
         ("All the prompts are in my newsletter", "channel", None),
         ("Head over to my channel for part two", "channel", None),
         ("Переходи по ссылке в профиле", "link", None),
+        ("For more information or to volunteer, please visit librivox dot org", "link", None),
+        ("Visit our website for the full recipe", "link", None),
+        ("Заходи на мой сайт", "link", None),
         ("Подписывайся на мой канал", "subscribe", None),
     ],
 )
@@ -150,6 +153,8 @@ def test_cta_phrases(text, kind, code_word):
         "All the code is in my head",
         "Go to settings and turn it off",
         "The channel is two meters deep",
+        "We visited Paris last year and I want to visit Rome next",
+        "Visit the doctor if it hurts",
     ],
 )
 def test_cta_ignores_plain_text(text):
