@@ -49,10 +49,11 @@ watchreel https://www.instagram.com/reel/... --cookies cookies.txt
 watchreel <url|path> [--out DIR] [--format json|md] [--mode full|reel] [--no-ocr]
                     [--no-frames] [--no-subtitles] [--max-frames N] [--cookies FILE]
                     [--device auto|cuda|cpu] [--model NAME] [-q]
+watchreel --version
 watchreel mcp        # MCP server on stdio
 ```
 
-The report is printed to stdout and written to `report.json` and `report.md` in the output directory (default `./watchreel-out/<slug>/`), together with the downloaded media and `frames/`.
+The report is printed to stdout and written to `report.json` and `report.md` in the output directory (default `./watchreel-out/<slug>-<hash>/`, where the hash comes from the full URL or absolute path, so two files with the same name do not share a folder), together with the downloaded media and `frames/`.
 
 | Exit code | Meaning |
 |---|---|
@@ -74,7 +75,9 @@ The report is printed to stdout and written to `report.json` and `report.md` in 
 | `get_frames(report_path, timestamps? \| start?, end?, count?, max_side?)` | frames as images (MCP image content), at exact times or spread over a range, up to 12 per call |
 | `get_transcript(report_path, start?, end?)` | a stretch of the transcript, suspect text marked |
 
-`analyze_video` runs the analysis in a child process. Each stage (download, audio, speech, frames, OCR, reel) is sent as a progress notification, with a heartbeat every 10 s while a stage runs. It stops with an explicit error after `timeout_s` (default 1800). Output goes to `~/.cache/watchreel/runs/<slug>/` unless `out_dir` is given. GPU memory is released when the child process ends.
+`analyze_video` runs the analysis in a child process. Each stage (download, audio, speech, frames, OCR, reel) is sent as a progress notification, with a heartbeat every 10 s while a stage runs. It stops with an explicit error after `timeout_s` (default 1800). Output goes to `~/.cache/watchreel/runs/<slug>-<hash>/` unless `out_dir` is given. GPU memory is released when the child process ends.
+
+Relative paths (`source="clip.mp4"`, `out_dir="out"`) are resolved against the client's MCP roots when the client sends them: the source is looked up in every root, `out_dir` is taken from the first. Some hosts start the server in the plugin's folder rather than your project, so without roots a relative path that does not exist gives an error naming the server's working directory; pass an absolute path then.
 
 ## Integrations
 
