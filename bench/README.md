@@ -31,6 +31,52 @@ The competitors were installed only in a scratch directory, after an OSV.dev che
 Totals from the last run, written by the benchmark itself; per-clip rows are in [RESULTS.md](RESULTS.md).
 
 <!-- results:start -->
+- **Date:** 2026-12-06 11:41 UTC (run took 16 min)
+- **Machine:** Linux 7.0.0-44-generic, 12th Gen Intel(R) Core(TM) i5-12400F, 31 GB RAM, GPU: NVIDIA GeForce RTX 5060 Ti, 16311 MiB, 595.112.07 (name, memory, driver)
+- **Software:** Python 3.12.3, FFmpeg 6.1.1-3ubuntu5, faster-whisper 1.2.1, ctranslate2 4.9.2, rapidocr 3.10.0, onnxruntime 1.32.0, yt-dlp 2026.12.06
+- **Tools:** watchreel 0.3.0 (5c019c9cf200); faster-whisper 1.2.1, large-v3, CUDA float16, beam 5, no VAD; mcp-video-analyzer 0.12.1, Whisper large-v3 via whisper-ctranslate2 0.5.9 on CUDA; mcp-video-analyzer-tiny 0.12.1, Whisper tiny via whisper-ctranslate2 0.5.9 on CUDA (its default model); claude-video commit 03ceb42f7fa2, local engine, default detail, transcription off
+
+**Invented speech on clips without speech**
+
+| clip (no speech in it) | watchreel | faster-whisper | mcp-video-analyzer | mcp-video-analyzer-tiny |
+|---|---|---|---|---|
+| **total** | **0** words; 9/9 clips clean | **62** words; 2/9 clips clean | **89** words; 2/9 clips clean | **13** words; 4/9 clips clean |
+
+**Non-English speech and language switches**
+
+| clip | watchreel | faster-whisper | mcp-video-analyzer | mcp-video-analyzer-tiny |
+|---|---|---|---|---|
+| **mean CER · language right** | **15.1%** · 3/5 | **17.6%** · 3/5 | **17.6%** · — | **21.7%** · — |
+
+**On-screen text**
+
+| clip | watchreel: recall · garbage | mcp-video-analyzer: recall · garbage |
+|---|---|---|
+| **mean** | **67%** · **3%** | **31%** · **19%** |
+
+**Fast events**
+
+| clip | at | on screen | text | watchreel | mcp-video-analyzer | claude-video |
+|---|---|---|---|---|---|---|
+| **total** |  |  |  | **6/11** in frames · **5/11** read | **1/11** in frames · **0/11** read | **11/11** in frames · no OCR |
+
+**Reel facts (watchreel only)**
+
+| clip | hard cuts found | dissolves found | false cuts | calls to action | loop |
+|---|---|---|---|---|---|
+| reel_montage | 6/6 | 2/3 | 0 | 0/0 (found: none) | ✓ (said False, truth False) |
+| reel_cta_loop | 4/4 | 1/1 | 0 | 2/2, code word ✓ (found: code_word, comment, follow) | ✓ (said True, truth True) |
+| reel_noloop | 4/4 | 0/1 | 0 | 1/2 (found: link) | ✓ (said False, truth False) |
+
+**Time and GPU memory**
+
+| tool | clips | total time | mean per clip | peak GPU memory |
+|---|---|---|---|---|
+| watchreel | 25 | 361 s | 14.4 s | 4108 MiB |
+| faster-whisper | 14 | 67 s | 4.8 s | 5164 MiB |
+| mcp-video-analyzer | 22 | 435 s | 19.8 s | 3436 MiB |
+| mcp-video-analyzer-tiny | 14 | 102 s | 7.2 s | 268 MiB |
+| claude-video | 2 | 3 s | 1.4 s | 0 (no GPU use seen) |
 <!-- results:end -->
 
 ## Where watchreel loses
@@ -44,7 +90,7 @@ From the run above:
 - **Russian word-by-word captions.** The fragments are read correctly but only partly joined, so no full caption line is in the output (0 % line recall; every piece is there and none is garbage).
 - **Slow dissolves.** 3 of 5 dissolves were found; a 1.0 s and a 0.8 s one were missed (the reel mode's documentation says slow dissolves can be missed).
 - **German.** 1.5 % CER against 0.0 % for bare faster-whisper (Russian and Spanish go the other way).
-- **Speed.** 14 s per clip against 4.5 s for bare faster-whisper on this GPU: watchreel also classifies the audio, detects language on several windows, extracts frames and runs OCR on every clip.
+- **Speed.** 14 s per clip against under 5 s for bare faster-whisper on this GPU: watchreel also classifies the audio, detects language on several windows, extracts frames and runs OCR on every clip.
 - **A robotic Russian voice.** The spoken call to action in `reel_noloop` is espeak-ng's Russian voice; Whisper took it for Polish, so "Подписывайся" was not found. A real speaker is unlikely to fail this way, but the clip stays as it was first recorded.
 
 ## Limits of the answer keys
@@ -55,6 +101,7 @@ From the run above:
 - `big_buck_bunny` has animal sounds that are not speech; a recognizer writing them as words counts against it.
 - The voices in the caption and reel clips are synthetic (espeak-ng): cleaner and stranger than people.
 - mcp-video-analyzer and claude-video round frame times to whole seconds, so "in frames" is decided from the image pixels, and OCR hits are accepted within ±1 s.
+- Whisper falls back to sampling at higher temperatures when its output looks bad, so on music the invented words change from run to run. Two full runs on the same clips gave bare faster-whisper 58 and 62 words, mcp-video-analyzer (large-v3) 39 and 89 (almost all of the difference on `music_st_louis_rag`), its `tiny` 16 and 13; watchreel gave 0 both times. Every other number was the same in both runs.
 
 ## Reproduce
 
