@@ -40,25 +40,24 @@ youtube · VOA Learning English · 0:56 · 2024-06-09 · 101.7K views · 3.0K li
 https://www.youtube.com/watch?v=V8bavr7_k8A
 
 **Speech:** yes · source: local recognition (large-v3 on cuda) · language: en
-**Audio:** speech 93% · music 2% · silence 5%
+**Audio:** speech 91% · music 2% · silence 7%
 
 ## Reel
-- **Duration:** 0:56 · loops: no (first/last frame similarity 0.763)
-- **Hook (0:00–0:03):** speech: [0:00–0:02] Welcome to English in a Minute. [0:02–0:06] Dogs, like most animals, need sleep. · on-screen text: Welcome to English in a Minute! | ENGLISH | VOA English in a Minute: | LEARNING | LET SLEEPING DOGS LIE · first frame: out/frames/frame_001_00000.100s.jpg
+- **Duration:** 0:56 · loops: no (first/last frame similarity 0.759)
+- **Hook (0:00–0:03):** speech: [0:00–0:02] Welcome to English in a Minute. [0:02–0:06] Dogs, like most animals, need sleep. · on-screen text: Welcome to English in a Minute! | VOA English in a Minute: | LET SLEEPING DOGS LIE · first frame: out/frames/frame_001_00000.100s.jpg
 - **Cuts:** 7 (1.25 per 10 s) at 2.2s, 11.5s, 15.8s, 18.0s, 34.8s, 47.8s, 53.2s
-- **Speech pace:** 135.4 words/min (125 words)
+- **Speech pace:** 134.6 words/min (125 words)
 - **On-screen text:** on 100% of key frames · word-by-word captions: yes (5 word fragments joined)
-- **Ending (0:51–0:56):** speech: [0:47–0:53] Anna, offering Rick pool lessons is not going to make him feel better. [0:53–0:55] And that's English in a minute. · on-screen text: … | And that's English in a Minute!
+- **Ending (0:51–0:56):** speech: [0:50–0:54] lessons is not going to make him feel better. [0:54–0:56] And that's English in a minute. · on-screen text: … | And that's English in a Minute!
 - **Calls to action:** none found
 
 ## Transcript
 [0:00–0:30] Welcome to English in a Minute. Dogs, like most animals, need sleep. So what could it mean to let sleeping dogs lie? Oh, Dan, my friend Rick is so upset with me. Why? What did you do? I beat him in a game of pool. By a lot. …
-[0:30–0:55] That's not going to help. Just let sleeping dogs lie. When we let sleeping dogs lie, we try to avoid making a problem any worse. …
+[0:30–0:56] That's not going to help. Just let sleeping dogs lie. When we let sleeping dogs lie, we try to avoid making a problem any worse. …
 
 ## On-screen text (rapidocr/PP-OCRv5 eslav (Latin+Cyrillic), on cpu)
 [0:00–0:02] Welcome to English in a Minute!
-[0:00–0:48] ENGLISH
-[0:00–0:55] VOA English in a Minute: | LEARNING | LET SLEEPING DOGS LIE
+[0:00–0:55] VOA English in a Minute: | LET SLEEPING DOGS LIE
 …
 [0:14] My friend Rick is so upset with me.
 [0:16–0:17] Why? What did you do?

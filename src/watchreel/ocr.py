@@ -29,6 +29,7 @@ from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 from itertools import pairwise
 from pathlib import Path
+from statistics import median
 from typing import NamedTuple
 
 from .report import Frame, OcrSpan
@@ -41,6 +42,12 @@ ENGINE_NAME_CJK = "rapidocr/PP-OCRv5 eslav (Latin+Cyrillic) + ch (Chinese, Japan
 MIN_SCORE = 0.6
 SHORT_MIN_SCORE = 0.8  # fragments of 3 characters or less ("нЦ", "OS") are mostly misreads below this
 SHORT_CHARS = 3
+# A text read below OUTLIER_SCORE and OUTLIER_GAP below the video's median line
+# score is a misread: a logo half off screen ("NGLISH V") among captions read at
+# 0.97+. Needs OUTLIER_MIN_LINES lines read, so a video of hard-to-read text keeps it.
+OUTLIER_SCORE = 0.8
+OUTLIER_GAP = 0.15
+OUTLIER_MIN_LINES = 10
 SIMILARITY = 0.8
 MAX_GAP_FRAMES = 1  # a line may be missed by OCR on one frame and still continue
 ROW_JOIN_GAP = 1.0  # boxes on one row closer than this many line heights are one line
@@ -352,6 +359,7 @@ def merge(
     """
     open_spans: list[_Open] = []
     closed: list[_Open] = []
+    scores: list[float] = []
     for index, (t, lines) in enumerate(observations):
         still_open = []
         for span in open_spans:
@@ -375,14 +383,19 @@ def merge(
             match.end, match.last_index = t, index
             match.variants[text] += 1
             match.scores.append(line.score)
+            scores.append(line.score)
             if line.y is not None:
                 match.ys.append(line.y)
             match.frames += 1
     closed.extend(open_spans)
+    floor = min(OUTLIER_SCORE, median(scores) - OUTLIER_GAP) if len(scores) >= OUTLIER_MIN_LINES else 0.0
     spans = []
     for s in closed:
+        confidence = sum(s.scores) / len(s.scores)
+        if confidence < floor:
+            continue
         text = max(s.variants.items(), key=lambda kv: (kv[1], len(kv[0])))[0]
-        span = OcrSpan(start=round(s.start, 2), end=round(s.end, 2), text=text, confidence=round(sum(s.scores) / len(s.scores), 3), frames=s.frames)
+        span = OcrSpan(start=round(s.start, 2), end=round(s.end, 2), text=text, confidence=round(confidence, 3), frames=s.frames)
         spans.append((span, sum(s.ys) / len(s.ys) if s.ys else None))
     spans.sort(key=lambda p: (p[0].start, p[0].end))
     if speech:

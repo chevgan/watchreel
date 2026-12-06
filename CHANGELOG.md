@@ -21,6 +21,8 @@ All versions up to 0.4.3 were made on 2026-12-06 and 2026-12-07.
 - `loops: unknown` on downloaded videos whose site duration is rounded up past the end of the file (56 s for a 55.7 s file): the loop check now takes the last frame from the file's own duration.
 - On-screen text: Latin letters inside Russian words are fixed when every letter of the word has a look-alike, or when the word holds letters of both scripts and the line around it is Russian («Всеm пrивеt!» is «Всем привет!», «переvодчик» is «переводчик»), and a Latin word made only of look-alikes in a plainly Russian line is Russian («OH носитель языка» is «ОН носитель языка»). A Russian word of look-alikes in English text («Learn the word сам») is left as it is.
 - On macOS, the Objective-C runtime's "Class AVFFrameReceiver is implemented in both …" warnings no longer show in the output: PyAV and OpenCV each ship FFmpeg's libavdevice, and watchreel uses neither copy for capture.
+- On-screen text: a line read with a score below 0.8 and more than 0.15 below the video's median line score is dropped as a misread, when at least 10 lines were read. On the VOA short a logo half off screen came out as "NGLISH V" (0.74) and "ENGLSH V" (0.76) among captions read at 0.97 and above. In the benchmark, recall stays at 83 % and garbage on the Cyrillic slide goes from 8 % to 0 %.
+- The command line showed each Hugging Face Hub warning twice ("You are sending unauthenticated requests to the HF Hub …"), once from the library's own handler and once with the `watchreel:` prefix. It now shows once.
 
 ## 0.4.2
 

@@ -62,6 +62,28 @@ def test_short_fragments_need_higher_score():
     assert [s.text for s in merge(obs)] == ["UK", "professor"]
 
 
+def test_misread_far_below_the_rest_is_dropped():
+    # VOA short: a logo half off screen read as "NGLISH V" at 0.74 among captions at 0.97+.
+    captions = ["Dogs need sleep.", "Why? What did you do?", "I beat him at pool,", "by a lot.", "Some people hate to lose.", "That's not going to help."]
+    obs = [(float(t), [("VOA English in a Minute:", 0.98), (c, 0.97)]) for t, c in enumerate(captions)]
+    obs[3][1].append(("NGLISH V", 0.74))
+    texts = [s.text for s in merge(obs)]
+    assert "NGLISH V" not in texts
+    assert "VOA English in a Minute:" in texts and len(texts) == 7
+
+
+def test_low_scores_kept_when_the_whole_video_reads_low():
+    # Hard-to-read text throughout: no line stands out, nothing is dropped.
+    words = ["autumn sale", "free shipping", "new arrivals", "last chance", "gift cards", "visit us"]
+    obs = [(float(t), [(w, 0.7), ("handwritten title", 0.72)]) for t, w in enumerate(words)]
+    assert len(merge(obs)) == 7
+
+
+def test_few_lines_are_not_judged_against_each_other():
+    obs = [(0.0, [("SALE 50%", 0.98), ("promo code", 0.97)]), (1.0, [("KEY 909", 0.7)])]
+    assert [s.text for s in merge(obs)] == ["SALE 50%", "promo code", "KEY 909"]
+
+
 @pytest.mark.parametrize(
     "text",
     [

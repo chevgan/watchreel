@@ -8,6 +8,7 @@ a pure tone or noise the report must not contain trusted speech.
 import json
 import shutil
 import subprocess
+import sys
 from importlib.metadata import version
 from importlib.resources import files
 from pathlib import Path
@@ -167,6 +168,19 @@ def test_cli_version(capsys):
         main(["--version"])
     assert exc.value.code == 0
     assert capsys.readouterr().out.strip() == f"watchreel {version('watchreel')}"
+
+
+def test_cli_shows_a_hub_warning_once():
+    # huggingface_hub adds its own stderr handler when its logging module loads
+    # (lazily, after watchreel set up logging) and also propagates to the root logger.
+    code = (
+        "from watchreel.cli import setup_logging\n"
+        "setup_logging(quiet=False)\n"
+        "from huggingface_hub.utils import logging as hub_logging\n"
+        "hub_logging.get_logger('huggingface_hub.utils._http').warning('Warning: set a HF_TOKEN')\n"
+    )
+    run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert run.stderr.count("set a HF_TOKEN") == 1
 
 
 def test_full_mode_has_no_reel_section(tmp_path):

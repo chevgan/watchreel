@@ -52,6 +52,14 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def setup_logging(quiet: bool) -> None:
+    logging.basicConfig(level=logging.WARNING, format=f"{PACKAGE}: %(message)s", stream=sys.stderr)
+    logging.getLogger(PACKAGE).setLevel(logging.WARNING if quiet else logging.INFO)
+    # huggingface_hub writes its warnings with a handler of its own and also
+    # passes them up to the root logger, so each one would show twice.
+    logging.getLogger("huggingface_hub").propagate = False
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ["mcp"]:
@@ -59,8 +67,7 @@ def main(argv: list[str] | None = None) -> int:
 
         return serve()
     args = build_parser().parse_args(argv)
-    logging.basicConfig(level=logging.WARNING, format=f"{PACKAGE}: %(message)s", stream=sys.stderr)
-    logging.getLogger(PACKAGE).setLevel(logging.WARNING if args.quiet else logging.INFO)
+    setup_logging(args.quiet)
     if args.max_frames < 0:
         print(f"{PACKAGE}: error: --max-frames must be >= 0", file=sys.stderr)
         return 2
