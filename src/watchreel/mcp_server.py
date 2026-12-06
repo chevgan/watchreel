@@ -86,7 +86,8 @@ async def analyze_video(
     get_transcript. Takes from seconds to minutes; progress is reported.
 
     Args:
-        source: video URL or local file path.
+        source: video URL or local file path. Give local files as absolute
+            paths: the server may run in another working directory than yours.
         mode: "reel" adds hook (first 3 s), cuts, words per minute, on-screen
             text share, word-by-word captions, ending (last 5 s), calls to
             action and loop facts. Use it for short vertical videos.
