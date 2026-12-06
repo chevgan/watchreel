@@ -60,6 +60,20 @@ def test_no_speech_gives_no_pace():
     assert reel.speech_words == 0 and reel.words_per_minute is None
 
 
+def test_call_to_action_split_between_subtitle_cues_is_found():
+    # The auto-subtitle cues of a real YouTube short cut the sentence in two.
+    r = make_report(
+        duration=62.0,
+        segments=[seg(56.0, 58.0, ">> Good thing he doesn't have one. Want to"), seg(58.0, 60.0, "make videos like this? Everything I use"), seg(60.0, 64.0, "is on my Telegram. Link in bio.")],
+    )
+    cta = [(c.t, c.kind, c.phrase, c.in_ending) for c in build(r, scenes=[], loop_similarity=None).cta]
+    assert (58.0, "channel", "Everything I use is on my Telegram", True) in cta
+    assert (60.0, "link", "Link in bio", True) in cta
+    # Another real short: "залетай в" | "чёрный ящик" in two cues.
+    r = make_report(duration=113.0, segments=[seg(110.0, 112.0, "Хочешь делать такие ролики - залетай в"), seg(112.0, 115.0, "чёрный ящик.")])
+    assert [(c.kind, c.phrase) for c in build(r, scenes=[], loop_similarity=None).cta] == [("channel", "залетай в чёрный ящик")]
+
+
 def test_cuts_ignore_weak_scores_and_merge_close_ones():
     # 0.18 is a dissolve or a motion-graphics transition: still an edit.
     scenes = [(1.0, 0.9), (1.25, 0.5), (4.0, 0.12), (10.0, 0.45), (20.0, 0.18)]

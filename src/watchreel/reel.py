@@ -10,6 +10,7 @@ facts; nothing here calls a model.
 from __future__ import annotations
 
 import re
+from bisect import bisect_right
 
 from .report import Cta, Hook, Reel, ReelWindow, Report, Said
 
@@ -43,7 +44,7 @@ _CTA = [
     # Plain "заходи в настройки" or "переходи к следующему шагу" is an instruction, not a call to action:
     # those verbs count only before a channel word.
     ("channel", (
-        r"\b(залетай|залетайте|врывайся|врывайтесь|вступай|вступайте|присоединяйся|присоединяйтесь)\s+(в|во|на|к)\b"
+        r"\b(залетай|залетайте|врывайся|врывайтесь|вступай|вступайте|присоединяйся|присоединяйтесь)\s+(в|во|на|к)\b(\s+[^\s.,!?]+){0,2}"
         rf"|\b(заходи|заходите|переходи|переходите|приходи|приходите|подключайся|подключайтесь)\s+(в|на|к)\s+{_MY_RU}{_CHANNEL_RU}"
         rf"|\b(все|ссылк\w*|промпт\w*|шаблон\w*|материал\w*|подробност\w*|гайд\w*|исходник\w*)\b[^.!?]{{0,40}}?\b(в|на)\s+(моем|нашем)\s+{_MY_RU}{_CHANNEL_RU}"
         rf"|\bjoin\s+(my|our)\s+(\w+\s+)?{_CHANNEL_EN}|\bjoin\s+(me|us)\s+(on|in)\b"
@@ -69,17 +70,21 @@ _CODE_WORD_BEFORE_PLACE = re.compile(
 
 def find_cta(text: str) -> list[tuple[str, str, str | None]]:
     """(kind, matched phrase, code word or None) for every call to action in `text`."""
+    return [(kind, phrase, word) for _, _, kind, phrase, word in _cta_matches(text)]
+
+
+def _cta_matches(text: str) -> list[tuple[int, int, str, str, str | None]]:
+    """(start, end, kind, phrase, code word or None) of every call to action in `text`."""
     found = []
     for m in _CODE_WORD.finditer(text):
-        found.append(("code_word", m.group(0), m.group("quoted") or m.group("caps")))
+        found.append((m.start(), m.end(), "code_word", m.group(0), m.group("quoted") or m.group("caps")))
     if not found:
         for m in _CODE_WORD_BEFORE_PLACE.finditer(text):
-            found.append(("code_word", m.group(0), m.group("word")))
+            found.append((m.start(), m.end(), "code_word", m.group(0), m.group("word")))
     low = text.casefold().replace("ё", "е")
     for kind, rx in _CTA_RE:
-        m = rx.search(low)
-        if m:
-            found.append((kind, text[m.start() : m.end()], None))
+        for m in rx.finditer(low):
+            found.append((m.start(), m.end(), kind, text[m.start() : m.end()], None))
     return found
 
 
@@ -124,9 +129,15 @@ def build(report: Report, scenes: list[tuple[float, float]], loop_similarity: fl
     fragments = sum(s.parts for s in spans if s.parts > 1)
 
     cta = []
+    # Speech is matched as one text: subtitle cues and recognizer segments often cut a call to
+    # action in two ("Everything I use" | "is on my Telegram"). Its time is the segment it starts in.
+    joined, offsets = "", []
     for s in said:
-        for kind, phrase, word in find_cta(s.text):
-            cta.append(Cta(t=s.start, source="speech", kind=kind, phrase=phrase, code_word=word, in_ending=s.end > ending.start))
+        offsets.append(len(joined))
+        joined += s.text.strip() + " "
+    for start, end, kind, phrase, word in _cta_matches(joined):
+        first, last = said[bisect_right(offsets, start) - 1], said[bisect_right(offsets, end - 1) - 1]
+        cta.append(Cta(t=first.start, source="speech", kind=kind, phrase=phrase, code_word=word, in_ending=last.end > ending.start))
     for s in spans:
         for kind, phrase, word in find_cta(s.text):
             cta.append(Cta(t=s.start, source="text", kind=kind, phrase=phrase, code_word=word, in_ending=s.end >= ending.start))
