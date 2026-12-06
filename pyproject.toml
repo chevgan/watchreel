@@ -1,5 +1,5 @@
 [project]
-name = "vidsight"
+name = "watchreel"
 version = "0.1.0"
 description = "Turn a video link or file into structured JSON for LLMs and agents: honest speech, language, on-screen text, key frames, metadata."
 readme = "README.md"
@@ -22,7 +22,7 @@ dependencies = [
 ]
 
 [project.scripts]
-vidsight = "vidsight.cli:main"
+watchreel = "watchreel.cli:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "jsonschema>=4.21"]
@@ -33,4 +33,4 @@ build-backend = "hatchling.build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["integration: needs network or real media (set VIDSIGHT_IT_SOURCES)"]
+markers = ["integration: needs network or real media (set WATCHREEL_IT_SOURCES)"]

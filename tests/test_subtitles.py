@@ -1,4 +1,4 @@
-from vidsight.subtitles import choose_track, original_language, parse_json3, parse_vtt
+from watchreel.subtitles import choose_track, original_language, parse_json3, parse_vtt
 
 
 def fmt(ext="json3"):

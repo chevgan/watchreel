@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:vidsight:report:0.1",
-  "title": "vidsight report",
+  "$id": "urn:watchreel:report:0.1",
+  "title": "watchreel report",
   "description": "Structured analysis of one video: metadata, honest transcript, audio classes, key frames and on-screen text. Times are seconds from the start of the video.",
   "type": "object",
   "required": ["schema_version", "source", "metadata", "has_speech", "transcript", "audio", "frames", "ocr", "timings", "warnings", "tool", "generated_at"],

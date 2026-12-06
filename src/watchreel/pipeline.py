@@ -42,7 +42,7 @@ def analyze(
     Args:
         source_ref: any URL yt-dlp supports, or a path to a local media file.
         out_dir: where downloaded media and frames go. Default
-            ``./vidsight-out/<slug>``.
+            ``./watchreel-out/<slug>``.
         cookies_file: Netscape cookies file for sites that need a login.
             Never read implicitly, never written to.
         device: ``auto`` (CUDA if CTranslate2 sees a GPU), ``cuda`` or ``cpu``.

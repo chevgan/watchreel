@@ -1,4 +1,4 @@
-# vidsight
+# watchreel
 
 Turn a video link or a local file into structured JSON for LLMs and agents:
 
@@ -15,7 +15,7 @@ Everything runs locally, on GPU or CPU, with no API keys.
 Requires Python 3.10+ and FFmpeg (`ffmpeg` and `ffprobe` on `PATH`, any version from 4 to 8).
 
 ```bash
-git clone <repo> && cd vidsight
+git clone <repo> && cd watchreel
 uv sync            # or: pip install .
 ```
 
@@ -24,18 +24,18 @@ Speech recognition uses [faster-whisper](https://github.com/SYSTRAN/faster-whisp
 ## Command line
 
 ```bash
-vidsight https://www.youtube.com/watch?v=... --format md
-vidsight clip.mp4 --out analysis/ --no-ocr
-vidsight https://www.instagram.com/reel/... --cookies cookies.txt
+watchreel https://www.youtube.com/watch?v=... --format md
+watchreel clip.mp4 --out analysis/ --no-ocr
+watchreel https://www.instagram.com/reel/... --cookies cookies.txt
 ```
 
 ```
-vidsight <url|path> [--out DIR] [--format json|md] [--no-ocr] [--no-frames]
+watchreel <url|path> [--out DIR] [--format json|md] [--no-ocr] [--no-frames]
                     [--no-subtitles] [--max-frames N] [--cookies FILE]
                     [--device auto|cuda|cpu] [--model NAME] [-q]
 ```
 
-The report is printed to stdout and written to `report.json` and `report.md` in the output directory (default `./vidsight-out/<slug>/`), together with the downloaded media and `frames/`.
+The report is printed to stdout and written to `report.json` and `report.md` in the output directory (default `./watchreel-out/<slug>/`), together with the downloaded media and `frames/`.
 
 | Exit code | Meaning |
 |---|---|
@@ -50,16 +50,16 @@ The report is printed to stdout and written to `report.json` and `report.md` in 
 ## Python
 
 ```python
-import vidsight
+import watchreel
 
-report = vidsight.analyze("https://www.youtube.com/shorts/...", device="auto", ocr=True)
+report = watchreel.analyze("https://www.youtube.com/shorts/...", device="auto", ocr=True)
 print(report.has_speech, report.transcript.language, report.transcript.source)
 trusted = [s.text for s in report.transcript.segments if not s.suspect]
 print(report.to_markdown())          # compact summary for an LLM context
 data = report.to_dict()              # JSON-ready, with "schema_version"
 ```
 
-The JSON schema is in [`src/vidsight/schema/report.schema.json`](src/vidsight/schema/report.schema.json).
+The JSON schema is in [`src/watchreel/schema/report.schema.json`](src/watchreel/schema/report.schema.json).
 
 ## How it decides
 
@@ -73,22 +73,22 @@ The JSON schema is in [`src/vidsight/schema/report.schema.json`](src/vidsight/sc
 ## Example output (`--format md`, shortened)
 
 ```
-# source
-local · 0:40
+# Python in 100 Seconds
+youtube · Fireship · 2:23 · 2021-10-25 · 3.1M views · 116.5K likes
+https://www.youtube.com/watch?v=x7X9w_GIm1s
 
-**Speech:** yes · source: local recognition (large-v3 on cuda) · language: ru
+**Speech:** yes · source: auto subtitles (track en-orig) · language: en
 **Audio:** speech 100%
 
 ## Transcript
-[0:00–0:29] Клод теперь может смотреть видео на ютубе и учиться любому навыку. …
-[0:29–0:39] Кидаешь видео Хармози про офферы, и Клод переписывает твои коммерческие предложения. И не только YouTube. …
+[0:00–0:29] python a highlevel interpreted programming language famous for its zen-like code …
 
 ## On-screen text (rapidocr/PP-OCRv5 eslav (Latin+Cyrillic))
-[0:04–0:08] простой способ | сделать нейросеть
-[0:30–0:33] Claude Code | перепиши КП как у Хормози | Update(kp-klient.md)
+[0:26] def spam(): | def foo(): | eggs = 10 | bar = 10 | return | return
+[0:41–0:45] The Zen of Python, by Tim Peters | Beautiful is better than ugly. | …
 
 ## Key frames (40, in out/frames)
-0:00 frame_001_00000.100s.jpg · 0:01 frame_002_00000.725s.jpg · …
+0:00 frame_001_00000.100s.jpg · 0:04 frame_002_00003.925s.jpg · …
 ```
 
 On a clip with only music, the same report says `**Speech:** NO SPEECH DETECTED`, and any text the recognizer produced is listed as `⚠ suspect (non_speech_audio)`.
@@ -102,7 +102,7 @@ uv run pytest
 Synthetic fixtures (silence, tones, noise, Cyrillic `drawtext`) are generated with FFmpeg inside the tests. Real-world runs are opt-in:
 
 ```bash
-VIDSIGHT_IT_SOURCES="https://youtu.be/...,/path/clip.mp4" uv run pytest tests/test_integration.py
+WATCHREEL_IT_SOURCES="https://youtu.be/...,/path/clip.mp4" uv run pytest tests/test_integration.py
 ```
 
 ## License

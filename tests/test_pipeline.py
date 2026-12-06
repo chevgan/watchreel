@@ -13,14 +13,14 @@ from pathlib import Path
 
 import pytest
 
-from vidsight import Report, analyze
-from vidsight.cli import main
+from watchreel import Report, analyze
+from watchreel.cli import main
 
 jsonschema = pytest.importorskip("jsonschema")
 
 pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
 
-SCHEMA = json.loads(files("vidsight").joinpath("schema/report.schema.json").read_text(encoding="utf-8"))
+SCHEMA = json.loads(files("watchreel").joinpath("schema/report.schema.json").read_text(encoding="utf-8"))
 
 
 def make_video(path: Path, audio_src: str | None, seconds: int = 12) -> Path:

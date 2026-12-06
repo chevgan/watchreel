@@ -8,7 +8,7 @@ dist/
 .pytest_cache/
 
 # Analysis output, downloaded media, frames and credentials never go in git
-vidsight-out/
+watchreel-out/
 runs/
 *.mp4
 *.mkv

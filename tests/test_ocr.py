@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from vidsight.ocr import merge
+from watchreel.ocr import merge
 
 
 def test_repeated_text_merges_into_one_span():
@@ -67,8 +67,8 @@ def _has_drawtext() -> bool:
 
 @pytest.mark.skipif(not _has_drawtext() or _font() is None, reason="needs ffmpeg with drawtext and a Cyrillic font")
 def test_cyrillic_and_latin_on_screen_text(tmp_path):
-    from vidsight.frames import extract
-    from vidsight.ocr import read_frames
+    from watchreel.frames import extract
+    from watchreel.ocr import read_frames
 
     (tmp_path / "a.txt").write_text("Привет, мир!", encoding="utf-8")
     (tmp_path / "b.txt").write_text("Claude Code", encoding="utf-8")

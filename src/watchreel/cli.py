@@ -1,4 +1,4 @@
-"""Command line: ``vidsight <url|path> [options]``.
+"""Command line: ``watchreel <url|path> [options]``.
 
 Prints the report (JSON or Markdown) to stdout, writes report.json and
 report.md next to the frames, logs progress to stderr.

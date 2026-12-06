@@ -1,8 +1,8 @@
 import pytest
 
-from vidsight.errors import DownloadFailed, MissingDependency, NeedsCookies, SourceNotFound
-from vidsight.source import explain_download_error, is_url, metadata_from_info, platform_of, slug_for
-from vidsight.speech import resolve_device, summarize_languages
+from watchreel.errors import DownloadFailed, MissingDependency, NeedsCookies, SourceNotFound
+from watchreel.source import explain_download_error, is_url, metadata_from_info, platform_of, slug_for
+from watchreel.speech import resolve_device, summarize_languages
 
 
 def test_is_url_and_slug():

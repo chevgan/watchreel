@@ -3,7 +3,7 @@ import subprocess
 
 import pytest
 
-from vidsight.frames import extract, select_times
+from watchreel.frames import extract, select_times
 
 
 def gaps(times, duration):
