@@ -1,6 +1,6 @@
 [project]
 name = "watchreel"
-version = "0.4.1"
+version = "0.4.2"
 description = "Turn a video link or file into structured JSON for LLMs and agents: honest speech, language, on-screen text, key frames, metadata."
 dynamic = ["readme"]  # README.md with image paths made absolute for PyPI, see [tool.hatch.metadata.hooks.fancy-pypi-readme]
 license = "MIT"
@@ -59,7 +59,7 @@ path = "README.md"
 
 [[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
 pattern = '(src|srcset)="assets/'
-replacement = '\1="https://raw.githubusercontent.com/chevgan/watchreel/v0.4.1/assets/'
+replacement = '\1="https://raw.githubusercontent.com/chevgan/watchreel/v0.4.2/assets/'
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

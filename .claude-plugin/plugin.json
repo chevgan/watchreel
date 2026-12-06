@@ -1,6 +1,6 @@
 {
   "name": "watchreel",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Watch videos from a link or a file: honest transcript (speech vs music, suspect text flagged), on-screen text, key frames you can look at, and reel facts (hook, cuts, pace, captions, CTA). Runs locally, no API keys.",
   "author": {
     "name": "chevgan",
