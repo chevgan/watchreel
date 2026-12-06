@@ -116,3 +116,21 @@ def extract_frame(path: Path, t: float, dest: Path, max_side: int = 1920) -> boo
         capture_output=True,
     )
     return proc.returncode == 0 and dest.exists() and dest.stat().st_size > 0
+
+
+def _thumbnail(path: Path, t: float, size: int = 32) -> np.ndarray | None:
+    proc = subprocess.run(
+        ["ffmpeg", "-nostdin", "-v", "error", "-ss", f"{max(t, 0.0):.3f}", "-i", str(path), "-frames:v", "1", "-vf", f"scale={size}:{size},format=gray", "-f", "rawvideo", "-"],
+        capture_output=True,
+    )
+    if proc.returncode != 0 or len(proc.stdout) != size * size:
+        return None
+    return np.frombuffer(proc.stdout, dtype=np.uint8).astype(np.float32)
+
+
+def frame_similarity(path: Path, t1: float, t2: float) -> float | None:
+    """1 minus the mean absolute difference of two 32x32 grayscale thumbnails; None if a frame is missing."""
+    a, b = _thumbnail(path, t1), _thumbnail(path, t2)
+    if a is None or b is None:
+        return None
+    return round(1.0 - float(np.mean(np.abs(a - b))) / 255.0, 3)

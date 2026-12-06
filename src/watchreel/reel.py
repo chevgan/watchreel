@@ -1,0 +1,119 @@
+"""Reel mode: deterministic facts about a short vertical video.
+
+Only measurements and pattern matches: the hook window, cuts, speech pace,
+how much of the time there is text on screen, word-by-word captions, the
+ending and calls to action, and whether the video loops. Why a reel works
+is for the reader (an agent with the watchreel skill) to argue from these
+facts; nothing here calls a model.
+"""
+
+from __future__ import annotations
+
+import re
+
+from .report import Cta, Hook, Reel, ReelWindow, Report, Said
+
+HOOK_S = 3.0
+ENDING_S = 5.0
+CUT_MIN_SCORE = 0.3  # ffmpeg scene score (frames compared at 4 fps) that counts as a cut
+CUT_MERGE_S = 0.5  # scores this close together are one cut (a fast pan scores on several frames)
+WORD_CAPTION_MIN_FRAGMENTS = 5
+LOOP_SIMILARITY = 0.9
+
+# Matched on casefolded text with "ё" as "е".
+_CTA = [
+    ("comment", r"\bcomment\b|\bin the comments\b|\bкомментари|\bв комменты\b|\bкоммент\b"),
+    ("follow", r"\bfollow (me|us|for|along)\b|\bhit (the )?follow\b"),
+    ("subscribe", r"\bsubscribe\b|\bподпиш(ись|итесь)\b|\bподписыва(йся|йтесь)\b|\bподписаться\b"),
+    ("like", r"\blike (and|&) (subscribe|follow)\b|\bставь(те)? лайк|\bлайкни"),
+    ("link", r"\blink in (my |the )?(bio|description|profile)\b|\bссылк\w* (в|во) (профиле|шапке|описании|био|bio)\b"),
+    ("save", r"\bsave (this|it) (for|to)\b|\bсохрани(те)?\b"),
+    ("share", r"\bshare (this|it) with\b|\bподелись\b|\bподелитесь\b|\bотправь(те)? (это |этот ролик )?(другу|подруге|друзьям)\b"),
+    ("dm", r"\bdm me\b|\bsend me a dm\b|\bв директ\b|\bв личк"),
+]
+_CTA_RE = [(kind, re.compile(rx)) for kind, rx in _CTA]
+# "Comment GUIDE", "напиши «ИИ»", "пиши кодовое слово БОТ": a quoted or all-caps word after the verb.
+_CODE_WORD = re.compile(
+    r"(?i:\b(?:comment|type|write|dm me|reply|напиши|пиши|напишите|пишите|отправь|отправьте)\s+"
+    r"(?:(?:the\s+)?word\s+|кодовое\s+слово\s+|слово\s+)?)"
+    r"(?:[«\"“'](?P<quoted>[^»\"”'\s]{1,20})[»\"”']|(?P<caps>[A-ZА-ЯЁ0-9]{2,})\b)"
+)
+
+
+def find_cta(text: str) -> list[tuple[str, str, str | None]]:
+    """(kind, matched phrase, code word or None) for every call to action in `text`."""
+    found = []
+    for m in _CODE_WORD.finditer(text):
+        found.append(("code_word", m.group(0), m.group("quoted") or m.group("caps")))
+    low = text.casefold().replace("ё", "е")
+    for kind, rx in _CTA_RE:
+        m = rx.search(low)
+        if m:
+            found.append((kind, text[m.start() : m.end()], None))
+    return found
+
+
+def count_cuts(scenes: list[tuple[float, float]], min_score: float = CUT_MIN_SCORE, merge_s: float = CUT_MERGE_S) -> list[float]:
+    cuts: list[float] = []
+    for t, score in sorted(scenes):
+        if score < min_score:
+            continue
+        if cuts and t - cuts[-1] < merge_s:
+            continue
+        cuts.append(round(t, 2))
+    return cuts
+
+
+def build(report: Report, scenes: list[tuple[float, float]], loop_similarity: float | None) -> Reel:
+    duration = report.metadata.duration or 0.0
+    said = [Said(s.start, s.end, s.text) for s in report.transcript.segments if s.cls == "speech" and not s.suspect and s.text]
+    spans = report.ocr.items
+
+    def window(cls, start: float, end: float, **kw):
+        return cls(
+            start=round(start, 2),
+            end=round(end, 2),
+            speech=[s for s in said if s.start < end and s.end > start],
+            text=[s.text for s in spans if s.start <= end and s.end >= start],
+            **kw,
+        )
+
+    frames = report.frames.items
+    first = next((f for f in frames if f.reason == "start"), frames[0] if frames else None)
+    hook = window(Hook, 0.0, min(HOOK_S, duration) if duration else HOOK_S, first_frame=first.path if first else None)
+    ending = window(ReelWindow, max(0.0, duration - ENDING_S), duration)
+
+    cuts = count_cuts(scenes)
+    words = sum(len(s.text.split()) for s in said)
+    talk_s = said[-1].end - said[0].start if said else 0.0
+
+    text_share = None
+    if frames and report.ocr.engine:
+        with_text = sum(1 for f in frames if any(s.start - 0.01 <= f.t <= s.end + 0.01 for s in spans))
+        text_share = round(with_text / len(frames), 2)
+    fragments = sum(s.parts for s in spans if s.parts > 1)
+
+    cta = []
+    for s in said:
+        for kind, phrase, word in find_cta(s.text):
+            cta.append(Cta(t=s.start, source="speech", kind=kind, phrase=phrase, code_word=word, in_ending=s.end > ending.start))
+    for s in spans:
+        for kind, phrase, word in find_cta(s.text):
+            cta.append(Cta(t=s.start, source="text", kind=kind, phrase=phrase, code_word=word, in_ending=s.end >= ending.start))
+    cta.sort(key=lambda c: c.t)
+
+    return Reel(
+        duration=report.metadata.duration,
+        hook=hook,
+        ending=ending,
+        cuts=cuts,
+        cuts_per_10s=round(len(cuts) / duration * 10, 2) if duration else None,
+        speech_words=words,
+        words_per_minute=round(words / talk_s * 60, 1) if words and talk_s > 0 else None,
+        on_screen_text_share=text_share,
+        caption_fragments=fragments,
+        word_captions=fragments >= WORD_CAPTION_MIN_FRAGMENTS,
+        cta=cta,
+        loop_similarity=loop_similarity,
+        loops=None if loop_similarity is None else loop_similarity >= LOOP_SIMILARITY,
+    )

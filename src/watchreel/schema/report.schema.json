@@ -4,7 +4,7 @@
   "title": "watchreel report",
   "description": "Structured analysis of one video: metadata, honest transcript, audio classes, key frames and on-screen text. Times are seconds from the start of the video.",
   "type": "object",
-  "required": ["schema_version", "source", "metadata", "has_speech", "transcript", "audio", "frames", "ocr", "timings", "warnings", "tool", "generated_at"],
+  "required": ["schema_version", "source", "metadata", "has_speech", "transcript", "audio", "frames", "ocr", "reel", "timings", "warnings", "tool", "generated_at"],
   "additionalProperties": false,
   "$defs": {
     "class": {"enum": ["speech", "music", "noise", "silence"]},
@@ -32,6 +32,22 @@
           "items": {"enum": ["non_speech_audio", "compression_ratio", "repetition", "known_artifact", "empty", "sign_off_phrase", "no_speech_prob", "low_text_confidence"]}
         },
         "text_confidence": {"anyOf": [{"$ref": "#/$defs/prob"}, {"type": "null"}], "description": "exp(avg_logprob) from the recognizer; null for subtitles."}
+      }
+    },
+    "said": {
+      "type": "object",
+      "required": ["start", "end", "text"],
+      "additionalProperties": false,
+      "properties": {"start": {"$ref": "#/$defs/seconds"}, "end": {"$ref": "#/$defs/seconds"}, "text": {"type": "string"}}
+    },
+    "window": {
+      "type": "object",
+      "required": ["start", "end", "speech", "text"],
+      "properties": {
+        "start": {"$ref": "#/$defs/seconds"},
+        "end": {"$ref": "#/$defs/seconds"},
+        "speech": {"type": "array", "items": {"$ref": "#/$defs/said"}, "description": "Trusted (non-suspect) speech segments that overlap the window, whole segments with their own times."},
+        "text": {"type": "array", "items": {"type": "string"}, "description": "On-screen text spans that overlap the window."}
       }
     }
   },
@@ -154,6 +170,53 @@
           }
         }
       }
+    },
+    "reel": {
+      "description": "Only with --mode reel (null otherwise). Deterministic facts about a short vertical video; no judgement.",
+      "anyOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "required": ["duration", "hook", "ending", "cuts", "cuts_per_10s", "speech_words", "words_per_minute", "on_screen_text_share", "caption_fragments", "word_captions", "cta", "loop_similarity", "loops"],
+          "additionalProperties": false,
+          "properties": {
+            "duration": {"type": ["number", "null"]},
+            "hook": {
+              "description": "The first 3 seconds.",
+              "allOf": [{"$ref": "#/$defs/window"}],
+              "required": ["first_frame"],
+              "properties": {"first_frame": {"type": ["string", "null"], "description": "Path of the opening key frame."}},
+              "unevaluatedProperties": false
+            },
+            "ending": {"description": "The last 5 seconds.", "allOf": [{"$ref": "#/$defs/window"}], "unevaluatedProperties": false},
+            "cuts": {"type": "array", "items": {"$ref": "#/$defs/seconds"}, "description": "Times of hard cuts: ffmpeg scene score >= 0.3 on frames compared at 4 fps, scores within 0.5 s merged."},
+            "cuts_per_10s": {"type": ["number", "null"]},
+            "speech_words": {"type": "integer", "minimum": 0, "description": "Words in trusted speech segments."},
+            "words_per_minute": {"type": ["number", "null"], "description": "speech_words over the time from the first to the last trusted speech segment."},
+            "on_screen_text_share": {"anyOf": [{"$ref": "#/$defs/prob"}, {"type": "null"}], "description": "Share of key frames that show on-screen text (null without OCR or frames)."},
+            "caption_fragments": {"type": "integer", "minimum": 0, "description": "Word fragments joined into caption lines (sum of ocr.items[].parts above 1)."},
+            "word_captions": {"type": "boolean", "description": "True if the video has animated word-by-word captions (5 or more joined fragments)."},
+            "cta": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["t", "source", "kind", "phrase", "code_word", "in_ending"],
+                "additionalProperties": false,
+                "properties": {
+                  "t": {"$ref": "#/$defs/seconds"},
+                  "source": {"enum": ["speech", "text"]},
+                  "kind": {"enum": ["comment", "code_word", "follow", "subscribe", "like", "link", "save", "share", "dm"]},
+                  "phrase": {"type": "string"},
+                  "code_word": {"type": ["string", "null"], "description": "The quoted or all-caps word the viewer is asked to type."},
+                  "in_ending": {"type": "boolean"}
+                }
+              }
+            },
+            "loop_similarity": {"anyOf": [{"$ref": "#/$defs/prob"}, {"type": "null"}], "description": "1 - mean absolute difference of 32x32 grayscale thumbnails of the first and last frame."},
+            "loops": {"type": ["boolean", "null"], "description": "loop_similarity >= 0.9: the last frame looks like the first."}
+          }
+        }
+      ]
     },
     "timings": {"type": "object", "additionalProperties": {"type": "number"}},
     "warnings": {"type": "array", "items": {"type": "string"}},

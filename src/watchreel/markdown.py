@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from .report import Report, Segment
+    from .report import Reel, ReelWindow, Report, Segment
 
 CHUNK_S = 30.0  # merge trusted speech into lines of up to this long
 GAP_S = 2.0
@@ -65,6 +65,8 @@ def render(r: Report) -> str:
         out.append(f"**Warning:** {w}")
 
     lines = _transcript_lines(r)
+    if r.reel:
+        out += ["", "## Reel"] + _reel_lines(r.reel)
     if lines:
         out += ["", "## Transcript"] + lines
 
@@ -83,6 +85,38 @@ def render(r: Report) -> str:
         out += ["", f"## Key frames ({len(r.frames.items)}, in {r.frames.dir})"]
         out.append(" · ".join(f"{ts(f.t)} {f.path.rsplit('/', 1)[-1]}" for f in r.frames.items))
     return "\n".join(out).rstrip() + "\n"
+
+
+def _window(w: ReelWindow) -> str:
+    speech = " ".join(f"[{ts(s.start)}–{ts(s.end)}] {s.text}" for s in w.speech) or "no trusted speech"
+    text = " | ".join(w.text) or "none"
+    return f"speech: {speech} · on-screen text: {text}"
+
+
+def _reel_lines(reel: Reel) -> list[str]:
+    out = []
+    if reel.loops is None:
+        loop = "unknown"
+    else:
+        loop = f"{'yes' if reel.loops else 'no'} (first/last frame similarity {reel.loop_similarity})"
+    out.append(f"- **Duration:** {ts(reel.duration)} · loops: {loop}")
+    out.append(f"- **Hook ({ts(reel.hook.start)}–{ts(reel.hook.end)}):** {_window(reel.hook)} · first frame: {reel.hook.first_frame or 'none'}")
+    cuts = f"{len(reel.cuts)}" + (f" ({reel.cuts_per_10s} per 10 s)" if reel.cuts_per_10s is not None else "")
+    if reel.cuts:
+        cuts += " at " + ", ".join(f"{c:.1f}s" for c in reel.cuts)
+    out.append(f"- **Cuts:** {cuts}")
+    pace = f"{reel.words_per_minute} words/min ({reel.speech_words} words)" if reel.words_per_minute else "no trusted speech"
+    out.append(f"- **Speech pace:** {pace}")
+    share = "not measured (no OCR or frames)" if reel.on_screen_text_share is None else f"on {round(reel.on_screen_text_share * 100)}% of key frames"
+    captions = f"yes ({reel.caption_fragments} word fragments joined)" if reel.word_captions else "no"
+    out.append(f"- **On-screen text:** {share} · word-by-word captions: {captions}")
+    out.append(f"- **Ending ({ts(reel.ending.start)}–{ts(reel.ending.end)}):** {_window(reel.ending)}")
+    if reel.cta:
+        items = [f"[{ts(c.t)}] {c.source} {c.kind}{' ' + repr(c.code_word) if c.code_word else ''}: \"{c.phrase}\"" for c in reel.cta]
+        out.append("- **Calls to action:** " + " · ".join(items))
+    else:
+        out.append("- **Calls to action:** none found")
+    return out
 
 
 def _transcript_lines(r: Report) -> list[str]:

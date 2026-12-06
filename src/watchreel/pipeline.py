@@ -19,6 +19,7 @@ from .segments import RawSegment, assess_all, has_speech
 log = logging.getLogger(__name__)
 
 PACKAGE = __name__.split(".")[0]
+MODES = ("full", "reel")
 
 
 def default_out_dir(source_ref: str) -> Path:
@@ -36,6 +37,7 @@ def analyze(
     frames: bool = True,
     max_frames: int = frames_mod.DEFAULT_MAX_FRAMES,
     subtitles: bool = True,
+    mode: str = "full",
 ) -> Report:
     """Analyze a video URL or local file.
 
@@ -53,9 +55,13 @@ def analyze(
         frames: keep key frames as files in the report.
         max_frames: frame budget.
         subtitles: use platform subtitles in the original language when present.
+        mode: ``full``, or ``reel`` to add the ``reel`` section (hook, cuts,
+            pace, captions, CTA, loop) for short vertical videos.
     """
     from importlib.metadata import PackageNotFoundError, version
 
+    if mode not in MODES:
+        raise ValueError(f"mode must be one of {MODES}, got {mode!r}")
     t_total = time.monotonic()
     timings: dict[str, float] = {}
     warnings: list[str] = []
@@ -68,6 +74,7 @@ def analyze(
     t = time.monotonic()
     cues, track, info = None, None, None
     if source.is_url(source_ref):
+        log.info("stage fetch: downloading %s", source_ref)
         dl = source.download(source_ref, out, cookies_file)
         media_path, info, cues, track = dl.media_path, dl.info, dl.cues, dl.track
         kind = "url"
@@ -92,6 +99,7 @@ def analyze(
     t = time.monotonic()
     samples, timeline = None, []
     if probe["has_audio"]:
+        log.info("stage audio: classifying speech, music, noise, silence")
         samples = media.decode_audio(media_path)
         timeline = audio_mod.classify(samples)
     audio_report = Audio(has_audio=probe["has_audio"], ratios=audio_mod.ratios(timeline), timeline=timeline)
@@ -112,6 +120,7 @@ def analyze(
     elif samples is not None and len(samples):
         from . import speech
 
+        log.info("stage speech: transcribing locally")
         dev = speech.resolve_device(device)
         result = speech.transcribe(samples, timeline, model, dev, warnings)
         transcript = Transcript(
@@ -128,14 +137,18 @@ def analyze(
 
     # 4. Frames and on-screen text
     frames_report, ocr_report = Frames(), Ocr()
-    if probe["has_video"] and (frames or ocr):
+    scenes: list[tuple[float, float]] = []
+    if probe["has_video"] and (frames or ocr or mode == "reel"):
         t = time.monotonic()
+        log.info("stage frames: finding scene changes and key frames")
+        scenes = media.scene_changes(media_path)
+    if probe["has_video"] and (frames or ocr):
         frame_dir = out / "frames" if frames else Path(tempfile.mkdtemp(prefix=f"{PACKAGE}-frames-"))
         if frames and frame_dir.exists():
             # Only our own files from an earlier run; never anything else in --out.
             for old in frame_dir.glob("frame_*.jpg"):
                 old.unlink()
-        items = frames_mod.extract(media_path, frame_dir, duration, max_frames)
+        items = frames_mod.extract(media_path, frame_dir, duration, max_frames, scenes=scenes)
         timings["frames"] = _since(t)
         if frames:
             frames_report = Frames(dir=str(frame_dir), items=items)
@@ -143,6 +156,7 @@ def analyze(
             from . import ocr as ocr_mod
 
             t = time.monotonic()
+            log.info("stage ocr: reading on-screen text on %d frames", len(items))
             said = [(s.start, s.end, s.text) for s in transcript.segments if s.cls == "speech" and not s.suspect]
             spans, ocr_device = ocr_mod.read_frames(items, speech=said, device=device)
             ocr_report = Ocr(engine=ocr_mod.ENGINE_NAME, device=ocr_device, items=spans)
@@ -152,12 +166,7 @@ def analyze(
     elif not probe["has_video"]:
         warnings.append("no video stream: frames and on-screen text skipped")
 
-    timings["total"] = _since(t_total)
-    try:
-        tool_version = version(PACKAGE)
-    except PackageNotFoundError:
-        tool_version = "unknown"
-    return Report(
+    report = Report(
         source=SourceInfo(input=source_ref, kind=kind, media_path=str(media_path)),
         metadata=meta,
         has_speech=has_speech(transcript.segments),
@@ -165,11 +174,28 @@ def analyze(
         audio=audio_report,
         frames=frames_report,
         ocr=ocr_report,
-        timings=timings,
         warnings=warnings,
-        tool={"name": PACKAGE, "version": tool_version},
-        generated_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
     )
+
+    # 5. Reel facts
+    if mode == "reel":
+        from . import reel as reel_mod
+
+        t = time.monotonic()
+        log.info("stage reel: hook, cuts, pace, captions, CTA, loop")
+        loop = media.frame_similarity(media_path, 0.1, duration - 0.25) if probe["has_video"] and duration > 0.5 else None
+        report.reel = reel_mod.build(report, scenes, loop)
+        timings["reel"] = _since(t)
+
+    timings["total"] = _since(t_total)
+    try:
+        tool_version = version(PACKAGE)
+    except PackageNotFoundError:
+        tool_version = "unknown"
+    report.timings = timings
+    report.tool = {"name": PACKAGE, "version": tool_version}
+    report.generated_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return report
 
 
 def _since(t: float) -> float:

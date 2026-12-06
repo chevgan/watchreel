@@ -100,3 +100,35 @@ def test_cli_bad_arguments_exit_code():
     with pytest.raises(SystemExit) as exc:
         main(["x.mp4", "--format", "xml"])
     assert exc.value.code == 2
+
+
+def test_full_mode_has_no_reel_section(tmp_path):
+    video = make_video(tmp_path / "mute.mp4", None, seconds=2)
+    data = validate(analyze(str(video), out_dir=tmp_path / "out", ocr=False, max_frames=2))
+    assert data["reel"] is None
+
+
+def test_cli_reel_mode(tmp_path, capsys):
+    # A cut from a test pattern to plain blue at 3 s: one cut, and the last frame is unlike the first.
+    video = tmp_path / "reel.mp4"
+    subprocess.run(
+        [
+            "ffmpeg", "-v", "error", "-y",
+            "-f", "lavfi", "-i", "testsrc2=s=180x320:d=3:r=25",
+            "-f", "lavfi", "-i", "color=c=blue:s=180x320:d=3:r=25",
+            "-filter_complex", "[0][1]concat=n=2:v=1,format=yuv420p", str(video),
+        ],
+        check=True,
+    )
+    out = tmp_path / "out"
+    assert main([str(video), "--out", str(out), "--mode", "reel", "--no-ocr", "--format", "md", "-q"]) == 0
+    md = capsys.readouterr().out
+    assert "## Reel" in md and "Cuts:" in md
+    data = json.loads((out / "report.json").read_text(encoding="utf-8"))
+    jsonschema.validate(data, SCHEMA)
+    reel = data["reel"]
+    assert [round(c) for c in reel["cuts"]] == [3]
+    assert reel["loops"] is False and reel["loop_similarity"] < 0.9
+    assert reel["hook"]["first_frame"].endswith(".jpg")
+    assert reel["on_screen_text_share"] is None  # OCR was off
+    assert reel["words_per_minute"] is None and reel["speech_words"] == 0

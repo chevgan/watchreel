@@ -58,9 +58,10 @@ def select_times(
     return sorted(picks)
 
 
-def extract(path: Path, out_dir: Path, duration: float, max_frames: int = DEFAULT_MAX_FRAMES) -> list[Frame]:
+def extract(path: Path, out_dir: Path, duration: float, max_frames: int = DEFAULT_MAX_FRAMES, scenes: list[tuple[float, float]] | None = None) -> list[Frame]:
     out_dir.mkdir(parents=True, exist_ok=True)
-    scenes = media.scene_changes(path)
+    if scenes is None:
+        scenes = media.scene_changes(path)
     frames = []
     for i, (t, reason, score) in enumerate(select_times(duration, scenes, max_frames), 1):
         dest = out_dir / f"frame_{i:03d}_{t:09.3f}s.jpg"

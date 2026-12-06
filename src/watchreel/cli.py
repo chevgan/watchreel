@@ -17,7 +17,7 @@ from pathlib import Path
 
 from .errors import AnalysisError
 from .frames import DEFAULT_MAX_FRAMES
-from .pipeline import PACKAGE, analyze, default_out_dir
+from .pipeline import MODES, PACKAGE, analyze, default_out_dir
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -25,6 +25,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("source", help="video URL (anything yt-dlp supports) or local file path")
     p.add_argument("--out", metavar="DIR", help=f"output directory (default: ./{PACKAGE}-out/<slug>)")
     p.add_argument("--format", choices=("json", "md"), default="json", help="what to print to stdout (default: json)")
+    p.add_argument("--mode", choices=MODES, default="full", help="reel: add hook, cuts, pace, captions, CTA and loop facts for short vertical videos (default: full)")
     p.add_argument("--no-ocr", action="store_true", help="skip on-screen text recognition")
     p.add_argument("--no-frames", action="store_true", help="do not keep key frames")
     p.add_argument("--no-subtitles", action="store_true", help="ignore platform subtitles, always transcribe locally")
@@ -56,6 +57,7 @@ def main(argv: list[str] | None = None) -> int:
             frames=not args.no_frames,
             max_frames=args.max_frames,
             subtitles=not args.no_subtitles,
+            mode=args.mode,
         )
     except AnalysisError as exc:
         print(f"{PACKAGE}: error: {exc}", file=sys.stderr)
