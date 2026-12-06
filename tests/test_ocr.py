@@ -143,6 +143,18 @@ def test_hex_dump_dropped_before_merging():
         ("Al Gore", "Al Gore"),
         ("Илья Суцкевер", "Илья Суцкевер"),
         ("Claude Code", "Claude Code"),
+        # Real lines from a Russian/English reel: look-alikes on both sides, or Latin
+        # letters the recognizer put inside Russian words.
+        ("Всеm пrивеt! Это Стрит Смарт", "Всем привет! Это Стрит Смарт"),
+        ("Всеm пrивет!", "Всем привет!"),
+        ("OH носитель языка", "ОН носитель языка"),
+        ("Я - твой russkiй переvодчик", "Я - твой russkiй переводчик"),
+        ("Я- твой rусский ререводчик", "Я- твой русский ререводчик"),
+        ("МoHpo", "МoHpo"),  # one word alone: nothing to tell its script by
+        # A Russian word of look-alikes inside English text stays Russian.
+        ("Learn the word сам today", "Learn the word сам today"),
+        ("Hello, my name is Олег. I am from Москва", "Hello, my name is Олег. I am from Москва"),
+        ("Скидка на iPhone 15", "Скидка на iPhone 15"),
     ],
 )
 def test_fix_glyphs(raw, fixed):

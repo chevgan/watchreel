@@ -4,7 +4,7 @@ The full description of the command line, the MCP server, the report and how wat
 
 ## Install
 
-Requires Python 3.11+ and FFmpeg (`ffmpeg` and `ffprobe` on `PATH`, any version from 4 to 8).
+Requires Python 3.11 to 3.14 and FFmpeg (`ffmpeg` and `ffprobe` on `PATH`, any version from 4 to 9). Python 3.15 does not work yet: ONNX Runtime has no build for it, so `pip install watchreel` fails there; `uvx` and `uv tool install` pick a Python that works, or take `--python 3.14`.
 
 ```bash
 uv tool install watchreel     # puts `watchreel` on PATH
@@ -13,7 +13,7 @@ uv tool install watchreel     # puts `watchreel` on PATH
 # or, from a clone: uv sync && uv run watchreel ...
 ```
 
-Speech recognition uses [faster-whisper](https://github.com/SYSTRAN/faster-whisper). A CUDA GPU is used automatically when CTranslate2 can see one; otherwise it runs on CPU. Models are downloaded on first use into `~/.cache`.
+Speech recognition uses [faster-whisper](https://github.com/SYSTRAN/faster-whisper). A CUDA GPU is used automatically when CTranslate2 can see one (model `large-v3`); on an Apple Silicon Mac, its GPU through CTranslate2's Metal (MPS) backend (model `small`); otherwise the CPU (model `small`). CTranslate2 marks the MPS backend experimental, so if it fails, recognition runs again on the CPU and the report says so in a warning; `--device cpu` skips it. On a 56-second short on an M5 Pro, the `small` model transcribed the audio in about 2.5 s on MPS against 5.5–7.5 s on the CPU, with the same text. Models are downloaded on first use into `~/.cache`.
 
 **GPU for on-screen text (optional).** OCR runs on ONNX Runtime. The default `onnxruntime` package is CPU-only. To run OCR on an NVIDIA GPU, replace it with `onnxruntime-gpu` in the same environment:
 
@@ -36,7 +36,7 @@ watchreel https://www.instagram.com/reel/... --cookies cookies.txt
 ```
 watchreel <url|path> [--out DIR] [--format json|md] [--mode full|reel] [--no-ocr] [--ocr-cjk]
                     [--no-frames] [--subtitles manual|any|off] [--no-subtitles] [--max-frames N]
-                    [--cookies FILE] [--device auto|cuda|cpu] [--model NAME] [-q]
+                    [--cookies FILE] [--device auto|cuda|mps|cpu] [--model NAME] [-q]
 watchreel --version
 watchreel mcp        # MCP server on stdio
 ```
@@ -58,7 +58,7 @@ The report is printed to stdout and written to `report.json` and `report.md` in 
 | 3 | file not found, or URL not supported |
 | 4 | the post needs a login: pass `--cookies FILE` |
 | 5 | download failed |
-| 6 | missing dependency (FFmpeg, or `--device cuda` without a GPU for speech) |
+| 6 | missing dependency (FFmpeg, `--device cuda` without a GPU for speech, or `--device mps` without CTranslate2's Metal backend) |
 | 7 | the media could not be decoded |
 
 ## MCP server
@@ -87,7 +87,7 @@ Relative paths (`source="clip.mp4"`, `out_dir="out"`) are resolved against the c
 | `on_screen_text_share` | share of key frames that show text |
 | `word_captions`, `caption_fragments` | animated word-by-word captions: 5 or more short fragments joined into caption lines |
 | `ending` | trusted speech and on-screen text in the last 5 s |
-| `cta` | calls to action in speech or on screen, English and Russian: comment, code word ("comment GUIDE", «пиши YouTube в комментариях»), follow, subscribe, like, link (in bio, «переходи по ссылке», "visit example.org"), save, share, DM, channel (go to or join a channel, chat or community: «залетай в …», «всё в моём телеграме», "join my Discord", "everything I use is on my Telegram"); with time and whether it is in the ending |
+| `cta` | calls to action in speech or on screen, English and Russian: comment, code word ("comment GUIDE", «пиши YouTube в комментариях»), follow, subscribe, like, link (in bio, «переходи по ссылке», "visit example.org"), save, share, DM, channel (go to or join a channel, chat or community: «залетай в …», «всё в моём телеграме», "join my Discord", "everything I use is on my Telegram"), offer (take the product or the offer: "come and get …", "check it out", "sign up today", «записывайся на курс», «забирай гайд»); with time and whether it is in the ending |
 | `loop_similarity`, `loops` | how alike the first and last frame are (32×32 grayscale: the lower of pixel closeness and correlation, so two different dark frames do not match); `loops` is true at 0.9 and above |
 
 ## Python

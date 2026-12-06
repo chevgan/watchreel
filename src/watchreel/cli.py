@@ -46,7 +46,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-subtitles", dest="subtitles", action="store_const", const="off", help="same as --subtitles off")
     p.add_argument("--max-frames", type=int, default=DEFAULT_MAX_FRAMES, metavar="N", help=f"frame budget (default: {DEFAULT_MAX_FRAMES})")
     p.add_argument("--cookies", metavar="FILE", help="Netscape cookies file for posts that need a login (never read implicitly)")
-    p.add_argument("--device", choices=("auto", "cuda", "cpu"), default="auto", help="speech recognition device (default: auto)")
+    p.add_argument("--device", choices=("auto", "cuda", "mps", "cpu"), default="auto", help="speech recognition device: auto picks a CUDA GPU, then an Apple GPU (mps), then the CPU (default: auto)")
     p.add_argument("--model", metavar="NAME", help="faster-whisper model (default: large-v3 on CUDA, small on CPU)")
     p.add_argument("-q", "--quiet", action="store_true", help="no progress on stderr")
     return p

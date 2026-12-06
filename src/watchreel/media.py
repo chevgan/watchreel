@@ -1,6 +1,6 @@
 """Thin wrappers around ffmpeg and ffprobe.
 
-Only options that exist in ffmpeg 4 through 8 are used (no -vsync, which
+Only options that exist in ffmpeg 4 through 9 are used (no -vsync, which
 ffmpeg 7+ removed in favor of -fps_mode).
 """
 

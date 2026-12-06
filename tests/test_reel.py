@@ -140,6 +140,12 @@ def test_ending_window_and_loop():
         ("Visit our website for the full recipe", "link", None),
         ("Заходи на мой сайт", "link", None),
         ("Подписывайся на мой канал", "subscribe", None),
+        # The ending of a real reel that 0.4.3 missed (YouTube dxyXE2eu-AA).
+        ("Because books don't teach you everything. So come and get StreetSmart.", "offer", None),
+        ("Check it out, link in bio", "offer", None),
+        ("Sign up today and get the first lesson free", "offer", None),
+        ("Записывайтесь на курс, пока есть места", "offer", None),
+        ("Забирай бесплатный гайд по нейросетям", "offer", None),
     ],
 )
 def test_cta_phrases(text, kind, code_word):
@@ -169,6 +175,10 @@ def test_cta_phrases(text, kind, code_word):
         "The channel is two meters deep",
         "We visited Paris last year and I want to visit Rome next",
         "Visit the doctor if it hurts",
+        "I could not get it to work",
+        "Попробуй сделать то же самое в Excel",
+        "Забирай детей из школы в три",
+        "We checked the logs out of curiosity",
     ],
 )
 def test_cta_ignores_plain_text(text):

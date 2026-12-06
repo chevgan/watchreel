@@ -106,23 +106,78 @@ def _script(ch: str) -> str | None:
     return None
 
 
-def _fix_word(word: str) -> str:
-    scripts = {_script(c) for c in word} - {None}
-    if scripts != {"lat", "cyr"}:
-        return word
-    # Letters with no look-alike in the other script decide which one is real.
-    lat_only = any(_script(c) == "lat" and c not in _LAT_TO_CYR for c in word)
-    cyr_only = any(_script(c) == "cyr" and c not in _CYR_TO_LAT for c in word)
-    if lat_only == cyr_only:
-        return word
-    table = _CYR_TO_LAT if lat_only else _LAT_TO_CYR
+# Letters the recognizer reads as Latin inside a Cyrillic word although they do
+# not look alike in most fonts ("пrивеt", "переvодчик"). Used only for a word
+# that is already mostly Cyrillic, in a line that is Cyrillic.
+_LAT_TO_CYR_OCR = {**_LAT_TO_CYR, "t": "т", "r": "р", "v": "в"}
+
+
+def _unique(word: str, script: str) -> int:
+    """Letters of `script` in `word` that have no look-alike in the other script."""
+    table = _LAT_TO_CYR if script == "lat" else _CYR_TO_LAT
+    return sum(1 for c in word if _script(c) == script and c not in table)
+
+
+def _line_scripts(words: list[str]) -> tuple[str | None, str | None]:
+    """The script of a line: a strict reading and a loose one.
+
+    Strict: the line has words written in one script with a letter that has
+    no look-alike ("Это", "носитель", "Daniel"), and all such words are in the
+    same script. Loose: the line has two words or more and at least three
+    quarters of its letters are in one script, which also counts the words
+    being fixed ("Всеm пrивет!").
+    """
+    seen = set()
+    counts = {"lat": 0, "cyr": 0}
+    for word in words:
+        scripts = {_script(c) for c in word} - {None}
+        for sc in counts:
+            counts[sc] += sum(1 for c in word if _script(c) == sc)
+        if len(scripts) == 1:
+            (script,) = scripts
+            if _unique(word, script):
+                seen.add(script)
+    strict = next(iter(seen)) if len(seen) == 1 else None
+    total = counts["lat"] + counts["cyr"]
+    # One word alone ("МoHpo") is no context for itself.
+    several = sum(1 for word in words if any(_script(c) for c in word)) >= 2
+    loose = next((sc for sc in counts if several and total and counts[sc] >= 0.75 * total), None)
+    return strict, strict or loose
+
+
+def _convert(word: str, table: dict[str, str]) -> str:
     return "".join(table.get(c, c) for c in word)
+
+
+def _fix_word(word: str, strict: str | None = None, line: str | None = None) -> str:
+    scripts = {_script(c) for c in word} - {None}
+    if not scripts:
+        return word
+    if len(scripts) == 1:
+        # A Latin word made only of look-alikes ("OH", "camOM") in a line that
+        # is plainly Cyrillic is Cyrillic. Not the other way round: a Russian
+        # word of look-alikes ("сам", "кому") in English text is common in
+        # language lessons and stays as it is.
+        if strict == "cyr" and scripts == {"lat"} and not _unique(word, "lat"):
+            return _convert(word, _LAT_TO_CYR)
+        return word
+    lat_only, cyr_only = _unique(word, "lat"), _unique(word, "cyr")
+    if bool(lat_only) != bool(cyr_only):
+        # Letters with no look-alike in the other script decide which one is real.
+        return _convert(word, _CYR_TO_LAT if lat_only else _LAT_TO_CYR)
+    # No such letter, or some of both ("Всеm", "пrивеt"): the line decides,
+    # if most letters of the word agree with it.
+    counts = {sc: sum(1 for c in word if _script(c) == sc) for sc in ("lat", "cyr")}
+    if line is None or counts[line] <= counts["lat" if line == "cyr" else "cyr"]:
+        return word
+    return _convert(word, _LAT_TO_CYR_OCR if line == "cyr" else _CYR_TO_LAT)
 
 
 def fix_glyphs(text: str) -> str:
     """Fix recognizer confusions that are safe to fix without a dictionary."""
     text = re.sub(r"(?<=[a-z])Al\b", "AI", text)  # OpenAl -> OpenAI: "l" for "I" after a lowercase run
-    return re.sub(r"\S+", lambda m: _fix_word(m.group(0)), text)
+    strict, line = _line_scripts(re.findall(r"\w+", text))
+    return re.sub(r"\w+", lambda m: _fix_word(m.group(0), strict, line), text)
 
 
 def choose_device(requested: str, providers: list[str]) -> str:
@@ -185,6 +240,11 @@ def _cache_dir() -> Path:
 
 class Engine:
     def __init__(self, device: str = "auto", cjk: bool = False) -> None:
+        from .native import quiet_objc_duplicates
+
+        with quiet_objc_duplicates():
+            import cv2  # noqa: F401 - load OpenCV's libavdevice here, see native.py
+
         import onnxruntime as ort
         from rapidocr import RapidOCR
         from rapidocr.utils.typings import LangDet, LangRec, ModelType, OCRVersion

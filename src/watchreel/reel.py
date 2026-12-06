@@ -51,6 +51,14 @@ _CTA = [
         rf"|\b(everything|all|links?|prompts?|code|templates?|resources|details)\b[^.!?]{{0,40}}?\b(is|are)\s+(on|in)\s+(my|our)\s+(\w+\s+)?{_CHANNEL_EN}"
         rf"|\b(go|head)( over)? to (my|our)\s+(\w+\s+)?{_CHANNEL_EN}"
     )),
+    # Take the product or the offer: "So come and get StreetSmart", "check it out", "sign up today",
+    # «записывайся на курс», «забирай гайд». Plain "попробуй" or "get" is too common in instructions.
+    ("offer", (
+        r"\bcome (and|&) (get|grab|join|try)\b|\bcheck (it|us|me|this|them) out\b|\bsign up (for|now|today|here|at)\b"
+        r"|\bget yours\b|\bgrab yours\b|\b(try|get) it (now|today|for free)\b"
+        r"|\b(записывайся|записывайтесь|запишись|запишитесь|регистрируйся|регистрируйтесь)\b"
+        r"|\b(забирай|забирайте)\s+(свой|свою|бесплатн\w*|гайд\w*|подар\w*|бонус\w*|скидк\w*|чек-?лист\w*|промокод\w*)"
+    )),
 ]
 _CTA_RE = [(kind, re.compile(rx)) for kind, rx in _CTA]
 # "Comment GUIDE", "напиши «ИИ»", "пиши кодовое слово БОТ": a quoted or all-caps word after the verb.

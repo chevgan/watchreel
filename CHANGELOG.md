@@ -2,20 +2,25 @@
 
 All notable changes to watchreel. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Before 1.0 a minor version can change the report format; the JSON schema carries its own `schema_version`.
 
-All versions up to 0.4.3 were made on 2026-12-06.
+All versions up to 0.4.3 were made on 2026-12-06 and 2026-12-07.
 
 ## 0.4.3
 
 ### Changed
-- Python 3.11 or newer is required; Python 3.10 is no longer supported. CI runs on 3.11, 3.12 and 3.13.
+- Python 3.11 to 3.14 is required; Python 3.10 is no longer supported, and 3.15 does not work yet because ONNX Runtime has no build for it. CI runs on 3.11, 3.12, 3.13 and 3.14.
+- Videos are downloaded at 720p (the smaller side up to 720 px) with audio up to 160 kbps, not at up to 1080p with the best audio; where a site has nothing that small, the closest larger format. A 10.5-minute 1080p YouTube video now downloads as 82 MB instead of 155 MB, and OCR on a 60-second short took 5 s instead of 13 s. Captions and large text read as well or better (on a Russian short, «Всем привет!» and «на самом деле» instead of «Всеm пrивеt!» and «na camOM деле»); small print such as a channel logo reads worse.
+- Speech recognition on an Apple Silicon Mac runs on its GPU through CTranslate2's Metal (MPS) backend (`--device auto`, or `--device mps`), with the `small` model as on the CPU: on an M5 Pro the speech stage of a 56-second short took 6 s instead of 26 s, with the same text. CTranslate2 marks this backend experimental, so any failure there runs recognition again on the CPU, with a warning.
 - On a link, the platform's automatic captions are no longer used by default. The transcript comes from manual subtitles in the video's original language, otherwise from local recognition; automatic captions are only a fallback for when local recognition fails. On a Russian YouTube short with English phrases, 0.4.2 took YouTube's automatic `ru-orig` track: garbled text, none of the English, `mixed_language: false`, no warning. On 9 YouTube videos with manual subtitles, automatic captions had 17.2 % word error rate, local large-v3 on a GPU 12.4 %, local small on a CPU 17.3 % at 9–12 times real time; the numbers are in `docs/reference.md`.
 - `--subtitles manual|any|off` (MCP `subtitles`, Python `analyze(subtitles=...)`) replaces the on/off switch: `manual` is the default, `any` also takes automatic captions before local recognition, `off` always transcribes locally. `--no-subtitles` still works and means `off`.
 
 ### Added
 - A warning whenever the transcript is automatic captions: quality not checked, one language assumed so a second one is not detected, and how to get local recognition. The skill and the MCP server tell the agent to say so to the user when the text looks garbled.
+- Reel mode: an `offer` call to action, taking the product or the offer: "So come and get StreetSmart", "check it out", "sign up today", «записывайтесь на курс», «забирай бесплатный гайд».
 
 ### Fixed
 - `loops: unknown` on downloaded videos whose site duration is rounded up past the end of the file (56 s for a 55.7 s file): the loop check now takes the last frame from the file's own duration.
+- On-screen text: Latin letters inside Russian words are fixed when every letter of the word has a look-alike, or when the word holds letters of both scripts and the line around it is Russian («Всеm пrивеt!» is «Всем привет!», «переvодчик» is «переводчик»), and a Latin word made only of look-alikes in a plainly Russian line is Russian («OH носитель языка» is «ОН носитель языка»). A Russian word of look-alikes in English text («Learn the word сам») is left as it is.
+- On macOS, the Objective-C runtime's "Class AVFFrameReceiver is implemented in both …" warnings no longer show in the output: PyAV and OpenCV each ship FFmpeg's libavdevice, and watchreel uses neither copy for capture.
 
 ## 0.4.2
 

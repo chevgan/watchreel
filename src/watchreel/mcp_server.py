@@ -114,7 +114,7 @@ async def analyze_video(
     mode: Literal["full", "reel"] = "full",
     out_dir: str | None = None,
     cookies: str | None = None,
-    device: Literal["auto", "cuda", "cpu"] = "auto",
+    device: Literal["auto", "cuda", "mps", "cpu"] = "auto",
     ocr: bool = True,
     ocr_cjk: bool = False,
     subtitles: Literal["manual", "any", "off"] = "manual",

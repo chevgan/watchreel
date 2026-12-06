@@ -11,6 +11,8 @@ from watchreel.errors import (
 from watchreel.report import AudioRegion
 from watchreel.segments import RawSegment
 from watchreel.source import (
+    FORMAT,
+    FORMAT_SORT,
     explain_download_error,
     is_url,
     metadata_from_info,
@@ -80,9 +82,14 @@ def test_metadata_mapping():
 
 
 def test_device_choice():
-    assert resolve_device("auto", cuda_count=1) == "cuda"
-    assert resolve_device("auto", cuda_count=0) == "cpu"
-    assert resolve_device("cpu", cuda_count=2) == "cpu"
+    assert resolve_device("auto", cuda_count=1, mps=False) == "cuda"
+    assert resolve_device("auto", cuda_count=0, mps=False) == "cpu"
+    assert resolve_device("auto", cuda_count=0, mps=True) == "mps"
+    assert resolve_device("auto", cuda_count=1, mps=True) == "cuda"
+    assert resolve_device("cpu", cuda_count=2, mps=True) == "cpu"
+    assert resolve_device("mps", cuda_count=0, mps=True) == "mps"
+    with pytest.raises(MissingDependency):
+        resolve_device("mps", cuda_count=0, mps=False)
     with pytest.raises(MissingDependency):
         resolve_device("cuda", cuda_count=0)
 
@@ -207,3 +214,45 @@ def test_a_short_hole_in_the_run_s_own_language_is_left_alone():
     model = FakeModel(" Telegram needs...")
     out = fill_holes(model, samples, raw, [(2.2, 4.4), (5.21, 9.6)], timeline, [(0.0, 5.0, "ru"), (5.0, 10.0, "en")])
     assert [s.text for s in out] == [" Рождается мальчик.", " whole keynote.", " Telegram needs..."] and model.calls == [(0.93, "en")]
+
+
+def _pick_format(formats):
+    import yt_dlp
+
+    info = {"id": "x", "title": "t", "extractor": "generic", "extractor_key": "Generic", "webpage_url": "https://example.invalid", "formats": formats}
+    with yt_dlp.YoutubeDL({"format": FORMAT, "format_sort": FORMAT_SORT, "quiet": True, "simulate": True}) as ydl:
+        return ydl.process_ie_result(info, download=False)["format_id"]
+
+
+def _video(fid, w, h, tbr):
+    return {"format_id": fid, "url": f"https://example.invalid/{fid}", "ext": "mp4", "width": w, "height": h, "vcodec": "avc1", "acodec": "none", "tbr": tbr, "protocol": "https"}
+
+
+def _audio(fid, abr, language=None, language_preference=-1):
+    return {
+        "format_id": fid, "url": f"https://example.invalid/{fid}", "ext": "m4a", "vcodec": "none", "acodec": "mp4a.40.2",
+        "abr": abr, "tbr": abr, "protocol": "https", "language": language, "language_preference": language_preference,
+    }
+
+
+def test_download_prefers_720p_and_modest_audio():
+    vertical = [_video("v360", 360, 640, 300), _video("v720", 720, 1280, 900), _video("v1080", 1080, 1920, 2000), _video("v2160", 2160, 3840, 8000)]
+    assert _pick_format([*vertical, _audio("a128", 128), _audio("a256", 256)]) == "v720+a128"
+    wide = [_video("w480", 854, 480, 500), _video("w720", 1280, 720, 900), _video("w1080", 1920, 1080, 2000)]
+    assert _pick_format([*wide, _audio("a128", 128)]) == "w720+a128"
+
+
+def test_download_takes_the_closest_larger_format_when_there_is_no_720p():
+    formats = [_video("v1080", 1080, 1920, 2000), _video("v2160", 2160, 3840, 8000), _audio("a256", 256)]
+    assert _pick_format(formats) == "v1080+a256"
+
+
+def test_download_keeps_the_original_audio_over_a_dubbed_one():
+    # YouTube's automatic dubbing: the original track has the highest language_preference.
+    formats = [
+        _video("v720", 720, 1280, 900),
+        _audio("dub-id", 150, "id", -1),
+        _audio("orig-high", 256, "en-US", 10),
+        _audio("orig", 128, "en-US", 10),
+    ]
+    assert _pick_format(formats) == "v720+orig"

@@ -151,7 +151,10 @@ def region_confidence(timeline: list[AudioRegion], start: float, end: float, cls
 
 def vad_probabilities(samples: np.ndarray) -> np.ndarray:
     """Silero speech probability for every 512-sample frame (32 ms at 16 kHz)."""
-    from faster_whisper.vad import get_vad_model
+    from .native import quiet_objc_duplicates
+
+    with quiet_objc_duplicates():  # faster-whisper loads PyAV's libavdevice, see native.py
+        from faster_whisper.vad import get_vad_model
 
     if len(samples) == 0:
         return np.zeros(0, dtype=np.float32)

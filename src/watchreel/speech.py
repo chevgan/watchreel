@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import gc
 import logging
+import platform
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import partial
@@ -31,8 +33,9 @@ from .segments import UNTRANSCRIBED_PHRASE_MIN_S, RawSegment, untranscribed_phra
 
 log = logging.getLogger(__name__)
 
-DEFAULT_MODELS = {"cuda": "large-v3", "cpu": "small"}
-COMPUTE_TYPES = {"cuda": "float16", "cpu": "int8"}
+DEFAULT_MODELS = {"cuda": "large-v3", "mps": "small", "cpu": "small"}
+# On Apple GPUs (MPS) CTranslate2 turns int8 requests into float16 anyway.
+COMPUTE_TYPES = {"cuda": "float16", "mps": "float16", "cpu": "int8"}
 DETECT_WINDOW_S = 30.0
 DETECT_WINDOWS = 6
 MIXED_SHARE = 0.2
@@ -62,13 +65,32 @@ def cuda_device_count() -> int:
         return 0
 
 
-def resolve_device(requested: str = "auto", cuda_count: int | None = None) -> str:
+def mps_available() -> bool:
+    """True on Apple Silicon when the installed CTranslate2 has its Metal (MPS) backend."""
+    if sys.platform != "darwin" or platform.machine() != "arm64":
+        return False
+    try:
+        import ctranslate2
+
+        return "float16" in ctranslate2.get_supported_compute_types("mps")
+    except Exception:  # noqa: BLE001 - an older CTranslate2 without MPS, or no Metal device
+        return False
+
+
+def resolve_device(requested: str = "auto", cuda_count: int | None = None, mps: bool | None = None) -> str:
+    """``auto``: a CUDA GPU, else an Apple GPU (MPS), else the CPU."""
     if requested == "cpu":
         return "cpu"
+    if requested == "mps":
+        if not (mps_available() if mps is None else mps):
+            raise MissingDependency("--device mps was requested but CTranslate2 has no Metal (MPS) backend here")
+        return "mps"
     count = cuda_device_count() if cuda_count is None else cuda_count
     if requested == "cuda" and count == 0:
         raise MissingDependency("--device cuda was requested but CTranslate2 sees no CUDA device")
-    return "cuda" if count > 0 else "cpu"
+    if count > 0:
+        return "cuda"
+    return "mps" if (mps_available() if mps is None else mps) else "cpu"
 
 
 def default_model(device: str) -> str:
@@ -221,8 +243,12 @@ def transcribe(samples: np.ndarray, timeline: list[AudioRegion], model: str | No
 
 
 def _transcribe(samples: np.ndarray, timeline: list[AudioRegion], model_name: str, device: str) -> Result:
+    import ctranslate2
     from faster_whisper import WhisperModel
 
+    # CTranslate2 warns that MPS is experimental on every load, and on the CPU
+    # of an Apple Silicon Mac it suggests MPS; watchreel already picks MPS there.
+    ctranslate2.set_log_level(logging.ERROR)
     log.info("loading %s on %s", model_name, device)
     model = WhisperModel(model_name, device=device, compute_type=COMPUTE_TYPES[device])
     try:

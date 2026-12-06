@@ -69,7 +69,8 @@ def analyze(
             ``./watchreel-out/<slug>-<hash>``.
         cookies_file: Netscape cookies file for sites that need a login.
             Never read implicitly, never written to.
-        device: ``auto`` (CUDA when available), ``cuda`` or ``cpu``. Speech
+        device: ``auto`` (CUDA when available, else an Apple GPU through
+            MPS, else the CPU), ``cuda``, ``mps`` or ``cpu``. Speech
             recognition fails on ``cuda`` without a GPU; OCR then quietly
             uses the CPU.
         model: faster-whisper model name or path. Default depends on device.

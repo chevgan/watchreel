@@ -4,7 +4,7 @@ Thanks for helping. Bug reports with a `report.json` and a command that shows th
 
 ## Set up
 
-You need Python 3.11+, [uv](https://docs.astral.sh/uv/) and FFmpeg (`ffmpeg` and `ffprobe` on `PATH`).
+You need Python 3.11 to 3.14, [uv](https://docs.astral.sh/uv/) and FFmpeg (`ffmpeg` and `ffprobe` on `PATH`).
 
 ```bash
 git clone https://github.com/chevgan/watchreel
@@ -23,7 +23,7 @@ uv run pytest                          # about 20 s; FFmpeg makes the test clips
 uvx ruff@0.17.6 check src tests bench  # the same pinned ruff as CI
 ```
 
-Both run in CI on every push and pull request (Python 3.11, 3.12 and 3.13). Tests that need network or real media are opt-in:
+Both run in CI on every push and pull request (Python 3.11, 3.12, 3.13 and 3.14). Tests that need network or real media are opt-in:
 
 ```bash
 WATCHREEL_IT_SOURCES="https://youtu.be/...,/path/clip.mp4" uv run pytest tests/test_integration.py

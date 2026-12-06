@@ -30,8 +30,15 @@ from .subtitles import (
 
 log = logging.getLogger(__name__)
 
-# Long side capped at 1920 px: enough for OCR, avoids 4K downloads.
-FORMAT = "bv*[height<=1920][width<=1920]+ba/b[height<=1920][width<=1920]/bv*+ba/b"
+# The best video and audio, but sorted so that 720p (the smaller side up to
+# 720 px: 1280x720, or 720x1280 for a vertical video) and audio up to 160 kbps
+# come first. That is enough for OCR and speech, and an hour of video is about
+# half of what 1080p and the best audio weigh. Where a site has nothing that
+# small, the closest larger format is taken. The fields yt-dlp sorts on before
+# resolution by default stay first: above all "lang", the original audio, or a
+# YouTube video with automatic dubbing gets an Indonesian or German track.
+FORMAT = "bv*+ba/b"
+FORMAT_SORT = ["hasvid", "ie_pref", "lang", "res:720", "abr:160"]
 
 PLATFORMS = {"youtube": "youtube", "tiktok": "tiktok", "instagram": "instagram", "twitter": "x", "vimeo": "vimeo", "facebook": "facebook", "reddit": "reddit", "twitch": "twitch", "vk": "vk", "rutube": "rutube"}
 
@@ -160,6 +167,7 @@ def download(url: str, out_dir: Path, cookies_file: str | None = None, subtitles
         "playlist_items": "1",
         "outtmpl": str(out_dir / "media.%(ext)s"),
         "format": FORMAT,
+        "format_sort": FORMAT_SORT,
         "overwrites": True,
         "retries": 3,
         "logger": _Logger(),

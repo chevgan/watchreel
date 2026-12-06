@@ -76,7 +76,7 @@ Video: [*English in a Minute: Let Sleeping Dogs Lie*](https://www.youtube.com/wa
 
 ## Install
 
-Needs Python 3.11+ and FFmpeg on `PATH`.
+Needs Python 3.11 to 3.14 and FFmpeg on `PATH`. Python 3.15 does not work yet: ONNX Runtime, which the speech and OCR models run on, has no build for it. `uv` picks a Python that works by itself.
 
 ```bash
 uvx watchreel <url-or-file>                       # run it once, no install step
@@ -84,7 +84,7 @@ uv tool install watchreel && claude plugin marketplace add chevgan/watchreel && 
 uv tool install watchreel && claude mcp add watchreel -- watchreel mcp
 ```
 
-The second line gives Claude Code the plugin: the MCP server and the skill. The third adds only the MCP server; any other MCP client runs the same `watchreel mcp` over stdio (see [Integrations](#integrations)). Models are downloaded on first use. A CUDA GPU is used when there is one; otherwise everything runs on CPU. More in [the reference](docs/reference.md#install), including OCR on GPU.
+The second line gives Claude Code the plugin: the MCP server and the skill. The third adds only the MCP server; any other MCP client runs the same `watchreel mcp` over stdio (see [Integrations](#integrations)). Models are downloaded on first use. Speech recognition uses a CUDA GPU when there is one, the GPU of an Apple Silicon Mac otherwise, and the CPU when there is neither. More in [the reference](docs/reference.md#install), including OCR on GPU.
 
 ## What is in the report
 
