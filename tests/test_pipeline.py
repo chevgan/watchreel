@@ -269,6 +269,16 @@ def test_bad_subtitles_policy_is_rejected(tmp_path):
         analyze(str(tmp_path / "x.mp4"), subtitles=True)
 
 
+def test_loop_is_checked_on_the_file_not_the_sites_rounded_duration(tmp_path, from_url):
+    # The site says 6 s; the file is 5.68 s long. A frame at 6 - 0.25 s does not exist.
+    video = tmp_path / "reel.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=180x320:d=5.68:r=25", "-pix_fmt", "yuv420p", str(video)], check=True)
+    from_url(video, duration=6)
+    data = validate(analyze(URL, out_dir=tmp_path / "out", ocr=False, frames=False, mode="reel"))
+    assert data["metadata"]["duration"] == 6
+    assert data["reel"]["loops"] is not None and data["reel"]["loop_similarity"] is not None
+
+
 def test_cli_reel_mode(tmp_path, capsys):
     # A cut from a test pattern to plain blue at 3 s: one cut, and the last frame is unlike the first.
     video = tmp_path / "reel.mp4"

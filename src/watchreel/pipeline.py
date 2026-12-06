@@ -228,7 +228,9 @@ def analyze(
 
         t = time.monotonic()
         log.info("stage reel: hook, cuts, pace, captions, CTA, loop")
-        loop = media.frame_similarity(media_path, 0.1, duration - 0.25) if probe["has_video"] and duration > 0.5 else None
+        # The site's duration is rounded (56 s for a 55.7 s file): the last frame is looked for in the file itself.
+        end = probe["duration"] or duration
+        loop = media.frame_similarity(media_path, 0.1, end - 0.25) if probe["has_video"] and end > 0.5 else None
         report.reel = reel_mod.build(report, scenes, loop)
         timings["reel"] = _since(t)
 
