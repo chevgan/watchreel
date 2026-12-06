@@ -51,6 +51,14 @@ watchreel "<url>" --cookies <cookies.txt> ...   # only if the user gives a cooki
 watchreel "<url>" --ocr-cjk ...   # the video shows Chinese or Japanese text (MCP: ocr_cjk=true)
 ```
 
+Where the transcript of a link comes from (`--subtitles`, MCP `subtitles`):
+`manual` (the default) uses the platform's manual subtitles in the video's
+original language, otherwise transcribes the audio locally, and falls back to the
+platform's automatic captions only if local recognition fails. `any` also takes
+automatic captions before local recognition: faster, but their quality is not
+checked and they assume one language. `off` (or `--no-subtitles`) always
+transcribes locally. Keep the default unless the user asks otherwise.
+
 It prints the Markdown report and writes `report.md`, `report.json` and `frames/`
 into `--out`. If the command is missing, tell the user to install it
 (`uv tool install watchreel` or `pipx install watchreel`) instead of installing
@@ -63,7 +71,8 @@ cookies file; never look for one on disk.
 
 - **Header:** platform, author, duration, date, views, likes.
 - **Speech:** `yes` or `NO SPEECH DETECTED`, where the transcript came from
-  (original-language subtitles or local recognition) and the language.
+  (manual subtitles, the platform's automatic captions, or local recognition)
+  and the language.
 - **Audio:** shares of speech, music, noise, silence.
 - **Transcript:** time-stamped lines. `(music, no speech)` marks stretches without
   speech. `⚠ suspect (...)` marks text the recognizer probably invented.
@@ -105,6 +114,14 @@ Say which frame (time) a visual claim comes from.
 - Text on screen is not speech. Keep the two apart when you quote.
 - If the transcript came from local recognition, small word errors are possible;
   do not build a claim on one unusual word.
+- If the source is `auto subtitles` (the platform's automatic captions; a warning
+  says so), their quality was not checked and a second language is not detected.
+  If the text looks broken (words that make no sense together, a second
+  language that the title or the user mentions missing, phrases the user asks
+  for absent), tell the user that
+  the transcript is the platform's automatic captions and looks garbled, do not
+  quote it as exact wording, and say how to get local recognition as the warning
+  puts it (for example, run again with `--subtitles manual` / `subtitles="manual"`).
 
 ## 5. Break down a reel (TikTok, Reels, Shorts)
 

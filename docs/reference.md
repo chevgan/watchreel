@@ -35,13 +35,21 @@ watchreel https://www.instagram.com/reel/... --cookies cookies.txt
 
 ```
 watchreel <url|path> [--out DIR] [--format json|md] [--mode full|reel] [--no-ocr] [--ocr-cjk]
-                    [--no-frames] [--no-subtitles] [--max-frames N] [--cookies FILE]
-                    [--device auto|cuda|cpu] [--model NAME] [-q]
+                    [--no-frames] [--subtitles manual|any|off] [--no-subtitles] [--max-frames N]
+                    [--cookies FILE] [--device auto|cuda|cpu] [--model NAME] [-q]
 watchreel --version
 watchreel mcp        # MCP server on stdio
 ```
 
 The report is printed to stdout and written to `report.json` and `report.md` in the output directory (default `./watchreel-out/<slug>-<hash>/`, where the hash comes from the full URL or absolute path, so two files with the same name do not share a folder), together with the downloaded media and `frames/`.
+
+`--subtitles` says where the transcript of a link comes from (see [How it decides](#how-it-decides)):
+
+| Value | Transcript |
+|---|---|
+| `manual` (default) | the platform's manual subtitles in the video's original language; otherwise local recognition; the platform's automatic captions only if local recognition fails |
+| `any` | manual subtitles, else automatic captions in the original language, else local recognition. Faster, but automatic captions are not checked and assume one language |
+| `off` | always local recognition. `--no-subtitles` is the same |
 
 | Exit code | Meaning |
 |---|---|
@@ -59,7 +67,7 @@ The report is printed to stdout and written to `report.json` and `report.md` in 
 
 | Tool | Returns |
 |---|---|
-| `analyze_video(source, mode="full"\|"reel", out_dir?, cookies?, device?, ocr?, ocr_cjk?, subtitles?, max_frames?, timeout_s?)` | the Markdown summary and the path of `report.json` |
+| `analyze_video(source, mode="full"\|"reel", out_dir?, cookies?, device?, ocr?, ocr_cjk?, subtitles="manual"\|"any"\|"off", max_frames?, timeout_s?)` | the Markdown summary and the path of `report.json`; `subtitles` as `--subtitles` above |
 | `get_frames(report_path, timestamps? \| start?, end?, count?, max_side?)` | frames as images (MCP image content), at exact times or spread over a range, up to 12 per call |
 | `get_transcript(report_path, start?, end?)` | a stretch of the transcript, suspect text marked |
 
@@ -99,7 +107,9 @@ The JSON schema (version 0.2) is in [`src/watchreel/schema/report.schema.json`](
 
 ## How it decides
 
-- **Transcript source.** Platform subtitles are used only when they are in the video's *original* language: a manual track first, then the automatic (speech-recognized) track. Auto-translations are never used. On dubbed videos with several `-orig` tracks the original is taken from the original audio track. Otherwise the audio is transcribed locally. `transcript.source` says which one was used.
+- **Transcript source.** Platform subtitles are used only when they are in the video's *original* language. By default (`--subtitles manual`) that means a manual track; without one, the audio is transcribed locally, and the platform's automatic (speech-recognized) track is used only if local recognition fails (no model, a broken runtime), with a warning. Auto-translations are never used. On dubbed videos with several `-orig` tracks the original is taken from the original audio track. `transcript.source` says which one was used. When automatic captions are used (`--subtitles any`, or the fallback), a warning says their quality is not checked, that they assume one language so a second one is not detected, and how to get local recognition.
+
+  Why: on 9 public YouTube videos that have both a manual and an automatic track (4 English, 5 Russian of which 2 are English lessons in Russian, one Short, eight of 4:47 to 13:54), with the manual track as the reference, automatic captions had 17.2 % word error rate pooled over all words (English 3.8 %, Russian 25.0 %). Local large-v3 on a GPU had 12.4 % (2.8 %, 18.0 %) and was at or below automatic captions on all 9. The CPU default, small, had 17.3 % (3.2 %, 25.6 %): better than automatic captions on all 4 English videos, worse by 0.6–3.3 points on 3 of the 5 Russian ones. It ran at 9–12 times real time on four threads of an i5-12400F (a 10-minute video in about a minute; the speech stage, model loading included), so a CPU and a long video are no reason to prefer automatic captions, and there is no threshold by device or length. On the case that started this, a 35-second Russian short with English phrases, the automatic `ru-orig` track was garbled and had none of the English; local recognition found both languages (ru 0.61 / en 0.40 on a GPU) and transcribed the English phrases, on a CPU too. Where automatic captions do keep more: in a video with more than two minutes of speech mixing two languages, local recognition takes one language (see Language below); on an 11:40 English lesson in Russian, large-v3 left 14 stretches (69 s) as `(speech, not transcribed)`, 13 of them on English example sentences that the automatic captions have; the small model on a CPU wrote out some of those and left out others (18 stretches, 46 s). For such a video `--subtitles any` can be the better choice. The manual tracks of the two lessons leave those English sentences out, so their error rates there count real speech as errors for every source. Manual subtitles are often lightly edited, which puts a floor under every source (26–27 % on one Russian talk for both automatic captions and large-v3).
 - **Language.** With up to two minutes of speech (reels, shorts, clips), detected on every piece of about 2 s of speech: Silero VAD phrases split at pauses of 0.15 s, phrases under 1.3 s joined with the next one, longer ones cut into equal pieces of 1.3–3 s. Pieces are short because fluent speech can run for 15 s without a pause and an edit can join two languages with no pause at all, and on a piece that holds both, Whisper names only one. If at least two languages each hold 20 % or more, the report says `mixed_language: true` and each run of pieces is transcribed in its own language: a 30-second reel switching between Russian and English every sentence keeps both. Where the language changes, the halves of the two pieces around the change are checked once more, so the switch is placed to about a second. A short phrase can still land in the other language's run, and Whisper then leaves it out; so every stretch the voice detector hears as speech and no segment covers is checked again: from 0.5 s, if Whisper finds the clip's other language there, and from 0.8 s in any case, it is transcribed on its own in the likelier of the clip's languages. The cost is one language check per 2 s of speech: about 0.15 s each on a GPU with large-v3, 0.9 s on a CPU with small. Longer videos are checked on up to six 30-second windows of real speech spread across the video; if the windows disagree, transcription runs in faster-whisper's multilingual mode, which picks a language per 30 seconds.
 - **Honest speech.** The audio is split into speech / music / noise / silence from loudness, Silero VAD and spectral flatness. A segment is `suspect` when it sits on non-speech audio, loops, has a high compression ratio, matches a known recognizer artifact ("Субтитры сделал DimaTorzok", "Amara.org"), or shows two weak signals together (high `no_speech_prob`, low log-probability, a stock sign-off). `has_speech` is true only if some non-suspect speech remains. Speech is never dropped silently: where the audio sounds like speech for 2 s or more, or the voice detector hears a phrase of 0.8 s or more inside speech, and no segment has text, the report adds a segment with empty text over that stretch, a warning with the times, and a `(speech, not transcribed)` line in Markdown. An agent should tell the user that this part is missing rather than present the transcript as complete (the skill and the MCP server tell it so).
 - **Frames.** One decoding pass scores scene changes twice: on frames sampled at 4 fps (for cuts and dissolves) and on every frame. A picture that appears and is gone again within 0.6 s (a flash, a very short shot) is a brief event; its first frame is kept first (`reason: "brief"`, up to a quarter of the budget). Then the strongest cuts are kept and the largest gaps are filled. Clips shorter than 10 s are sampled every 0.5 s. Default budget: 40 frames (`--max-frames`). A flash only one frame long is not found: ffmpeg's scene score does not see where it ends.
