@@ -1,0 +1,59 @@
+name: Bug report
+description: watchreel gave a wrong, incomplete or broken result, or failed
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please do not attach cookies, and only attach media or reports you are allowed to share.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `watchreel --version`
+      placeholder: watchreel 0.4.2
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Where the video comes from
+      options:
+        - YouTube
+        - YouTube Shorts
+        - TikTok
+        - Instagram
+        - X / Twitter
+        - Other site supported by yt-dlp
+        - Local file
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command or MCP call
+      description: The exact command line, or the MCP tool call with its arguments. A public link to the video helps most.
+      render: shell
+      placeholder: watchreel https://www.youtube.com/watch?v=... --mode reel --format md
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+      description: For a transcript problem, the time in the video and what is said there.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: report.json
+      description: Attach `report.json` from the output folder (drag the file here), or paste the part that is wrong. For a crash, the error output instead.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: OS, Python version, GPU (or CPU only), FFmpeg version
+      placeholder: Ubuntu 24.04, Python 3.12, RTX 4070 / CPU only, FFmpeg 6.1

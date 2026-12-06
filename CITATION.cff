@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use watchreel in your work, please cite it as below."
+title: "watchreel: let your AI agent actually watch the video"
+type: software
+abstract: >-
+  Turns a video link or file into a structured report for AI agents: speech
+  with honest labels, language, on-screen text, key frames, metadata and reel
+  facts. Runs locally.
+authors:
+  # TODO(Danil): full name and ORCID, e.g. given-names / family-names and orcid: "https://orcid.org/0000-0000-0000-0000"
+  - given-names: Danil
+    alias: chevgan
+version: 0.4.2
+license: MIT
+repository-code: "https://github.com/chevgan/watchreel"
+url: "https://github.com/chevgan/watchreel"
+keywords:
+  - video
+  - speech recognition
+  - OCR
+  - AI agents
+  - MCP

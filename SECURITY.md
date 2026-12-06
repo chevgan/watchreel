@@ -1,0 +1,20 @@
+# Security policy
+
+## Supported versions
+
+Only the latest release gets security fixes.
+
+## Reporting a vulnerability
+
+Please do not open a public issue. Report it privately through GitHub: **Security → Report a vulnerability** on [the repository](https://github.com/chevgan/watchreel/security/advisories/new). Include the version (`watchreel --version`), what an attacker can do, and steps to reproduce. You should get an answer within a week.
+
+## What watchreel touches
+
+Knowing this helps to judge a report:
+
+- **Network.** watchreel downloads media through yt-dlp from the URL you give it, and the speech and OCR models once, on first use (faster-whisper's from Hugging Face, RapidOCR's from the location RapidOCR is configured with). It sends nothing else anywhere: no telemetry, no LLM or cloud API calls.
+- **Cookies.** A cookies file is read only when you pass `--cookies` (or `cookies` in MCP), and it is never written back. yt-dlp is used through its Python API, which does not read yt-dlp config files.
+- **Files.** Output goes to `./watchreel-out/<slug>-<hash>/` or the folder you pass; the MCP server defaults to `~/.cache/watchreel/runs/`. When an output folder is reused, only watchreel's own `frame_*.jpg` files are deleted; with `--no-frames`, frames for OCR go to a temporary folder that is removed afterwards.
+- **MCP server.** `watchreel mcp` speaks stdio only and opens no ports. Its tools read local files the client names and the reports watchreel wrote.
+
+Media files are decoded by FFmpeg, so a malicious file is as dangerous as FFmpeg on your system makes it: keep FFmpeg up to date.

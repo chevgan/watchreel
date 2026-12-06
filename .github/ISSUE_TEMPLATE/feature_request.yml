@@ -1,0 +1,22 @@
+name: Feature request
+description: Something watchreel should see, report or support
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you are trying to do
+      description: The task your agent or you could not do with watchreel today, with an example video if there is one.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would help
+      description: A field in the report, a flag, a platform, an integration... Rough ideas are fine.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you use instead now
