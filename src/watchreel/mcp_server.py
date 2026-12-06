@@ -23,19 +23,21 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
+from urllib.parse import unquote, urlparse
 
 import anyio
 from mcp.server import MCPServer
 from mcp.server.mcpserver import Context, Image
 from mcp.server.mcpserver.exceptions import ToolError
-from mcp.types import ToolAnnotations
+from mcp.server.mcpserver.resolve import ListRoots, Resolve
+from mcp.types import ListRootsResult, ToolAnnotations
 
 from . import media
 from .frames import DEFAULT_MAX_FRAMES
 from .markdown import ts
-from .pipeline import PACKAGE
-from .source import slug_for
+from .pipeline import PACKAGE, package_version
+from .source import is_url, run_key
 
 DEFAULT_TIMEOUT_S = 1800.0
 HEARTBEAT_S = 10.0
@@ -52,12 +54,45 @@ Then use get_frames to look at moments (questions about what is shown), and
 get_transcript for exact wording of a stretch. If the summary says NO SPEECH
 DETECTED, say so; never quote suspect text as something that was said."""
 
-server = MCPServer(PACKAGE, instructions=INSTRUCTIONS)
+server = MCPServer(PACKAGE, instructions=INSTRUCTIONS, version=package_version())
 
 
 def _runs_dir() -> Path:
     base = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
     return Path(base) / PACKAGE / "runs"
+
+
+def _is_relative(path: str | None) -> bool:
+    return bool(path) and not is_url(path) and not Path(path).expanduser().is_absolute()
+
+
+def _roots_if_needed(source: str, out_dir: str | None, ctx: Context) -> ListRoots | None:
+    """Ask the client for its roots only when a relative path needs them and the client has roots.
+
+    Some hosts start the server in the plugin's folder (Codex with the root
+    plugin.json), so the server's working directory is not the user's project.
+    """
+    caps = ctx.client_capabilities
+    if (_is_relative(source) or _is_relative(out_dir)) and caps is not None and caps.roots is not None:
+        return ListRoots()
+    return None
+
+
+def _root_dirs(roots: ListRootsResult | None) -> list[Path]:
+    return [Path(unquote(urlparse(str(r.uri)).path)) for r in (roots.roots if roots else []) if str(r.uri).startswith("file:")]
+
+
+def _find_local(source: str, roots: list[Path]) -> Path:
+    path = Path(source).expanduser()
+    if path.is_absolute():
+        return path
+    bases = roots or [Path.cwd()]
+    for base in bases:
+        if (base / path).exists():
+            return base / path
+    if roots:
+        raise ToolError(f"no such file: {source} is not in any of the client's roots ({', '.join(map(str, roots))}). Pass an absolute path.")
+    raise ToolError(f"no such file: {source} (relative to this server's working directory {Path.cwd()}, which may not be your project; the client sent no roots). Pass an absolute path.")
 
 
 @server.tool(
@@ -69,6 +104,7 @@ def _runs_dir() -> Path:
 async def analyze_video(
     source: str,
     ctx: Context,
+    roots: Annotated[ListRootsResult | None, Resolve(_roots_if_needed)],
     mode: Literal["full", "reel"] = "full",
     out_dir: str | None = None,
     cookies: str | None = None,
@@ -86,13 +122,16 @@ async def analyze_video(
     get_transcript. Takes from seconds to minutes; progress is reported.
 
     Args:
-        source: video URL or local file path. Give local files as absolute
-            paths: the server may run in another working directory than yours.
+        source: video URL or local file path. A relative path is looked up
+            in the client's roots (your project folders) when the client
+            sends them; otherwise give an absolute path: the server may run
+            in another working directory than yours.
         mode: "reel" adds hook (first 3 s), cuts, words per minute, on-screen
             text share, word-by-word captions, ending (last 5 s), calls to
             action and loop facts. Use it for short vertical videos.
-        out_dir: where media, frames and report.json go. Default: a folder
-            per video under ~/.cache/watchreel/runs.
+        out_dir: where media, frames and report.json go; a relative path is
+            taken from the client's first root. Default: a folder per video
+            under ~/.cache/watchreel/runs.
         cookies: Netscape cookies file for posts that need a login. Never
             read unless given.
         device: speech recognition and OCR device.
@@ -101,7 +140,12 @@ async def analyze_video(
         max_frames: key frame budget.
         timeout_s: stop the analysis after this many seconds.
     """
-    out = Path(out_dir).expanduser() if out_dir else _runs_dir() / slug_for(source)
+    dirs = _root_dirs(roots)
+    if not is_url(source):
+        source = str(_find_local(source, dirs))
+    if out_dir and _is_relative(out_dir) and dirs:
+        out_dir = str(dirs[0] / out_dir)
+    out = Path(out_dir).expanduser() if out_dir else _runs_dir() / run_key(source)
     cmd = [sys.executable, "-m", f"{PACKAGE}.cli", source, "--out", str(out), "--format", "md", "--mode", mode, "--device", device, "--max-frames", str(max_frames)]
     if not ocr:
         cmd.append("--no-ocr")

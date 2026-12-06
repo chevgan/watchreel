@@ -5,13 +5,15 @@ subprocess, the way Claude Code, Codex and Cursor run it.
 """
 
 import json
+import os
 import shutil
 import subprocess
 import sys
+from importlib.metadata import version
 
 import pytest
 from mcp import Client, StdioServerParameters
-from mcp.types import ImageContent, TextContent
+from mcp.types import ImageContent, ListRootsResult, Root, TextContent
 
 from watchreel.mcp_server import server
 from watchreel.report import (
@@ -71,6 +73,12 @@ def report_path(tmp_path, video):
     path = tmp_path / "report.json"
     path.write_text(report.to_json(), encoding="utf-8")
     return path
+
+
+async def test_initialize_reports_the_package_version():
+    async with Client(server) as client:
+        info = client.server_info
+    assert info.name == "watchreel" and info.version == version("watchreel")
 
 
 async def test_lists_three_tools():
@@ -162,6 +170,54 @@ async def test_analyze_video_missing_file_is_a_tool_error(tmp_path):
     async with Client(server) as client:
         result = await client.call_tool("analyze_video", {"source": str(tmp_path / "nope.mp4"), "out_dir": str(tmp_path / "o")})
     assert result.is_error and "no such file" in result.content[0].text
+
+
+def roots_callback(*dirs):
+    async def list_roots(context):
+        return ListRootsResult(roots=[Root(uri=d.as_uri()) for d in dirs])
+
+    return list_roots
+
+
+async def test_relative_paths_resolve_against_client_roots(tmp_path, video, monkeypatch):
+    # Hosts like Codex start the server in the plugin folder; the user's files are in the project root.
+    project, plugin_dir = tmp_path / "project", tmp_path / "plugin"
+    project.mkdir()
+    plugin_dir.mkdir()
+    shutil.move(video, project / "clip.mp4")
+    monkeypatch.chdir(plugin_dir)
+    async with Client(server, list_roots_callback=roots_callback(project)) as client:
+        result = await client.call_tool("analyze_video", {"source": "clip.mp4", "out_dir": "out", "ocr": False})
+    assert not result.is_error, result.content
+    assert f"report.json: {project / 'out' / 'report.json'}" in result.content[0].text
+    assert (project / "out" / "report.json").is_file() and not list(plugin_dir.iterdir())
+
+
+async def test_relative_source_is_looked_up_in_every_root(tmp_path, video, monkeypatch):
+    project = tmp_path / "project"
+    project.mkdir()
+    shutil.move(video, project / "clip.mp4")
+    monkeypatch.chdir(tmp_path)
+    async with Client(server, list_roots_callback=roots_callback(tmp_path / "docs", project)) as client:
+        result = await client.call_tool("analyze_video", {"source": "clip.mp4", "out_dir": str(tmp_path / "o"), "ocr": False})
+    assert not result.is_error, result.content
+    assert json.loads((tmp_path / "o" / "report.json").read_text())["source"]["input"] == str(project / "clip.mp4")
+
+
+async def test_relative_path_not_in_any_root_names_the_roots(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    async with Client(server, list_roots_callback=roots_callback(tmp_path / "project")) as client:
+        result = await client.call_tool("analyze_video", {"source": "clip.mp4", "out_dir": str(tmp_path / "o")})
+    text = result.content[0].text
+    assert result.is_error and "clip.mp4" in text and str(tmp_path / "project") in text and "absolute path" in text
+
+
+async def test_relative_path_without_roots_names_the_server_cwd(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    async with Client(server) as client:
+        result = await client.call_tool("analyze_video", {"source": "clip.mp4", "out_dir": str(tmp_path / "o")})
+    text = result.content[0].text
+    assert result.is_error and os.getcwd() in text and "absolute path" in text
 
 
 async def test_stdio_subprocess_serves_frames_as_images(report_path):
