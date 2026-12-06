@@ -15,7 +15,7 @@ from .report import Cta, Hook, Reel, ReelWindow, Report, Said
 
 HOOK_S = 3.0
 ENDING_S = 5.0
-CUT_MIN_SCORE = 0.3  # ffmpeg scene score (frames compared at 4 fps) that counts as a cut
+CUT_MIN_SCORE = 0.15  # ffmpeg scene score (frames compared at 4 fps) that counts as an edit; dissolves score 0.15-0.25
 CUT_MERGE_S = 0.5  # scores this close together are one cut (a fast pan scores on several frames)
 WORD_CAPTION_MIN_FRAGMENTS = 5
 LOOP_SIMILARITY = 0.9
@@ -38,6 +38,13 @@ _CODE_WORD = re.compile(
     r"(?:(?:the\s+)?word\s+|кодовое\s+слово\s+|слово\s+)?)"
     r"(?:[«\"“'](?P<quoted>[^»\"”'\s]{1,20})[»\"”']|(?P<caps>[A-ZА-ЯЁ0-9]{2,})\b)"
 )
+# "Пиши YouTube в комментариях", "comment guide below": one word between the verb and where to write it.
+_CODE_WORD_BEFORE_PLACE = re.compile(
+    r"(?i:\b(?:comment|type|write|напиши|пиши|напишите|пишите)\s+)"
+    r"(?!(?i:мне|нам|им|me|us|it|this|that)\b)"
+    r"(?P<word>[^\s,.!?«»\"“”']{2,20})"
+    r"(?i:\s+(?:в\s+коммент\w*|в\s+директ|below|in\s+the\s+comments|down\s+below)\b)"
+)
 
 
 def find_cta(text: str) -> list[tuple[str, str, str | None]]:
@@ -45,6 +52,9 @@ def find_cta(text: str) -> list[tuple[str, str, str | None]]:
     found = []
     for m in _CODE_WORD.finditer(text):
         found.append(("code_word", m.group(0), m.group("quoted") or m.group("caps")))
+    if not found:
+        for m in _CODE_WORD_BEFORE_PLACE.finditer(text):
+            found.append(("code_word", m.group(0), m.group("word")))
     low = text.casefold().replace("ё", "е")
     for kind, rx in _CTA_RE:
         m = rx.search(low)

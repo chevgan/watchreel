@@ -51,7 +51,8 @@ def test_no_speech_gives_no_pace():
 
 
 def test_cuts_ignore_weak_scores_and_merge_close_ones():
-    scenes = [(1.0, 0.9), (1.25, 0.5), (4.0, 0.15), (10.0, 0.45), (20.0, 0.6)]
+    # 0.18 is a dissolve or a motion-graphics transition: still an edit.
+    scenes = [(1.0, 0.9), (1.25, 0.5), (4.0, 0.12), (10.0, 0.45), (20.0, 0.18)]
     assert count_cuts(scenes) == [1.0, 10.0, 20.0]
     reel = build(make_report(duration=30.0), scenes=scenes, loop_similarity=None)
     assert reel.cuts == [1.0, 10.0, 20.0]
@@ -93,6 +94,8 @@ def test_ending_window_and_loop():
         ("Подписывайся!", "subscribe", None),
         ("Напиши «ИИ» в комментариях", "code_word", "ИИ"),
         ("Пиши кодовое слово БОТ в директ", "code_word", "БОТ"),
+        ("Пиши YouTube в комментариях, пришлю скилл", "code_word", "YouTube"),
+        ("Comment guide below and I'll DM you", "code_word", "guide"),
         ("Ссылка в профиле", "link", None),
         ("Сохрани, чтобы не потерять", "save", None),
     ],
@@ -105,6 +108,10 @@ def test_cta_phrases(text, kind, code_word):
 @pytest.mark.parametrize("text", ["We follow the data.", "Это подписание договора было в 2019", "The comet passed by"])
 def test_cta_ignores_plain_text(text):
     assert find_cta(text) == []
+
+
+def test_pronoun_is_not_a_code_word():
+    assert [k for k, _, _ in find_cta("Напиши мне в директ")] == ["dm"]
 
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")

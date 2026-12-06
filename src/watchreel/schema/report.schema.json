@@ -189,7 +189,7 @@
               "unevaluatedProperties": false
             },
             "ending": {"description": "The last 5 seconds.", "allOf": [{"$ref": "#/$defs/window"}], "unevaluatedProperties": false},
-            "cuts": {"type": "array", "items": {"$ref": "#/$defs/seconds"}, "description": "Times of hard cuts: ffmpeg scene score >= 0.3 on frames compared at 4 fps, scores within 0.5 s merged."},
+            "cuts": {"type": "array", "items": {"$ref": "#/$defs/seconds"}, "description": "Times of edits (hard cuts and short dissolves): ffmpeg scene score >= 0.15 on frames compared at 4 fps, scores within 0.5 s merged. Slow dissolves can be missed."},
             "cuts_per_10s": {"type": ["number", "null"]},
             "speech_words": {"type": "integer", "minimum": 0, "description": "Words in trusted speech segments."},
             "words_per_minute": {"type": ["number", "null"], "description": "speech_words over the time from the first to the last trusted speech segment."},
