@@ -1,0 +1,165 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:vidsight:report:0.1",
+  "title": "vidsight report",
+  "description": "Structured analysis of one video: metadata, honest transcript, audio classes, key frames and on-screen text. Times are seconds from the start of the video.",
+  "type": "object",
+  "required": ["schema_version", "source", "metadata", "has_speech", "transcript", "audio", "frames", "ocr", "timings", "warnings", "tool", "generated_at"],
+  "additionalProperties": false,
+  "$defs": {
+    "class": {"enum": ["speech", "music", "noise", "silence"]},
+    "seconds": {"type": "number", "minimum": 0},
+    "prob": {"type": "number", "minimum": 0, "maximum": 1},
+    "language": {
+      "type": "object",
+      "required": ["code", "share"],
+      "additionalProperties": false,
+      "properties": {"code": {"type": "string"}, "share": {"$ref": "#/$defs/prob"}}
+    },
+    "segment": {
+      "type": "object",
+      "required": ["start", "end", "text", "class", "confidence", "suspect", "suspect_reasons", "text_confidence"],
+      "additionalProperties": false,
+      "properties": {
+        "start": {"$ref": "#/$defs/seconds"},
+        "end": {"$ref": "#/$defs/seconds"},
+        "text": {"type": "string"},
+        "class": {"$ref": "#/$defs/class", "description": "What the audio under the segment sounds like."},
+        "confidence": {"$ref": "#/$defs/prob", "description": "Confidence in `class`."},
+        "suspect": {"type": "boolean", "description": "True if the text was probably invented by the recognizer. Do not quote suspect text as speech."},
+        "suspect_reasons": {
+          "type": "array",
+          "items": {"enum": ["non_speech_audio", "compression_ratio", "repetition", "known_artifact", "empty", "sign_off_phrase", "no_speech_prob", "low_text_confidence"]}
+        },
+        "text_confidence": {"anyOf": [{"$ref": "#/$defs/prob"}, {"type": "null"}], "description": "exp(avg_logprob) from the recognizer; null for subtitles."}
+      }
+    }
+  },
+  "properties": {
+    "schema_version": {"const": "0.1"},
+    "source": {
+      "type": "object",
+      "required": ["input", "kind", "media_path"],
+      "additionalProperties": false,
+      "properties": {
+        "input": {"type": "string"},
+        "kind": {"enum": ["url", "file"]},
+        "media_path": {"type": ["string", "null"]}
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "platform": {"type": ["string", "null"]},
+        "url": {"type": ["string", "null"]},
+        "id": {"type": ["string", "null"]},
+        "title": {"type": ["string", "null"]},
+        "uploader": {"type": ["string", "null"]},
+        "channel": {"type": ["string", "null"]},
+        "duration": {"type": ["number", "null"]},
+        "upload_date": {"type": ["string", "null"], "description": "YYYY-MM-DD"},
+        "view_count": {"type": ["integer", "null"]},
+        "like_count": {"type": ["integer", "null"]},
+        "comment_count": {"type": ["integer", "null"]},
+        "width": {"type": ["integer", "null"]},
+        "height": {"type": ["integer", "null"]},
+        "fps": {"type": ["number", "null"]},
+        "description": {"type": ["string", "null"]}
+      }
+    },
+    "has_speech": {"type": "boolean", "description": "True if at least one non-suspect segment is speech."},
+    "transcript": {
+      "type": "object",
+      "required": ["source", "language", "language_probability", "languages", "mixed_language", "track", "model", "device", "segments"],
+      "additionalProperties": false,
+      "properties": {
+        "source": {"enum": ["manual_subtitles", "auto_subtitles", "whisper", "none"]},
+        "language": {"type": ["string", "null"], "description": "Dominant spoken language (ISO 639-1)."},
+        "language_probability": {"anyOf": [{"$ref": "#/$defs/prob"}, {"type": "null"}]},
+        "languages": {"type": "array", "items": {"$ref": "#/$defs/language"}},
+        "mixed_language": {"type": "boolean"},
+        "track": {"type": ["string", "null"], "description": "Subtitle track key when source is *_subtitles."},
+        "model": {"type": ["string", "null"]},
+        "device": {"enum": ["cuda", "cpu", null]},
+        "segments": {"type": "array", "items": {"$ref": "#/$defs/segment"}}
+      }
+    },
+    "audio": {
+      "type": "object",
+      "required": ["has_audio", "ratios", "timeline"],
+      "additionalProperties": false,
+      "properties": {
+        "has_audio": {"type": "boolean"},
+        "ratios": {"type": "object", "additionalProperties": {"$ref": "#/$defs/prob"}},
+        "timeline": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["start", "end", "class", "confidence"],
+            "additionalProperties": false,
+            "properties": {
+              "start": {"$ref": "#/$defs/seconds"},
+              "end": {"$ref": "#/$defs/seconds"},
+              "class": {"$ref": "#/$defs/class"},
+              "confidence": {"$ref": "#/$defs/prob"}
+            }
+          }
+        }
+      }
+    },
+    "frames": {
+      "type": "object",
+      "required": ["dir", "items"],
+      "additionalProperties": false,
+      "properties": {
+        "dir": {"type": ["string", "null"]},
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["t", "path", "reason", "scene_score"],
+            "additionalProperties": false,
+            "properties": {
+              "t": {"$ref": "#/$defs/seconds"},
+              "path": {"type": "string"},
+              "reason": {"enum": ["start", "scene", "interval"]},
+              "scene_score": {"type": ["number", "null"]}
+            }
+          }
+        }
+      }
+    },
+    "ocr": {
+      "type": "object",
+      "required": ["engine", "items"],
+      "additionalProperties": false,
+      "properties": {
+        "engine": {"type": ["string", "null"]},
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["start", "end", "text", "confidence", "frames"],
+            "additionalProperties": false,
+            "properties": {
+              "start": {"$ref": "#/$defs/seconds"},
+              "end": {"$ref": "#/$defs/seconds"},
+              "text": {"type": "string"},
+              "confidence": {"$ref": "#/$defs/prob"},
+              "frames": {"type": "integer", "minimum": 1}
+            }
+          }
+        }
+      }
+    },
+    "timings": {"type": "object", "additionalProperties": {"type": "number"}},
+    "warnings": {"type": "array", "items": {"type": "string"}},
+    "tool": {
+      "type": "object",
+      "required": ["name", "version"],
+      "properties": {"name": {"type": "string"}, "version": {"type": "string"}}
+    },
+    "generated_at": {"type": "string"}
+  }
+}

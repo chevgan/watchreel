@@ -1,0 +1,170 @@
+"""`analyze()`: run every stage and assemble the report."""
+
+from __future__ import annotations
+
+import logging
+import shutil
+import tempfile
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+from . import audio as audio_mod
+from . import frames as frames_mod
+from . import media, source
+from .errors import SourceNotFound
+from .report import Audio, Frames, Language, Metadata, Ocr, Report, SourceInfo, Transcript
+from .segments import RawSegment, assess_all, has_speech
+
+log = logging.getLogger(__name__)
+
+PACKAGE = __name__.split(".")[0]
+
+
+def default_out_dir(source_ref: str) -> Path:
+    return Path.cwd() / f"{PACKAGE}-out" / source.slug_for(source_ref)
+
+
+def analyze(
+    source_ref: str,
+    *,
+    out_dir: str | Path | None = None,
+    cookies_file: str | None = None,
+    device: str = "auto",
+    model: str | None = None,
+    ocr: bool = True,
+    frames: bool = True,
+    max_frames: int = frames_mod.DEFAULT_MAX_FRAMES,
+    subtitles: bool = True,
+) -> Report:
+    """Analyze a video URL or local file.
+
+    Args:
+        source_ref: any URL yt-dlp supports, or a path to a local media file.
+        out_dir: where downloaded media and frames go. Default
+            ``./vidsight-out/<slug>``.
+        cookies_file: Netscape cookies file for sites that need a login.
+            Never read implicitly, never written to.
+        device: ``auto`` (CUDA if CTranslate2 sees a GPU), ``cuda`` or ``cpu``.
+        model: faster-whisper model name or path. Default depends on device.
+        ocr: read on-screen text from key frames.
+        frames: keep key frames as files in the report.
+        max_frames: frame budget.
+        subtitles: use platform subtitles in the original language when present.
+    """
+    from importlib.metadata import PackageNotFoundError, version
+
+    t_total = time.monotonic()
+    timings: dict[str, float] = {}
+    warnings: list[str] = []
+    media.require_tools()
+
+    out = Path(out_dir) if out_dir else default_out_dir(source_ref)
+    out.mkdir(parents=True, exist_ok=True)
+
+    # 1. Source
+    t = time.monotonic()
+    cues, track, info = None, None, None
+    if source.is_url(source_ref):
+        dl = source.download(source_ref, out, cookies_file)
+        media_path, info, cues, track = dl.media_path, dl.info, dl.cues, dl.track
+        kind = "url"
+    else:
+        media_path = Path(source_ref).expanduser()
+        if not media_path.is_file():
+            raise SourceNotFound(f"no such file: {source_ref}")
+        kind = "file"
+    timings["fetch"] = _since(t)
+
+    probe = media.probe(media_path)
+    meta = source.metadata_from_info(info) if info else Metadata(platform="local", title=(probe["tags"].get("title") or media_path.stem))
+    meta.duration = meta.duration or (round(probe["duration"], 3) if probe["duration"] else None)
+    for key in ("width", "height", "fps"):
+        if getattr(meta, key) is None:
+            setattr(meta, key, probe.get(key))
+    if kind == "file" and not meta.upload_date and probe["tags"].get("creation_time"):
+        meta.upload_date = probe["tags"]["creation_time"][:10]
+    duration = meta.duration or 0.0
+
+    # 2. Audio classes
+    t = time.monotonic()
+    samples, timeline = None, []
+    if probe["has_audio"]:
+        samples = media.decode_audio(media_path)
+        timeline = audio_mod.classify(samples)
+    audio_report = Audio(has_audio=probe["has_audio"], ratios=audio_mod.ratios(timeline), timeline=timeline)
+    timings["audio"] = _since(t)
+
+    # 3. Speech
+    t = time.monotonic()
+    transcript = Transcript()
+    if subtitles and cues and track:
+        raw = [RawSegment(start=s, end=e, text=txt) for s, e, txt in cues]
+        transcript = Transcript(
+            source=f"{track.kind}_subtitles",
+            language=track.language,
+            languages=[Language(code=track.language, share=1.0)],
+            track=track.key,
+            segments=assess_all(raw, timeline, from_asr=False),
+        )
+    elif samples is not None and len(samples):
+        from . import speech
+
+        dev = speech.resolve_device(device)
+        result = speech.transcribe(samples, timeline, model, dev, warnings)
+        transcript = Transcript(
+            source="whisper",
+            language=result.language,
+            language_probability=result.language_probability,
+            languages=result.languages,
+            mixed_language=result.mixed,
+            model=result.model,
+            device=result.device,
+            segments=assess_all(result.segments, timeline, from_asr=True),
+        )
+    timings["speech"] = _since(t)
+
+    # 4. Frames and on-screen text
+    frames_report, ocr_report = Frames(), Ocr()
+    if probe["has_video"] and (frames or ocr):
+        t = time.monotonic()
+        frame_dir = out / "frames" if frames else Path(tempfile.mkdtemp(prefix=f"{PACKAGE}-frames-"))
+        if frames and frame_dir.exists():
+            shutil.rmtree(frame_dir)
+        items = frames_mod.extract(media_path, frame_dir, duration, max_frames)
+        timings["frames"] = _since(t)
+        if frames:
+            frames_report = Frames(dir=str(frame_dir), items=items)
+        if ocr:
+            from . import ocr as ocr_mod
+
+            t = time.monotonic()
+            ocr_report = Ocr(engine=ocr_mod.ENGINE_NAME, items=ocr_mod.read_frames(items))
+            timings["ocr"] = _since(t)
+        if not frames:
+            shutil.rmtree(frame_dir, ignore_errors=True)
+    elif not probe["has_video"]:
+        warnings.append("no video stream: frames and on-screen text skipped")
+
+    timings["total"] = _since(t_total)
+    try:
+        tool_version = version(PACKAGE)
+    except PackageNotFoundError:
+        tool_version = "unknown"
+    return Report(
+        source=SourceInfo(input=source_ref, kind=kind, media_path=str(media_path)),
+        metadata=meta,
+        has_speech=has_speech(transcript.segments),
+        transcript=transcript,
+        audio=audio_report,
+        frames=frames_report,
+        ocr=ocr_report,
+        timings=timings,
+        warnings=warnings,
+        tool={"name": PACKAGE, "version": tool_version},
+        generated_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    )
+
+
+def _since(t: float) -> float:
+    return round(time.monotonic() - t, 2)
