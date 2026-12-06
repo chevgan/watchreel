@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "watchreel",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Watch videos from a link or a file: honest transcript (speech vs music, suspect text flagged), on-screen text, key frames you can look at, and reel facts (hook, cuts, pace, captions, CTA). Runs locally, no API keys.",
   "author": {
     "name": "chevgan",
