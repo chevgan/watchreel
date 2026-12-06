@@ -198,7 +198,7 @@ A BBC News TikTok with `--mode reel`:
 
 ```
 ## Reel
-- **Duration:** 0:43 · loops: no (first/last frame similarity 0.563)
+- **Duration:** 0:43 · loops: no (first/last frame similarity 0.0)
 - **Hook (0:00–0:03):** speech: [0:00–0:02] Should we be digging out the woolly winter thermals? … · on-screen text: Should we be digging | Is the UK going to | get COLDER? | BBC WEATHER | … · first frame: out/frames/frame_001_00000.100s.jpg
 - **Cuts:** 18 (4.19 per 10 s) at 2.5s, 4.5s, 7.2s, 9.5s, 11.0s, …
 - **Speech pace:** 197.1 words/min (143 words)
