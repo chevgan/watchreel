@@ -4,7 +4,7 @@ The full description of the command line, the MCP server, the report and how wat
 
 ## Install
 
-Requires Python 3.10+ and FFmpeg (`ffmpeg` and `ffprobe` on `PATH`, any version from 4 to 8).
+Requires Python 3.11+ and FFmpeg (`ffmpeg` and `ffprobe` on `PATH`, any version from 4 to 8).
 
 ```bash
 uv tool install watchreel     # puts `watchreel` on PATH

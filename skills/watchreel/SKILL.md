@@ -2,7 +2,7 @@
 name: watchreel
 description: Watch a video from a URL (YouTube, Shorts, TikTok, Instagram Reels, X, anything yt-dlp supports) or a local file and answer questions about it from facts - transcript with speech/music labels and suspect text flagged, on-screen text, key frames you can open, metadata. Use when the user shares a video link or file, asks what a video says or shows, or wants a reel/TikTok/Short broken down (hook, cuts, pace, captions, call to action, why it worked).
 license: MIT
-compatibility: Needs the watchreel command (Python 3.10+, FFmpeg with ffprobe) or its MCP server, and network access to download videos and, on first use, the speech and OCR models. Speech recognition and OCR run locally; no API keys.
+compatibility: Needs the watchreel command (Python 3.11+, FFmpeg with ffprobe) or its MCP server, and network access to download videos and, on first use, the speech and OCR models. Speech recognition and OCR run locally; no API keys.
 metadata:
   openclaw:
     requires:

@@ -76,7 +76,7 @@ Video: [*English in a Minute: Let Sleeping Dogs Lie*](https://www.youtube.com/wa
 
 ## Install
 
-Needs Python 3.10+ and FFmpeg on `PATH`.
+Needs Python 3.11+ and FFmpeg on `PATH`.
 
 ```bash
 uvx watchreel <url-or-file>                       # run it once, no install step

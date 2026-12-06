@@ -7,8 +7,8 @@ abstract: >-
   with honest labels, language, on-screen text, key frames, metadata and reel
   facts. Runs locally.
 authors:
-  # TODO(Danil): full name and ORCID, e.g. given-names / family-names and orcid: "https://orcid.org/0000-0000-0000-0000"
   - given-names: Danil
+    family-names: Chevgan
     alias: chevgan
 version: 0.4.3
 license: MIT

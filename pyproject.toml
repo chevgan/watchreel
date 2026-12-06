@@ -5,8 +5,8 @@ description = "Turn a video link or file into structured JSON for LLMs and agent
 dynamic = ["readme"]  # README.md with image paths made absolute for PyPI, see [tool.hatch.metadata.hooks.fancy-pypi-readme]
 license = "MIT"
 license-files = ["LICENSE"]
-authors = [{ name = "chevgan" }]
-requires-python = ">=3.10"
+authors = [{ name = "Danil Chevgan" }]
+requires-python = ">=3.11"
 keywords = ["video", "transcript", "whisper", "ocr", "llm", "agents", "yt-dlp", "mcp", "reels"]
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -15,7 +15,6 @@ classifiers = [
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",

@@ -13,7 +13,7 @@ import json
 import logging
 import re
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -79,7 +79,7 @@ def metadata_from_info(info: dict) -> Metadata:
     if date and re.fullmatch(r"\d{8}", date):
         date = f"{date[:4]}-{date[4:6]}-{date[6:]}"
     elif info.get("timestamp") is not None:
-        date = datetime.fromtimestamp(info["timestamp"], tz=timezone.utc).date().isoformat()
+        date = datetime.fromtimestamp(info["timestamp"], tz=UTC).date().isoformat()
     description = info.get("description")
     if description and len(description) > 2000:
         description = description[:2000] + "…"

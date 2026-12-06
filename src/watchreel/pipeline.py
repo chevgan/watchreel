@@ -6,7 +6,7 @@ import logging
 import shutil
 import tempfile
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from . import audio as audio_mod
@@ -237,7 +237,7 @@ def analyze(
     timings["total"] = _since(t_total)
     report.timings = timings
     report.tool = {"name": PACKAGE, "version": package_version()}
-    report.generated_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    report.generated_at = datetime.now(UTC).isoformat(timespec="seconds")
     return report
 
 
