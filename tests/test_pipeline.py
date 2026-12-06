@@ -1,0 +1,102 @@
+"""End-to-end runs on synthetic media generated with ffmpeg.
+
+The speech tests use the small `tiny` Whisper model on CPU (downloaded once
+into the Hugging Face cache). Their point is the honesty claim: on silence,
+a pure tone or noise the report must not contain trusted speech.
+"""
+
+import json
+import shutil
+import subprocess
+from importlib.resources import files
+from pathlib import Path
+
+import pytest
+
+from vidsight import Report, analyze
+from vidsight.cli import main
+
+jsonschema = pytest.importorskip("jsonschema")
+
+pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
+
+SCHEMA = json.loads(files("vidsight").joinpath("schema/report.schema.json").read_text(encoding="utf-8"))
+
+
+def make_video(path: Path, audio_src: str | None, seconds: int = 12) -> Path:
+    cmd = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=s=320x240:d={seconds}:r=25"]
+    if audio_src:
+        cmd += ["-f", "lavfi", "-i", f"{audio_src}:d={seconds}"]
+    cmd += ["-pix_fmt", "yuv420p", "-shortest", str(path)]
+    subprocess.run(cmd, check=True)
+    return path
+
+
+def validate(report: Report) -> dict:
+    data = json.loads(report.to_json())
+    jsonschema.validate(data, SCHEMA)
+    return data
+
+
+AUDIO = {
+    "silence": ("anullsrc=r=16000:cl=mono", "silence"),
+    "tone": ("sine=frequency=440:sample_rate=16000", "music"),
+    "chord": ("aevalsrc=0.2*sin(2*PI*261.6*t)+0.2*sin(2*PI*329.6*t)+0.2*sin(2*PI*392*t):s=16000", "music"),
+    "noise": ("anoisesrc=color=white:amplitude=0.3:sample_rate=16000", "noise"),
+}
+
+
+@pytest.mark.parametrize("name", list(AUDIO))
+def test_no_trusted_speech_on_non_speech_audio(tmp_path, name):
+    src, expected_class = AUDIO[name]
+    video = make_video(tmp_path / f"{name}.mp4", src)
+    report = analyze(str(video), out_dir=tmp_path / "out", device="cpu", model="tiny", ocr=False, max_frames=4)
+    data = validate(report)
+
+    assert data["has_speech"] is False
+    assert all(s["suspect"] or s["class"] != "speech" for s in data["transcript"]["segments"])
+    assert data["audio"]["ratios"][expected_class] >= 0.9
+    assert data["transcript"]["source"] == "whisper"
+    assert "NO SPEECH DETECTED" in report.to_markdown()
+
+
+def test_video_without_audio(tmp_path):
+    video = make_video(tmp_path / "mute.mp4", None, seconds=3)
+    report = analyze(str(video), out_dir=tmp_path / "out", ocr=False, max_frames=3)
+    data = validate(report)
+    assert data["audio"]["has_audio"] is False
+    assert data["transcript"]["source"] == "none"
+    assert data["has_speech"] is False
+    assert len(data["frames"]["items"]) == 3
+    assert all(Path(f["path"]).is_file() for f in data["frames"]["items"])
+    assert data["metadata"]["platform"] == "local"
+    assert data["metadata"]["width"] == 320 and abs(data["metadata"]["duration"] - 3) < 0.1
+
+
+def test_cli_writes_report_files(tmp_path, capsys):
+    video = make_video(tmp_path / "mute.mp4", None, seconds=2)
+    out = tmp_path / "out"
+    assert main([str(video), "--out", str(out), "--no-ocr", "--format", "md", "-q"]) == 0
+    assert capsys.readouterr().out.startswith("# ")
+    data = json.loads((out / "report.json").read_text(encoding="utf-8"))
+    assert data["schema_version"] == "0.1"
+    assert (out / "report.md").is_file()
+
+
+def test_cli_no_frames_still_reads_text(tmp_path, capsys):
+    video = make_video(tmp_path / "mute.mp4", None, seconds=2)
+    assert main([str(video), "--out", str(tmp_path / "o"), "--no-frames", "--no-ocr", "-q"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["frames"]["items"] == []
+    assert not (tmp_path / "o" / "frames").exists()
+
+
+def test_cli_missing_file_exit_code(tmp_path, capsys):
+    assert main([str(tmp_path / "nope.mp4"), "--out", str(tmp_path / "o")]) == 3
+    assert "no such file" in capsys.readouterr().err
+
+
+def test_cli_bad_arguments_exit_code():
+    with pytest.raises(SystemExit) as exc:
+        main(["x.mp4", "--format", "xml"])
+    assert exc.value.code == 2
