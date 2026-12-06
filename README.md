@@ -13,15 +13,15 @@ Turn a video link or a local file into structured JSON and Markdown for LLMs and
 
 Everything runs locally, on GPU or CPU, with no API keys and no model calls besides local speech recognition and OCR.
 
-Agents use it through an MCP server (`watchreel mcp`) or an agent skill; both ship in this repository, which is also a Claude Code and Codex plugin marketplace.
+Agents use it through an MCP server (`watchreel mcp`) or an agent skill; both ship in this repository, which is also a Claude Code and Codex plugin marketplace and a Gemini CLI extension.
 
 ## Install
 
 Requires Python 3.10+ and FFmpeg (`ffmpeg` and `ffprobe` on `PATH`, any version from 4 to 8).
 
 ```bash
-uv tool install git+https://github.com/chevgan/watchreel     # puts `watchreel` on PATH
-# or: pip install git+https://github.com/chevgan/watchreel
+uv tool install watchreel     # puts `watchreel` on PATH
+# or: pipx install watchreel
 # or, from a clone: uv sync && uv run watchreel ...
 ```
 
@@ -76,42 +76,11 @@ The report is printed to stdout and written to `report.json` and `report.md` in 
 
 `analyze_video` runs the analysis in a child process. Each stage (download, audio, speech, frames, OCR, reel) is sent as a progress notification, with a heartbeat every 10 s while a stage runs. It stops with an explicit error after `timeout_s` (default 1800). Output goes to `~/.cache/watchreel/runs/<slug>/` unless `out_dir` is given. GPU memory is released when the child process ends.
 
-Install the `watchreel` command first (see Install), then connect your client.
+## Integrations
 
-**Claude Code**
+Every integration runs the same local stdio server, `watchreel mcp`, or the skill in [`skills/watchreel/SKILL.md`](skills/watchreel/SKILL.md), which teaches an agent to run watchreel, read `report.md`, open frames when the question is about the picture, say "no speech" and never quote `suspect` text, and break down a reel from the facts. Install the `watchreel` command first (see Install). A long video takes minutes, so where a client cuts tool calls short, the snippets raise its limit to 30 minutes.
 
-```bash
-claude mcp add watchreel -- watchreel mcp
-```
-
-**Codex**
-
-```bash
-codex mcp add watchreel -- watchreel mcp
-```
-
-Codex stops tool calls after 300 s by default. For long videos, raise it in `~/.codex/config.toml`:
-
-```toml
-[mcp_servers.watchreel]
-command = "watchreel"
-args = ["mcp"]
-tool_timeout_sec = 1800
-```
-
-**Cursor** (`~/.cursor/mcp.json`, or `.cursor/mcp.json` in a project)
-
-```json
-{
-  "mcpServers": {
-    "watchreel": { "type": "stdio", "command": "watchreel", "args": ["mcp"] }
-  }
-}
-```
-
-## Plugin and skill
-
-The skill in [`skills/watchreel/SKILL.md`](skills/watchreel/SKILL.md) teaches an agent to run watchreel, read `report.md`, open frames when the question is about the picture, say "no speech" and never quote `suspect` text, and break down a reel from the facts. The plugin bundles the skill and the MCP server. The plugin's MCP server runs the `watchreel` command, so install it first.
+### Plugins: MCP server and skill together
 
 **Claude Code**
 
@@ -127,11 +96,159 @@ codex plugin marketplace add chevgan/watchreel
 codex plugin add watchreel@watchreel
 ```
 
-**Skill only** (Claude Code, Codex, Cursor and other agents that read Agent Skills)
+The plugin keeps Codex's 300 s limit per tool call. For long videos, use the MCP server entry below (and `npx skills add` for the skill) instead of the plugin.
+
+**Gemini CLI**
 
 ```bash
-npx skills add chevgan/watchreel
+gemini extensions install https://github.com/chevgan/watchreel
 ```
+
+**Devin** (Devin CLI and Devin Local; reads the Claude Code plugin)
+
+```bash
+devin plugins install chevgan/watchreel
+```
+
+### Skill only
+
+```bash
+npx skills add chevgan/watchreel                               # Claude Code, Codex, Cursor and other agents that read Agent Skills
+hermes skills install chevgan/watchreel/skills/watchreel       # Hermes Agent
+openclaw skills install skills-sh:chevgan/watchreel/watchreel  # OpenClaw, once the skill is listed on skills.sh
+```
+
+### MCP server
+
+**Claude Code**
+
+```bash
+claude mcp add watchreel -- watchreel mcp
+```
+
+**Codex** (`~/.codex/config.toml`; `codex mcp add watchreel -- watchreel mcp` adds the same entry without the timeout)
+
+```toml
+[mcp_servers.watchreel]
+command = "watchreel"
+args = ["mcp"]
+tool_timeout_sec = 1800
+```
+
+**Cursor / Grok Build** (`~/.cursor/mcp.json`, or `.cursor/mcp.json` in a project; the Grok Build terminal UI reads it too)
+
+```json
+{
+  "mcpServers": {
+    "watchreel": { "type": "stdio", "command": "watchreel", "args": ["mcp"] }
+  }
+}
+```
+
+**VS Code + GitHub Copilot** (`~/.copilot/mcp-config.json`, or `.mcp.json` in the workspace root)
+
+```json
+{
+  "mcpServers": {
+    "watchreel": { "type": "stdio", "command": "watchreel", "args": ["mcp"], "tools": ["*"] }
+  }
+}
+```
+
+**Cline**
+
+```bash
+cline mcp add watchreel --yes -- watchreel mcp
+```
+
+In the VS Code extension, add the same `command` and `args` under `mcpServers` in **MCP Servers → Configure → Configure MCP Servers**, and raise the server's timeout there for long videos.
+
+**Roo Code** (`.roo/mcp.json` in a project, or the global `mcp_settings.json`; `timeout` is in seconds, default 60)
+
+```json
+{
+  "mcpServers": {
+    "watchreel": { "command": "watchreel", "args": ["mcp"], "timeout": 1800 }
+  }
+}
+```
+
+**Windsurf / Devin** (Devin CLI, Devin Local and Windsurf Cascade share `~/.config/devin/mcp_config.json`)
+
+```bash
+devin mcp add -s user watchreel -- watchreel mcp
+```
+
+**Zed** (`settings.json`)
+
+```json
+{
+  "context_servers": {
+    "watchreel": { "command": "watchreel", "args": ["mcp"] }
+  }
+}
+```
+
+**Hermes Agent** (`hermes mcp add watchreel --command watchreel --args mcp`, or `~/.hermes/config.yaml`)
+
+```yaml
+mcp_servers:
+  watchreel:
+    command: watchreel
+    args: [mcp]
+    timeout: 1800
+```
+
+**OpenClaw** (`openclaw mcp add watchreel --command watchreel --arg mcp`, or the config file; the default request timeout is 60 s)
+
+```json5
+{
+  mcp: {
+    servers: {
+      watchreel: { command: "watchreel", args: ["mcp"], requestTimeoutMs: 1800000 },
+    },
+  },
+}
+```
+
+### Python agent frameworks
+
+**Pydantic AI** (`pip install "pydantic-ai-slim[mcp]"`)
+
+```python
+from fastmcp.client.transports import StdioTransport
+from pydantic_ai import Agent
+from pydantic_ai.mcp import MCPToolset
+
+watchreel = MCPToolset(StdioTransport(command="watchreel", args=["mcp"]))
+agent = Agent("openai:gpt-6.1-sol", toolsets=[watchreel])
+```
+
+**CrewAI** (`pip install "crewai-tools[mcp]"`)
+
+```python
+from crewai import Agent
+from crewai_tools import MCPServerAdapter
+from mcp import StdioServerParameters
+
+with MCPServerAdapter(StdioServerParameters(command="watchreel", args=["mcp"])) as tools:
+    analyst = Agent(role="Video analyst", goal="Answer questions about videos", backstory="Watches videos with watchreel.", tools=tools)
+```
+
+**LangChain** (`pip install "langchain[mcp]"`, LangChain 1.4+)
+
+```python
+from langchain.agents import create_agent
+from langchain.mcp import MCPAdapter
+
+config = {"mcpServers": {"watchreel": {"command": "watchreel", "args": ["mcp"]}}}
+
+async def make_agent():
+    async with MCPAdapter(config) as adapter:
+        return create_agent("claude-sonnet-5", await adapter.list_tools())
+```
+
+With the older `langchain-mcp-adapters` package: `MultiServerMCPClient({"watchreel": {"transport": "stdio", "command": "watchreel", "args": ["mcp"]}})`, then `await client.get_tools()`.
 
 ## Reel mode
 
