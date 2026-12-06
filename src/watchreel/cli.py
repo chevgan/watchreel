@@ -1,4 +1,4 @@
-"""Command line: ``watchreel <url|path> [options]``.
+"""Command line: ``watchreel <url|path> [options]``, or ``watchreel mcp`` for the MCP server.
 
 Prints the report (JSON or Markdown) to stdout, writes report.json and
 report.md next to the frames, logs progress to stderr.
@@ -21,7 +21,11 @@ from .pipeline import MODES, PACKAGE, analyze, default_out_dir
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog=PACKAGE, description="Turn a video URL or file into structured JSON for LLMs and agents.")
+    p = argparse.ArgumentParser(
+        prog=PACKAGE,
+        description="Turn a video URL or file into structured JSON for LLMs and agents.",
+        epilog=f"Run '{PACKAGE} mcp' to start the MCP server on stdio (tools: analyze_video, get_frames, get_transcript). A file named 'mcp' is './mcp'.",
+    )
     p.add_argument("source", help="video URL (anything yt-dlp supports) or local file path")
     p.add_argument("--out", metavar="DIR", help=f"output directory (default: ./{PACKAGE}-out/<slug>)")
     p.add_argument("--format", choices=("json", "md"), default="json", help="what to print to stdout (default: json)")
@@ -38,6 +42,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["mcp"]:
+        from .mcp_server import main as serve
+
+        return serve()
     args = build_parser().parse_args(argv)
     logging.basicConfig(level=logging.WARNING, format=f"{PACKAGE}: %(message)s", stream=sys.stderr)
     logging.getLogger(PACKAGE).setLevel(logging.WARNING if args.quiet else logging.INFO)

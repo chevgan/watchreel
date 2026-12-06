@@ -1,0 +1,153 @@
+"""The MCP server, driven by a client from the same SDK.
+
+Most tests connect in process; one starts `watchreel mcp` as a real stdio
+subprocess, the way Claude Code, Codex and Cursor run it.
+"""
+
+import json
+import shutil
+import subprocess
+import sys
+
+import pytest
+from mcp import Client, StdioServerParameters
+from mcp.types import ImageContent, TextContent
+
+from watchreel.mcp_server import server
+from watchreel.report import Frame, Frames, Metadata, Report, Segment, SourceInfo, Transcript
+
+pytestmark = [
+    pytest.mark.anyio,
+    pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed"),
+]
+
+
+@pytest.fixture
+def anyio_backend():
+    return "asyncio"
+
+
+@pytest.fixture
+def video(tmp_path):
+    # 4 s, no audio: a test pattern then blue, vertical.
+    path = tmp_path / "clip.mp4"
+    subprocess.run(
+        [
+            "ffmpeg", "-v", "error", "-y",
+            "-f", "lavfi", "-i", "testsrc2=s=180x320:d=2:r=25",
+            "-f", "lavfi", "-i", "color=c=blue:s=180x320:d=2:r=25",
+            "-filter_complex", "[0][1]concat=n=2:v=1,format=yuv420p", str(path),
+        ],
+        check=True,
+    )
+    return path
+
+
+@pytest.fixture
+def report_path(tmp_path, video):
+    report = Report(
+        source=SourceInfo(input=str(video), kind="file", media_path=str(video)),
+        metadata=Metadata(duration=4.0),
+        has_speech=True,
+        transcript=Transcript(
+            source="whisper",
+            language="en",
+            segments=[
+                Segment(start=0.0, end=1.5, text="Hello there."),
+                Segment(start=1.5, end=2.5, text="Thanks for watching!", suspect=True, suspect_reasons=["non_speech_audio"]),
+                Segment(start=3.0, end=4.0, text="Bye now."),
+            ],
+        ),
+        frames=Frames(dir=str(tmp_path), items=[Frame(t=0.1, path=str(tmp_path / "none.jpg"), reason="start")]),
+    )
+    path = tmp_path / "report.json"
+    path.write_text(report.to_json(), encoding="utf-8")
+    return path
+
+
+async def test_lists_three_tools():
+    async with Client(server) as client:
+        tools = {t.name: t for t in (await client.list_tools()).tools}
+    assert set(tools) == {"analyze_video", "get_frames", "get_transcript"}
+    assert "source" in tools["analyze_video"].input_schema["required"]
+    assert set(tools["get_frames"].input_schema["properties"]) >= {"report_path", "timestamps", "start", "end"}
+
+
+async def test_get_transcript_window_marks_suspect_text(report_path):
+    async with Client(server) as client:
+        result = await client.call_tool("get_transcript", {"report_path": str(report_path), "start": 1.0, "end": 2.8})
+    assert not result.is_error
+    text = result.content[0].text
+    assert "Hello there." in text
+    assert "SUSPECT" in text and "Thanks for watching!" in text
+    assert "Bye now." not in text
+
+
+async def test_get_transcript_empty_range(report_path):
+    async with Client(server) as client:
+        result = await client.call_tool("get_transcript", {"report_path": str(report_path), "start": 2.6, "end": 2.9})
+    assert "No transcript segments" in result.content[0].text
+
+
+async def test_get_frames_returns_images_at_timestamps(report_path):
+    async with Client(server) as client:
+        result = await client.call_tool("get_frames", {"report_path": str(report_path), "timestamps": [0.5, 3.0]})
+    assert not result.is_error
+    images = [c for c in result.content if isinstance(c, ImageContent)]
+    labels = [c.text for c in result.content if isinstance(c, TextContent)]
+    assert len(images) == 2 and all(i.mime_type == "image/jpeg" and len(i.data) > 100 for i in images)
+    assert labels[0].startswith("frame at 0:00.5") and labels[1].startswith("frame at 0:03.0")
+
+
+async def test_get_frames_range_samples_evenly(report_path):
+    async with Client(server) as client:
+        result = await client.call_tool("get_frames", {"report_path": str(report_path), "start": 0, "end": 4, "count": 4})
+    assert len([c for c in result.content if isinstance(c, ImageContent)]) == 4
+
+
+async def test_get_frames_bad_report_is_a_tool_error(tmp_path):
+    async with Client(server) as client:
+        result = await client.call_tool("get_frames", {"report_path": str(tmp_path / "missing.json"), "timestamps": [1]})
+    assert result.is_error and "report not found" in result.content[0].text
+
+
+async def test_analyze_video_reports_progress_and_returns_paths(tmp_path, video):
+    progress = []
+
+    async def on_progress(value, total, message):
+        progress.append(message)
+
+    async with Client(server) as client:
+        result = await client.call_tool(
+            "analyze_video",
+            {"source": str(video), "out_dir": str(tmp_path / "out"), "mode": "reel", "ocr": False},
+            progress_callback=on_progress,
+        )
+    assert not result.is_error, result.content
+    text = result.content[0].text
+    assert text.startswith("# clip") and "## Reel" in text
+    report_json = tmp_path / "out" / "report.json"
+    assert f"report.json: {report_json}" in text
+    assert json.loads(report_json.read_text())["reel"]["cuts"]
+    assert any(m and "stage frames" in m for m in progress)
+
+
+async def test_analyze_video_timeout_is_explicit(tmp_path, video):
+    async with Client(server) as client:
+        result = await client.call_tool("analyze_video", {"source": str(video), "out_dir": str(tmp_path / "o"), "timeout_s": 0.01})
+    assert result.is_error and "did not finish in" in result.content[0].text
+
+
+async def test_analyze_video_missing_file_is_a_tool_error(tmp_path):
+    async with Client(server) as client:
+        result = await client.call_tool("analyze_video", {"source": str(tmp_path / "nope.mp4"), "out_dir": str(tmp_path / "o")})
+    assert result.is_error and "no such file" in result.content[0].text
+
+
+async def test_stdio_subprocess_serves_frames_as_images(report_path):
+    params = StdioServerParameters(command=sys.executable, args=["-m", "watchreel.cli", "mcp"])
+    async with Client(params) as client:
+        names = {t.name for t in (await client.list_tools()).tools}
+        result = await client.call_tool("get_frames", {"report_path": str(report_path), "timestamps": [1.0]})
+    assert names == {"analyze_video", "get_frames", "get_transcript"}
+    assert any(isinstance(c, ImageContent) for c in result.content)

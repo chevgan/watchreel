@@ -1,0 +1,255 @@
+"""MCP server on stdio: ``watchreel mcp``.
+
+Three tools for agents (Claude Code, Codex, Cursor, any MCP client):
+
+* ``analyze_video`` runs the full analysis and returns the Markdown summary
+  plus the path of ``report.json``;
+* ``get_frames`` returns frames as images, at given times or spread over a
+  range, so the agent can look at them;
+* ``get_transcript`` returns a stretch of the transcript, suspect text marked.
+
+``analyze_video`` runs the analysis in a child process: the GPU memory is
+given back when it ends, a stuck download can be stopped at ``timeout_s``,
+and each pipeline stage is forwarded to the client as a progress
+notification, with a heartbeat while a stage runs.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+from typing import Literal
+
+import anyio
+from mcp.server import MCPServer
+from mcp.server.mcpserver import Context, Image
+from mcp.server.mcpserver.exceptions import ToolError
+
+from . import media
+from .frames import DEFAULT_MAX_FRAMES
+from .markdown import ts
+from .pipeline import PACKAGE
+from .source import slug_for
+
+DEFAULT_TIMEOUT_S = 1800.0
+HEARTBEAT_S = 10.0
+MAX_FRAMES_PER_CALL = 12
+EXIT_CODES = {2: "bad arguments", 3: "source not found or not supported", 4: "the post needs cookies", 5: "download failed", 6: "missing dependency", 7: "media could not be processed"}
+
+INSTRUCTIONS = """\
+watchreel turns a video URL or file into a report: honest transcript (speech vs
+music/noise/silence, `suspect` marks text the recognizer probably invented),
+on-screen text, key frames, metadata, and with mode="reel" the hook, cuts,
+pace, captions, calls to action and loop of a short vertical video.
+Call analyze_video first; it returns a Markdown summary and the report.json path.
+Then use get_frames to look at moments (questions about what is shown), and
+get_transcript for exact wording of a stretch. If the summary says NO SPEECH
+DETECTED, say so; never quote suspect text as something that was said."""
+
+server = MCPServer(PACKAGE, instructions=INSTRUCTIONS)
+
+
+def _runs_dir() -> Path:
+    base = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
+    return Path(base) / PACKAGE / "runs"
+
+
+@server.tool(structured_output=False)
+async def analyze_video(
+    source: str,
+    ctx: Context,
+    mode: Literal["full", "reel"] = "full",
+    out_dir: str | None = None,
+    cookies: str | None = None,
+    device: Literal["auto", "cuda", "cpu"] = "auto",
+    ocr: bool = True,
+    subtitles: bool = True,
+    max_frames: int = DEFAULT_MAX_FRAMES,
+    timeout_s: float = DEFAULT_TIMEOUT_S,
+) -> str:
+    """Analyze a video URL (YouTube, TikTok, Instagram, X and anything yt-dlp supports) or a local file.
+
+    Returns the Markdown summary (transcript with speech/music labels and
+    suspect flags, on-screen text, key frame list, and with mode="reel" the
+    reel facts) followed by the path of report.json for get_frames and
+    get_transcript. Takes from seconds to minutes; progress is reported.
+
+    Args:
+        source: video URL or local file path.
+        mode: "reel" adds hook (first 3 s), cuts, words per minute, on-screen
+            text share, word-by-word captions, ending (last 5 s), calls to
+            action and loop facts. Use it for short vertical videos.
+        out_dir: where media, frames and report.json go. Default: a folder
+            per video under ~/.cache/watchreel/runs.
+        cookies: Netscape cookies file for posts that need a login. Never
+            read unless given.
+        device: speech recognition and OCR device.
+        ocr: read on-screen text.
+        subtitles: use platform subtitles in the original language when present.
+        max_frames: key frame budget.
+        timeout_s: stop the analysis after this many seconds.
+    """
+    out = Path(out_dir).expanduser() if out_dir else _runs_dir() / slug_for(source)
+    cmd = [sys.executable, "-m", f"{PACKAGE}.cli", source, "--out", str(out), "--format", "md", "--mode", mode, "--device", device, "--max-frames", str(max_frames)]
+    if not ocr:
+        cmd.append("--no-ocr")
+    if not subtitles:
+        cmd.append("--no-subtitles")
+    if cookies:
+        cmd += ["--cookies", str(Path(cookies).expanduser())]
+
+    started = time.monotonic()
+    stage = "starting"
+    log: list[str] = []
+
+    async def heartbeat() -> None:
+        while True:
+            await anyio.sleep(HEARTBEAT_S)
+            await ctx.report_progress(time.monotonic() - started, None, f"{stage} ({time.monotonic() - started:.0f} s elapsed)")
+
+    async def read_log(stream) -> None:
+        nonlocal stage
+        buffer = ""
+        async for chunk in stream:
+            buffer += chunk.decode("utf-8", "replace")
+            *lines, buffer = buffer.split("\n")
+            for line in lines:
+                log.append(line)
+                if line.startswith(f"{PACKAGE}: stage "):
+                    stage = line.removeprefix(f"{PACKAGE}: ")
+                    await ctx.report_progress(time.monotonic() - started, None, stage)
+
+    process = await anyio.open_process(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    try:
+        with anyio.move_on_after(timeout_s) as scope:
+            async with anyio.create_task_group() as tg:
+                tg.start_soon(heartbeat)
+                assert process.stderr is not None
+                await read_log(process.stderr)
+                await process.wait()
+                tg.cancel_scope.cancel()
+    finally:
+        if process.returncode is None:
+            process.kill()
+            with anyio.CancelScope(shield=True):
+                await process.wait()
+    if scope.cancelled_caught:
+        raise ToolError(f"analysis did not finish in {timeout_s:g} s and was stopped (last stage: {stage}). Pass a larger timeout_s for long videos.")
+    if process.returncode != 0:
+        errors = [ln for ln in log if ln.startswith(f"{PACKAGE}: error")] or log[-3:]
+        meaning = EXIT_CODES.get(process.returncode, "unexpected error")
+        raise ToolError(f"analysis failed ({meaning}, exit code {process.returncode}): " + " | ".join(errors))
+    summary = (out / "report.md").read_text(encoding="utf-8")
+    return f"{summary}\nreport.json: {out / 'report.json'}\nframes: {out / 'frames'}\n"
+
+
+def _load(report_path: str) -> dict:
+    path = Path(report_path).expanduser()
+    if not path.is_file():
+        raise ToolError(f"report not found: {report_path} (run analyze_video first; it prints the report.json path)")
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise ToolError(f"not a watchreel report: {report_path} ({exc})") from exc
+
+
+def _label(t: float) -> str:
+    return f"{int(t // 60)}:{t % 60:04.1f}"
+
+
+@server.tool(structured_output=False)
+def get_frames(
+    report_path: str,
+    timestamps: list[float] | None = None,
+    start: float | None = None,
+    end: float | None = None,
+    count: int = 4,
+    max_side: int = 1024,
+) -> list[str | Image]:
+    """Return video frames as images so you can see them.
+
+    Give `timestamps` (seconds) for exact moments, or `start`/`end` to get
+    `count` frames spread evenly over that range (default: the whole video).
+    At most 12 frames per call. Frames are cut from the downloaded media;
+    if it is gone, the nearest saved key frames are returned instead.
+
+    Args:
+        report_path: report.json path returned by analyze_video.
+        timestamps: exact times in seconds.
+        start: range start in seconds.
+        end: range end in seconds.
+        count: frames to spread over the range.
+        max_side: longest image side in pixels.
+    """
+    report = _load(report_path)
+    duration = (report.get("metadata") or {}).get("duration") or 0.0
+    if timestamps:
+        times = [float(t) for t in timestamps][:MAX_FRAMES_PER_CALL]
+    else:
+        a = max(0.0, start or 0.0)
+        b = end if end is not None else duration
+        if b <= a:
+            raise ToolError(f"empty range: start {a} >= end {b}")
+        n = max(1, min(count, MAX_FRAMES_PER_CALL))
+        times = [round(a + (i + 0.5) * (b - a) / n, 2) for i in range(n)]
+    if duration:
+        times = [min(max(t, 0.0), max(duration - 0.05, 0.0)) for t in times]
+
+    media_path = Path((report.get("source") or {}).get("media_path") or "")
+    key_frames = [f for f in (report.get("frames") or {}).get("items", []) if Path(f["path"]).is_file()]
+    out: list[str | Image] = []
+    with tempfile.TemporaryDirectory(prefix=f"{PACKAGE}-mcp-") as tmp:
+        for i, t in enumerate(times):
+            dest = Path(tmp) / f"{i}.jpg"
+            if media_path.is_file() and media.extract_frame(media_path, t, dest, max_side=max_side):
+                out += [f"frame at {_label(t)} (t={t:g}s)", Image(data=dest.read_bytes(), format="jpeg")]
+            elif key_frames:
+                near = min(key_frames, key=lambda f: abs(f["t"] - t))
+                out += [f"frame at {_label(near['t'])} (nearest saved key frame to t={t:g}s; media file is gone)", Image(path=near["path"])]
+            else:
+                out.append(f"no frame at t={t:g}s: the media file and key frames are gone")
+    return out
+
+
+@server.tool(structured_output=False)
+def get_transcript(report_path: str, start: float = 0.0, end: float | None = None) -> str:
+    """Return the transcript between `start` and `end` seconds (default: to the end).
+
+    Each line is [start–end] text. Segments marked SUSPECT were probably
+    invented by the speech recognizer (over music, silence or noise): do not
+    quote them as speech. Non-speech segments carry their audio class.
+
+    Args:
+        report_path: report.json path returned by analyze_video.
+        start: range start in seconds.
+        end: range end in seconds.
+    """
+    report = _load(report_path)
+    tr = report.get("transcript") or {}
+    stop = float("inf") if end is None else end
+    head = f"Transcript {ts(start)}–{ts(end if end is not None else (report.get('metadata') or {}).get('duration'))} · source: {tr.get('source')} · language: {tr.get('language') or 'unknown'}"
+    lines = [head]
+    if not report.get("has_speech"):
+        lines.append("NO SPEECH DETECTED in this video: any text below is suspect or non-speech.")
+    picked = [s for s in tr.get("segments", []) if s["end"] > start and s["start"] < stop]
+    for s in picked:
+        when = f"[{ts(s['start'])}–{ts(s['end'])}]"
+        if s.get("suspect"):
+            lines.append(f"{when} SUSPECT ({', '.join(s.get('suspect_reasons') or [])}), probably not real speech: \"{s['text']}\"")
+        elif s.get("class") != "speech":
+            lines.append(f"{when} ({s.get('class')}) {s['text']}")
+        else:
+            lines.append(f"{when} {s['text']}")
+    if not picked:
+        lines.append(f"No transcript segments between {ts(start)} and {ts(end) if end is not None else 'the end'}.")
+    return "\n".join(lines)
+
+
+def main() -> int:
+    server.run("stdio")
+    return 0
