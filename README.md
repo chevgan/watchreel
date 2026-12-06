@@ -1,5 +1,7 @@
 # watchreel
 
+<!-- mcp-name: io.github.chevgan/watchreel -->
+
 Turn a video link or a local file into structured JSON and Markdown for LLMs and agents:
 
 - **speech** with an honest label for every segment (speech / music / noise / silence) and a `suspect` flag on text the recognizer probably made up;
