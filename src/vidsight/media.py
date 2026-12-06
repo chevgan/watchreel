@@ -83,16 +83,17 @@ def decode_audio(path: Path) -> np.ndarray:
     return np.frombuffer(proc.stdout, dtype=np.float32).copy()
 
 
-def scene_changes(path: Path, threshold: float = 0.1) -> list[tuple[float, float]]:
-    """(time, score) of every frame whose scene-change score exceeds `threshold`.
+def scene_changes(path: Path, threshold: float = 0.1, sample_fps: int = 4) -> list[tuple[float, float]]:
+    """(time, score) of every sampled frame whose scene-change score exceeds `threshold`.
 
-    Frames are downscaled first: the score only needs coarse structure and
-    this keeps the pass fast on long videos.
+    Frames are compared at `sample_fps` rather than at the native rate, so a
+    short crossfade still scores as a change, and they are downscaled first:
+    the score only needs coarse structure and this keeps long videos fast.
     """
     proc = _run(
         [
             "ffmpeg", "-nostdin", "-hide_banner", "-nostats", "-v", "error", "-i", str(path), "-an", "-sn", "-dn",
-            "-vf", f"scale=160:-2,select='gt(scene\\,{threshold})',metadata=mode=print:file=-", "-f", "null", "-",
+            "-vf", f"fps={sample_fps},scale=160:-2,select='gt(scene\\,{threshold})',metadata=mode=print:file=-", "-f", "null", "-",
         ],
         "scene detection",
     )

@@ -10,7 +10,7 @@ from .report import Frame
 DEFAULT_MAX_FRAMES = 40
 SHORT_CLIP_S = 10.0
 SHORT_CLIP_STEP_S = 0.5
-SCENE_MIN_SCORE = 0.25
+SCENE_MIN_SCORE = 0.2
 SCENE_SHARE = 0.7  # part of the budget scene changes may take
 
 
