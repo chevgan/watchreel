@@ -130,7 +130,9 @@ def analyze(
         t = time.monotonic()
         frame_dir = out / "frames" if frames else Path(tempfile.mkdtemp(prefix=f"{PACKAGE}-frames-"))
         if frames and frame_dir.exists():
-            shutil.rmtree(frame_dir)
+            # Only our own files from an earlier run; never anything else in --out.
+            for old in frame_dir.glob("frame_*.jpg"):
+                old.unlink()
         items = frames_mod.extract(media_path, frame_dir, duration, max_frames)
         timings["frames"] = _since(t)
         if frames:
