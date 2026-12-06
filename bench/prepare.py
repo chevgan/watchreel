@@ -22,16 +22,24 @@ FLASH_COLOR = "0xFF00FF"
 GAP_S = 0.6  # silence between FLEURS utterances
 TRIM = "silenceremove=start_periods=1:start_threshold=-35dB"  # drop leading audio below -35 dB
 
-SOURCES = {
+SOURCES = {  # random sources have a fixed seed: two renders of a clip are the same frame for frame
     "mandelbrot": "mandelbrot=s={s}:r=25:maxiter=200",
     "mandelbrot2": "mandelbrot=s={s}:r=25:maxiter=200:start_x=-0.743643887037158704752191506114774:start_y=-0.131825904205311970493132056385139:start_scale=0.5",
-    "life": "life=s={s}:r=25:mold=10:ratio=0.1:death_color=#C83232:life_color=#00ff00",
-    "cellauto": "cellauto=s={s}:r=25:rule=110",
+    "life": "life=s={s}:r=25:mold=10:ratio=0.1:seed=1:death_color=#C83232:life_color=#00ff00",
+    "cellauto": "cellauto=s={s}:r=25:rule=110:seed=1",
     "smptehdbars": "smptehdbars=s={s}:r=25",
     "rgbtestsrc": "rgbtestsrc=s={s}:r=25",
-    "gradients": "gradients=s={s}:r=25:speed=0.02:c0=0x10243a:c1=0x1f4d3a:c2=0x3a2a10:c3=0x102a4d:nb_colors=4",
+    "gradients": "gradients=s={s}:r=25:speed=0.02:c0=0x10243a:c1=0x1f4d3a:c2=0x3a2a10:c3=0x102a4d:nb_colors=4:seed=1",
     "orange": "color=c=0xE07020:s={s}:r=25,noise=alls=25:allf=t",
     "teal": "color=c=0x208080:s={s}:r=25,noise=alls=25:allf=t",
+}
+AUDIO_SOURCES = {
+    "silence": "anullsrc=r=44100:cl=stereo",
+    "room_tone": "anoisesrc=color=brown:amplitude=0.02:r=44100:seed=1",
+    "pink_noise": "anoisesrc=color=pink:amplitude=0.4:r=44100:seed=1",
+    # Four chords, two seconds each, over a noise hi-hat on every half second.
+    "synth_music": "aevalsrc='(0.18*sin(2*PI*F*t)+0.12*sin(2*PI*F*1.26*t)+0.12*sin(2*PI*F*1.5*t))*(0.6+0.4*sin(2*PI*4*t))+0.25*(random(0)-0.5)*exp(-40*mod(t,0.5))"
+    ":s=44100'".replace("F", "220*if(lt(mod(t,8),2),1,if(lt(mod(t,8),4),1.335,if(lt(mod(t,8),6),1.498,1.189)))"),
 }
 
 
@@ -116,14 +124,7 @@ def make_audio(case: dict, out: Path, cache: Path, sources: dict) -> dict:
     m = case["make"]
     secs = m["seconds"]
     if m["kind"] == "audio":
-        lavfi = {
-            "silence": "anullsrc=r=44100:cl=stereo",
-            "room_tone": "anoisesrc=color=brown:amplitude=0.02:r=44100",
-            "pink_noise": "anoisesrc=color=pink:amplitude=0.4:r=44100",
-            # Four chords, two seconds each, over a noise hi-hat on every half second.
-            "synth_music": "aevalsrc='(0.18*sin(2*PI*F*t)+0.12*sin(2*PI*F*1.26*t)+0.12*sin(2*PI*F*1.5*t))*(0.6+0.4*sin(2*PI*4*t))+0.25*(random(0)-0.5)*exp(-40*mod(t,0.5))"
-            ":s=44100'".replace("F", "220*if(lt(mod(t,8),2),1,if(lt(mod(t,8),4),1.335,if(lt(mod(t,8),6),1.498,1.189)))"),
-        }[m["audio"]]
+        lavfi = AUDIO_SOURCES[m["audio"]]
         ffmpeg("-f", "lavfi", "-i", f"{AUDIO_BG}:d={secs}", "-f", "lavfi", "-t", str(secs), "-i", lavfi, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(out))
     else:
         src = sources[m["source"]]
