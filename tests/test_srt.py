@@ -65,9 +65,13 @@ def test_long_segment_is_split_into_readable_cues():
     assert sum(bool(re.search(r"[.,]$", c[2])) for c in result) >= 2
 
 
-def test_one_long_word_is_kept_whole():
-    word = "Donaudampfschifffahrtsgesellschaftskapitaenswitwenrentenversicherungsanstalt" * 2
-    assert cues(to_srt(Transcript(segments=[Segment(0, 9, word)])))[0][2] == word
+def test_text_without_spaces_is_split_too():
+    # Chinese or Japanese speech has no spaces between words.
+    text = "今天我们来学习如何安装这个工具然后创建一个新项目并添加依赖包" * 3
+    result = cues(to_srt(Transcript(segments=[Segment(0, 20, text)])))
+    assert len(result) >= 3 and "".join(c[2].replace("\n", "") for c in result) == text
+    assert all(end - start <= 7.5 for start, end, _ in result)
+    assert all(len(line) <= LINE_CHARS for c in result for line in c[2].split("\n"))
 
 
 def test_short_tail_is_not_left_on_its_own():

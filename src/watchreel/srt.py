@@ -29,11 +29,14 @@ def _split_text(text: str, pieces: int) -> list[str]:
     """Split text at word boundaries into chunks of about len(text) / pieces characters, at most CUE_CHARS.
 
     A chunk ends early after a sentence mark or a comma once it is half full.
+    A "word" longer than the limit (Chinese, Japanese or Thai, written
+    without spaces) is cut into pieces of the limit.
     """
     limit = max(1, min(CUE_CHARS, -(-len(text) // max(pieces, 1))))
+    words = [w[i : i + limit] for w in text.split() for i in range(0, len(w), limit)]
     chunks: list[str] = []
     current = ""
-    for word in text.split():
+    for word in words:
         candidate = f"{current} {word}" if current else word
         if current and len(candidate) > limit:
             chunks.append(current)
@@ -54,7 +57,7 @@ def _wrap(text: str) -> str:
     middle = len(text) // 2
     spaces = [i for i, ch in enumerate(text) if ch == " "]
     if not spaces:
-        return text
+        return f"{text[:middle]}\n{text[middle:]}"
     cut = min(spaces, key=lambda i: abs(i - middle))
     return f"{text[:cut]}\n{text[cut + 1 :]}"
 

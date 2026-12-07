@@ -44,7 +44,7 @@ watchreel mcp        # MCP server on stdio
 
 The report is printed to stdout and written to `report.json` and `report.md` (and, when there is speech, subtitles in `transcript.srt`) in the output directory (default `./watchreel-out/<slug>-<hash>/`, where the hash comes from the full URL or absolute path, so two files with the same name do not share a folder), together with the downloaded media and `frames/`.
 
-`--batch N` takes a profile, channel or playlist URL and analyzes its first N videos (1 to 50) in the site's order, which on a profile is usually the newest first; the mode defaults to `reel`. Each video gets its own folder inside the output directory, as a single run would write it, and the output directory gets `summary.md` and `summary.json`: one row per video with its date, length, views, likes, views divided by the batch median (`x median`) and, in reel mode, the hook, cuts per 10 s, words per minute, on-screen text share, word-by-word captions, calls to action and loop. A video that fails is listed with its error and the others go on; the run fails only when none could be analyzed. Instagram profiles usually need `--cookies`. Three YouTube Shorts took 53 s on an M5 Pro.
+`--batch N` takes a profile, channel or playlist URL and analyzes its first N videos (1 to 50) in the site's order, which on a profile is usually the newest first; the mode defaults to `reel`. Each video gets its own folder inside the output directory, as a single run would write it, and the output directory gets `summary.md` and `summary.json`: one row per video with its date, length, views, likes, views divided by the batch median (`x median`) and, in reel mode, the hook, cuts per 10 s, words per minute, on-screen text share, word-by-word captions, calls to action and loop. Rows also carry the video's age in days: views of a video younger than 7 days are still growing. The summary is rewritten after every video, so a run that is stopped or times out keeps what it finished. A video that fails is listed with its error and the others go on; the run fails only when none could be analyzed, with the error kind they share. A YouTube channel's main page lists tabs, not videos: pass a tab such as `@channel/shorts` or `@channel/videos`. Instagram profiles do not work, because yt-dlp marks its Instagram profile extractor as broken; TikTok profiles, YouTube tabs and playlists do. Three YouTube Shorts took 53 s on an M5 Pro.
 
 `--subtitles` says where the transcript of a link comes from (see [How it decides](#how-it-decides)):
 
@@ -105,6 +105,12 @@ trusted = [s.text for s in report.transcript.segments if not s.suspect]
 print(report.reel.cuts_per_10s, report.reel.words_per_minute)
 print(report.to_markdown())          # compact summary for an LLM context
 data = report.to_dict()              # JSON-ready, with "schema_version"
+srt = report.to_srt()                # subtitles from the trusted speech, "" when there is none
+
+# Several videos: writes each video's reports and summary.md / summary.json into the folder.
+summary = watchreel.analyze_batch("https://www.youtube.com/@channel/shorts", "out", limit=10, mode="reel")
+for row in summary.rows:
+    print(row.url, row.age_days, row.views, row.views_vs_median, row.cuts_per_10s)
 ```
 
 The JSON schema (version 0.2) is in [`src/watchreel/schema/report.schema.json`](../src/watchreel/schema/report.schema.json).

@@ -1,5 +1,6 @@
 """Turn a video link or file into structured JSON for LLMs and agents."""
 
+from .batch import analyze_batch
 from .errors import (
     AnalysisError,
     DownloadFailed,
@@ -21,4 +22,5 @@ __all__ = [
     "Report",
     "SourceNotFound",
     "analyze",
+    "analyze_batch",
 ]

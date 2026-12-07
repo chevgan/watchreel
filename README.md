@@ -79,7 +79,7 @@ Ask the agent "watch this tutorial and make a skill from it". With the watchreel
 
 ## Compare a whole account
 
-`watchreel <profile, channel or playlist> --batch 10` (MCP `analyze_batch`) breaks down the first 10 videos side by side: views against the batch median, and for reels the hook, cuts, pace, captions, calls to action and loop. Ask the agent "what do this creator's best reels have in common?" and it compares the hits with the rest from those facts. Each video also gets its full report, and three YouTube Shorts took under a minute on a Mac.
+`watchreel <channel tab, TikTok profile or playlist> --batch 10` (MCP `analyze_batch`) breaks down the first 10 videos side by side: age, views against the batch median, and for reels the hook, cuts, pace, captions, calls to action and loop. Ask the agent "what do this creator's best reels have in common?" and it compares the hits with the rest from those facts, leaving out videos less than a week old. Instagram profiles do not work yet: yt-dlp cannot list them. Each video also gets its full report, and three YouTube Shorts took under a minute on a Mac.
 
 ## Write a post from a video
 

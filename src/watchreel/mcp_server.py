@@ -52,10 +52,11 @@ watchreel turns a video URL or file into a report: honest transcript (speech vs
 music/noise/silence, `suspect` marks text the recognizer probably invented),
 on-screen text, key frames, metadata, and with mode="reel" the hook, cuts,
 pace, captions, calls to action and loop of a short vertical video.
-For a profile, channel or playlist, analyze_batch breaks down its first
-videos side by side (views against the median, hook, cuts, pace, calls to
-action); compare the videos well above the median with the rest from those
-facts, say the batch is small, and do not claim causes.
+For a profile, channel tab or playlist, analyze_batch breaks down its first
+videos side by side (age, views against the median, hook, cuts, pace, calls
+to action); compare the videos well above the median with the rest from those
+facts, leave videos younger than 7 days out of hits and misses, say when there
+are no view counts to compare, say the batch is small, and do not claim causes.
 Call analyze_video first for one video; it returns a Markdown summary and the paths of
 report.md, report.json and frames, and of transcript.srt (subtitles) when there
 is speech. When you answer from it, end by telling the user the folder where
@@ -141,10 +142,11 @@ def _find_local(source: str, roots: list[Path]) -> Path:
     raise ToolError(f"no such file: {source} (relative to this server's working directory {Path.cwd()}, which may not be your project; the client sent no roots). Pass an absolute path.")
 
 
-async def _run_cli(cmd: list[str], ctx: Context, timeout_s: float) -> None:
+async def _run_cli(cmd: list[str], ctx: Context, timeout_s: float, timeout_hint: str = "Pass a larger timeout_s for long videos.") -> None:
     """Run the command line in a child process, forward its stages as progress, raise ToolError on failure."""
     started = time.monotonic()
     stage = "starting"
+    video = ""  # "video 3/10: " while a batch runs
     log: list[str] = []
 
     async def heartbeat() -> None:
@@ -153,7 +155,7 @@ async def _run_cli(cmd: list[str], ctx: Context, timeout_s: float) -> None:
             await ctx.report_progress(time.monotonic() - started, None, f"{stage} ({time.monotonic() - started:.0f} s elapsed)")
 
     async def read_log(stream) -> None:
-        nonlocal stage
+        nonlocal stage, video
         buffer = ""
         async for chunk in stream:
             buffer += chunk.decode("utf-8", "replace")
@@ -162,6 +164,10 @@ async def _run_cli(cmd: list[str], ctx: Context, timeout_s: float) -> None:
                 log.append(line)
                 if line.startswith(f"{PACKAGE}: stage "):
                     stage = line.removeprefix(f"{PACKAGE}: ")
+                    if stage.startswith("stage video "):
+                        video = stage.removeprefix("stage ").split(":", 1)[0] + ": "
+                    else:
+                        stage = video + stage
                     await ctx.report_progress(time.monotonic() - started, None, stage)
 
     process = await anyio.open_process(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
@@ -179,7 +185,7 @@ async def _run_cli(cmd: list[str], ctx: Context, timeout_s: float) -> None:
             with anyio.CancelScope(shield=True):
                 await process.wait()
     if scope.cancelled_caught:
-        raise ToolError(f"analysis did not finish in {timeout_s:g} s and was stopped (last stage: {stage}). Pass a larger timeout_s for long videos.")
+        raise ToolError(f"analysis did not finish in {timeout_s:g} s and was stopped (last stage: {stage}). {timeout_hint}")
     if process.returncode != 0:
         errors = [ln for ln in log if ln.startswith(f"{PACKAGE}: error")] or log[-3:]
         meaning = EXIT_CODES.get(process.returncode, "unexpected error")
@@ -288,27 +294,30 @@ async def analyze_batch(
     subtitles: Literal["manual", "any", "off"] = "manual",
     timeout_s: float = DEFAULT_TIMEOUT_S,
 ) -> str:
-    """Analyze the first videos of a profile, channel or playlist URL (TikTok, Instagram, YouTube and others yt-dlp supports) side by side.
+    """Analyze the first videos of a profile, channel or playlist URL (a YouTube channel tab such as /shorts or /videos, a playlist, a TikTok profile, others yt-dlp lists) side by side.
 
-    Returns a Markdown table with one row per video: date, length, views and
-    views divided by the batch median, and with mode="reel" the hook, cuts
+    Returns a Markdown table with one row per video: date, age in days,
+    length, views and views divided by the batch median, and with mode="reel" the hook, cuts
     per 10 s, words per minute, on-screen text share, word-by-word captions,
     calls to action and loop. Each video also gets a full report in its own
-    folder (paths listed), for get_frames and get_transcript. Takes about as
+    folder (report.json paths listed, for get_frames and get_transcript). Takes about as
     long as analyze_video on each video in turn; progress is reported.
 
     Args:
-        source: profile, channel or playlist URL; for one video use analyze_video.
+        source: profile, channel tab or playlist URL; for one video use
+            analyze_video. Instagram profiles do not work: yt-dlp marks its
+            Instagram profile extractor as broken.
         limit: how many videos, 1 to 50, in the site's order (on a profile
             usually the newest first).
         mode: "reel" (default) for short vertical videos, "full" for others.
         out_dir: where the summary and the per-video folders go. Leave it
             out unless the user names a folder; the default is as for
             analyze_video.
-        cookies: Netscape cookies file; Instagram profiles usually need one.
+        cookies: Netscape cookies file, for lists that need a login.
         device: speech recognition and OCR device.
         subtitles: as for analyze_video.
-        timeout_s: stop after this many seconds for the whole batch.
+        timeout_s: stop after this many seconds for the whole batch; the
+            videos done by then stay in summary.md.
     """
     if not 1 <= limit <= MAX_BATCH:
         raise ToolError(f"limit must be between 1 and {MAX_BATCH}")
@@ -319,7 +328,8 @@ async def analyze_batch(
     cmd = [sys.executable, "-m", f"{PACKAGE}.cli", source, "--batch", str(limit), "--out", str(out), "--format", "md", "--mode", mode, "--device", device, "--subtitles", subtitles]
     if cookies:
         cmd += ["--cookies", str(Path(cookies).expanduser())]
-    await _run_cli(cmd, ctx, timeout_s)
+    hint = f"The videos done so far are in {out / 'summary.md'}. Pass a larger timeout_s or a smaller limit."
+    await _run_cli(cmd, ctx, timeout_s, hint)
     summary = (out / "summary.md").read_text(encoding="utf-8")
     return f"{summary}\nsummary.md: {out / 'summary.md'}\nsummary.json: {out / 'summary.json'}\n"
 

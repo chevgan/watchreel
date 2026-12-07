@@ -251,7 +251,8 @@ usually say.
   Quote only trusted speech, word for word, and never `suspect` text. Mark the
   speaker's opinions as theirs ("he argues that ..."). Do not add examples,
   reasons or advice of your own; if the post needs more than the video gives,
-  ask the user or leave it out.
+  ask the user or leave it out. A quote translated into another language is
+  marked as a translation, not given as the speaker's words.
 - Put the time next to each point in your draft for the user (`1:42`), so it can
   be checked; drop the times from the final text if the format has no room for them.
 - Write in the language the user asks for; otherwise in the language they wrote
@@ -269,13 +270,21 @@ usually say.
 
 ## 8. Compare the videos of an account
 
-When the user gives a profile, channel or playlist and asks what works there
+When the user gives a profile, channel tab or playlist and asks what works there
 ("what do this creator's best reels have in common?"), run `analyze_batch`
 (`--batch N`), 10 videos unless the user says otherwise; reel mode is the
-default. It takes a while: tell the user how many videos and roughly how long.
+default. Each video is downloaded and analyzed in turn: tell the user how many,
+and that a short takes somewhere around 20 seconds on a recent Mac, more on an
+older one or for longer videos. A YouTube channel needs a tab (`/shorts`,
+`/videos`); Instagram profiles do not work (yt-dlp cannot list them), so ask
+for the reel links instead.
 
 1. Read the table. `x median` is each video's views against the batch's median:
-   well above 1 is a hit for this account, well below 1 a miss.
+   well above 1 is a hit for this account, well below 1 a miss. A video
+   younger than 7 days (`age (days)`) is still gaining views: it is neither,
+   so leave it out of the comparison and say so. If there are no view counts,
+   say the videos cannot be compared by views and do not pick hits by likes
+   or by your own taste.
 2. Compare the hits with the rest, fact by fact: the hook's words and first
    frame, cuts per 10 s, words per minute, captions, calls to action, length,
    loop. Open the reports or frames of the hits when the difference is visual.
@@ -283,6 +292,4 @@ default. It takes a while: tell the user how many videos and roughly how long.
    rests on) and **"What the rest do differently"**. Say plainly that a batch
    of 10 is small and the patterns are guesses, not causes; views also depend
    on posting time, trends and luck, which the report cannot see.
-4. If videos failed (listed under "Failed"), say which and why; with an
-   Instagram profile that is usually a missing cookies file.
-
+4. If videos failed (listed under "Failed"), say which and why, from the error.

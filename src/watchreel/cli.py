@@ -119,9 +119,6 @@ def main(argv: list[str] | None = None) -> int:
         return 130
 
     if args.batch is not None:
-        out_dir.mkdir(parents=True, exist_ok=True)
-        (out_dir / "summary.json").write_text(summary.to_json(), encoding="utf-8")
-        (out_dir / "summary.md").write_text(summary.to_markdown(), encoding="utf-8")
         logging.getLogger(PACKAGE).info("summary written to %s", out_dir)
         sys.stdout.write(summary.to_json() + "\n" if args.format == "json" else summary.to_markdown())
         return 0
