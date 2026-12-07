@@ -249,7 +249,9 @@ usually say.
 
 - Every claim, number and name comes from the transcript or the on-screen text.
   Quote only trusted speech, word for word, and never `suspect` text. Mark the
-  speaker's opinions as theirs ("he argues that ...").
+  speaker's opinions as theirs ("he argues that ..."). Do not add examples,
+  reasons or advice of your own; if the post needs more than the video gives,
+  ask the user or leave it out.
 - Put the time next to each point in your draft for the user (`1:42`), so it can
   be checked; drop the times from the final text if the format has no room for them.
 - Write in the language the user asks for; otherwise in the language they wrote

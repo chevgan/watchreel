@@ -81,7 +81,8 @@ out or replaced, with the times. Save it as skill/<name>/SKILL.md next to
 report.md and ask before installing it.
 For a post, thread, summary or YouTube chapters from a video, take every claim,
 number and quote from the report (never suspect text), keep the times next to
-the points in your draft, and credit and link a video that is not the user's.
+the points in your draft, add no examples or claims of your own, and credit
+and link a video that is not the user's.
 YouTube chapters start at 0:00, at least three, each at least 10 s long."""
 
 server = MCPServer(PACKAGE, instructions=INSTRUCTIONS, version=package_version())
@@ -222,8 +223,10 @@ async def analyze_video(
         mode: "reel" adds hook (first 3 s), cuts, words per minute, on-screen
             text share, word-by-word captions, ending (last 5 s), calls to
             action and loop facts. Use it for short vertical videos.
-        out_dir: where media, frames and the reports go; a relative path is
-            taken from the client's first root. Default: watchreel-out/<video>
+        out_dir: where media, frames and the reports go. Leave it out
+            unless the user names a folder: the default is where the user
+            looks for it. A relative path is taken from the client's first
+            root. Default: watchreel-out/<video>
             in the client's first root (the user's project folder), or a
             folder per video under ~/.cache/watchreel/runs when the client
             sends no roots or the first root is not a writable folder.
@@ -299,8 +302,9 @@ async def analyze_batch(
         limit: how many videos, 1 to 50, in the site's order (on a profile
             usually the newest first).
         mode: "reel" (default) for short vertical videos, "full" for others.
-        out_dir: where the summary and the per-video folders go. Default as
-            for analyze_video.
+        out_dir: where the summary and the per-video folders go. Leave it
+            out unless the user names a folder; the default is as for
+            analyze_video.
         cookies: Netscape cookies file; Instagram profiles usually need one.
         device: speech recognition and OCR device.
         subtitles: as for analyze_video.
