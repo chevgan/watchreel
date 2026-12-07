@@ -87,7 +87,7 @@ Ask the agent "watch this tutorial and make a skill from it". With the watchreel
 
 ## Who speaks when
 
-`--speakers` (MCP `speakers=true`) splits a podcast, interview or dialogue by voice: every line of the transcript starts with `S1:`, `S2:`, ..., and the report says how long each voice talks. Two small models (35 MB, pyannote segmentation 3.0 and 3D-Speaker CAM++ through sherpa-onnx) are downloaded once and run on the CPU, about 2 seconds per minute of audio. S1 and S2 are voices, not names: the agent names a speaker only when the video says who they are. On a test that switches between two real podcast voices every 10 seconds, all 8 turns came out right, each within 0.4 s.
+`--speakers` (MCP `speakers=true`) splits a podcast, interview or dialogue by voice: every line of the transcript starts with `S1:`, `S2:`, ..., and the report says how long each voice talks. Two small models (35 MB, pyannote segmentation 3.0 and 3D-Speaker CAM++ through sherpa-onnx) are downloaded once and run on the CPU, about 2 seconds per minute of audio. S1 and S2 are voices, not names: the agent names a speaker only when the video says who they are. In a hand test that switches between two real podcast voices every 10 seconds, all 8 turns came out right, each within 0.4 s; with music under the voices and fast edits it finds more voices than there are people.
 
 ## Install
 

@@ -295,6 +295,10 @@ def test_loudness_lands_in_the_reel():
         ("please visit librivox dot org", True, [("url", "librivox.org")]),
         ("заходи на watchreel точка ру", True, [("url", "watchreel.ru")]),
         ("please visit librivox dot org", False, []),
+        ("Tap the red dot to start recording", True, []),
+        ("the dot com bubble", True, []),
+        ("Follow.me and Ok.so", False, []),
+        ("join t.me/my_channel or www.example.co", False, [("url", "t.me/my_channel"), ("url", "www.example.co")]),
     ],
 )
 def test_find_mentions(text, spoken, found):
@@ -344,3 +348,5 @@ def test_voice_pauses_need_a_clear_gap_between_voiced_frames():
     probs = np.array([0.0] * 10 + [0.9] * 20 + [0.2] * 5 + [0.9] * 5 + [0.1] * 20 + [0.45] * 3 + [0.9] * 5 + [0.0] * 30, dtype=np.float32)
     # Silence before the first and after the last voice is not a pause; 5 frames (0.16 s) is too short.
     assert voice_pauses(probs) == [(round(40 * frame, 2), round(63 * frame, 2))]
+    # Music only: no voice at all is not "no pauses".
+    assert voice_pauses(np.full(100, 0.1, dtype=np.float32)) is None

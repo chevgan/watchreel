@@ -281,7 +281,7 @@ async def analyze_video(
     if num_speakers is not None:
         if num_speakers < 1:
             raise ToolError("num_speakers must be 1 or more")
-        cmd += ["--speakers", str(num_speakers)]
+        cmd += ["--num-speakers", str(num_speakers)]
     elif speakers:
         cmd.append("--speakers")
     if cookies:

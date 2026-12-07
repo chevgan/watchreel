@@ -92,7 +92,10 @@ def model_path(model: _Model, cache: Path | None = None) -> Path:
             raise MissingDependency(f"the speaker model from {model.url} has an unexpected checksum ({digest}); not using it")
         if model.member:
             with tarfile.open(download, "r:bz2") as tar:
-                member = tar.extractfile(model.member)
+                try:
+                    member = tar.extractfile(model.member)
+                except KeyError:
+                    member = None
                 if member is None:
                     raise MissingDependency(f"{model.member} not found in {model.url}")
                 (Path(tmp) / "model").write_bytes(member.read())

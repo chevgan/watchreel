@@ -37,7 +37,7 @@ watchreel https://www.youtube.com/watch?v=... --speakers --format md      # podc
 
 ```
 watchreel <url|path> [--out DIR] [--format json|md] [--mode full|reel] [--batch N] [--no-ocr] [--ocr-cjk]
-                    [--speakers [N]] [--no-frames] [--subtitles manual|any|off] [--no-subtitles] [--max-frames N]
+                    [--speakers] [--num-speakers N] [--no-frames] [--subtitles manual|any|off] [--no-subtitles] [--max-frames N]
                     [--cookies FILE] [--device auto|cuda|mps|cpu] [--model NAME] [-q]
 watchreel --version
 watchreel mcp        # MCP server on stdio
@@ -47,7 +47,7 @@ The report is printed to stdout and written to `report.json` and `report.md` (an
 
 `--batch N` takes a profile, channel or playlist URL and analyzes its first N videos (1 to 50) in the site's order, which on a profile is usually the newest first; the mode defaults to `reel`. Each video gets its own folder inside the output directory, as a single run would write it, and the output directory gets `summary.md` and `summary.json`: one row per video with its date, length, views, likes, views divided by the batch median (`x median`) and, in reel mode, the hook, cuts per 10 s, words per minute, on-screen text share, word-by-word captions, calls to action and loop. Rows also carry the video's age in days: views of a video younger than 7 days are still growing. The summary is rewritten after every video, so a run that is stopped or times out keeps what it finished. A video that fails is listed with its error and the others go on; the run fails only when none could be analyzed, with the error kind they share. A YouTube channel's main page lists tabs, not videos: pass a tab such as `@channel/shorts` or `@channel/videos`. Instagram profiles do not work, because yt-dlp marks its Instagram profile extractor as broken; TikTok profiles, YouTube tabs and playlists do. Three YouTube Shorts took 53 s on an M5 Pro.
 
-`--speakers` finds who speaks when (see [Speakers](#speakers)); `--speakers 2` when the number of speakers is known.
+`--speakers` finds who speaks when (see [Speakers](#speakers)); `--num-speakers 2` when the number of speakers is known (it implies `--speakers`).
 
 `--subtitles` says where the transcript of a link comes from (see [How it decides](#how-it-decides)):
 
@@ -91,12 +91,12 @@ Relative paths (`source="clip.mp4"`, `out_dir="out"`) are resolved against the c
 | `hook` | trusted speech and on-screen text in the first 3 s, the opening key frame and its text (`first_frame_text`, null without OCR), when trusted speech starts (`speech_starts`, even after 3 s) and the first cut (`first_cut`) |
 | `cuts`, `cuts_per_10s` | times of edits: ffmpeg scene score ≥ 0.15 on frames compared at 4 fps, scores within 0.5 s merged; hard cuts and short dissolves count, slow dissolves can be missed |
 | `speech_words`, `words_per_minute` | words in trusted speech over the time from the first to the last speech segment |
-| `pauses` | gaps of 0.3 s or more in the voice between the first and the last voiced moment, from the voice detector's 32 ms frames (Silero VAD, with its own hysteresis: below 0.35 starts a gap, 0.5 or above ends it); music or noise under a gap does not fill it. `count`, `total`, `longest`, and `by_length` in bands 0.3–0.7, 0.7–1.5, 1.5–3 and 3+ s. Null without audio |
+| `pauses` | gaps of 0.3 s or more in the voice between the first and the last voiced moment, from the voice detector's 32 ms frames (Silero VAD, with its own hysteresis: below 0.35 starts a gap, 0.5 or above ends it); music or noise under a gap does not fill it. `count`, `total`, `longest`, and `by_length` in bands 0.3–0.7, 0.7–1.5, 1.5–3 and 3+ s. Null without audio, and without any voice in it (music only): no voice is not the same as no pauses |
 | `on_screen_text_share` | share of key frames that show text |
 | `word_captions`, `caption_fragments` | animated word-by-word captions: 5 or more short fragments joined into caption lines |
 | `ending` | trusted speech and on-screen text in the last 5 s |
 | `cta` | calls to action in speech or on screen, English and Russian: comment, code word ("comment GUIDE", «пиши YouTube в комментариях»), follow, subscribe, like, link (in bio, «переходи по ссылке», "visit example.org"), save, share, DM, channel (go to or join a channel, chat or community: «залетай в …», «всё в моём телеграме», "join my Discord", "everything I use is on my Telegram"), offer (take the product or the offer: "come and get …", "check it out", "sign up today", «записывайся на курс», «забирай гайд»); with time and whether it is in the ending |
-| `mentions` | @accounts, links (full URLs, bare domains such as `nasa.gov`, and spoken ones: "librivox dot org", «… точка ру») and #hashtags in the title, the description, trusted speech and on-screen text, each once per source, with the time where it is said or shown. E-mail addresses are not accounts. Links are not opened or checked |
+| `mentions` | @accounts, links (full URLs; bare domains with a common ending such as `nasa.gov` or `example.com`, while `.me`, `.to`, `.so` and `.co` count only with `www` or a path, as in `t.me/channel`, so "Follow.me" is not a link; and spoken ones with a Latin name: "librivox dot org", «watchreel точка ру») and #hashtags in the title, the description, trusted speech and on-screen text, each once per source, with the time where it is said or shown. E-mail addresses are not accounts. Links are not opened or checked |
 | `loudness` | EBU R128 loudness of the whole audio track from ffmpeg's `ebur128`: integrated loudness (LUFS), loudness range (LU) and true peak (dBFS). Null without audio |
 | `loop_similarity`, `loops` | how alike the first and last frame are (32×32 grayscale: the lower of pixel closeness and correlation, so two different dark frames do not match); `loops` is true at 0.9 and above |
 
@@ -109,9 +109,9 @@ Relative paths (`source="clip.mp4"`, `out_dir="out"`) are resolved against the c
 
 `report.md` gets a **Speakers** line, and transcript lines start with the voice (`S1: ...`), split where the voice changes.
 
-It runs [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with two ONNX models, downloaded once into `~/.cache/watchreel/speakers/` and checked against a SHA-256: pyannote segmentation 3.0 (MIT) finds where voices start, stop and overlap, and 3D-Speaker CAM++ (trained on Chinese and English) makes a voice print of each stretch; the prints are clustered at sherpa-onnx's default threshold 0.5, or into N speakers with `--speakers N`. Stretches under 0.3 s are dropped and one voice's stretches less than 0.5 s apart are one turn. On an M5 Pro, 4 minutes of a podcast took 8 s on the CPU.
+It runs [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with two ONNX models, downloaded once into `~/.cache/watchreel/speakers/` and checked against a SHA-256: pyannote segmentation 3.0 (MIT) finds where voices start, stop and overlap, and 3D-Speaker CAM++ (trained on Chinese and English) makes a voice print of each stretch; the prints are clustered at sherpa-onnx's default threshold 0.5, or into N speakers with `--num-speakers N`. Stretches under 0.3 s are dropped and one voice's stretches less than 0.5 s apart are one turn. On an M5 Pro, 4 minutes of a podcast took 8 s on the CPU in one run. On a student interview with music under the voices and fast edits it found 5 voices where 2 or 3 people speak.
 
-Measured on: a mix that switches between two real Russian podcast voices every 10 s (all 8 turns right, each edge within 0.4 s), a synthetic three-voice English dialogue (three voices; two edges off by about 0.6 s) and sherpa-onnx's four-speaker Chinese sample (four voices). Voices that sound alike can be merged, a voice on a phone line or with heavy music under it can be split, and the labels are voices, not names.
+Measured once by hand (there is no speakers case in `bench/` yet): a mix that switches between two real Russian podcast voices every 10 s (all 8 turns right, each within 0.4 s), a synthetic three-voice English dialogue (three voices; two edges off by about 0.6 s) and sherpa-onnx's four-speaker Chinese sample (four voices). Voices that sound alike can be merged, a voice on a phone line or with heavy music under it can be split, and the labels are voices, not names.
 
 ## Python
 

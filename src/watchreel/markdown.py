@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from .audio import PAUSE_MIN_S
+
 if TYPE_CHECKING:
     from .report import Reel, ReelWindow, Report, Segment
 
@@ -59,7 +61,7 @@ def render(r: Report) -> str:
     else:
         out.append("**Audio:** no audio track")
     if r.speakers is not None:
-        voices = " · ".join(f"{v.id} {ts(v.talk_time)} ({round(v.share * 100)}%, {v.turns} turns, first at {ts(v.first)})" for v in r.speakers)
+        voices = " · ".join(f"{v.id} {ts(v.talk_time)} ({round(v.share * 100)}%, {v.turns} turn{'' if v.turns == 1 else 's'}, first at {ts(v.first)})" for v in r.speakers)
         out.append(f"**Speakers:** {len(r.speakers)}" + (f" · {voices}" if voices else "") + " (voices, not names)")
     suspect = [s for s in tr.segments if s.suspect]
     if suspect:
@@ -108,7 +110,7 @@ def _reel_lines(reel: Reel) -> list[str]:
     starts = f"speech starts at {_sec(h.speech_starts)}" if h.speech_starts is not None else "no trusted speech"
     cut = f"first cut at {_sec(h.first_cut)}" if h.first_cut is not None else "no cuts"
     if h.first_frame_text is None:
-        first_text = "not measured (no OCR)"
+        first_text = "not measured (no OCR or no frames)"
     else:
         first_text = " | ".join(h.first_frame_text) or "none"
     out.append(f"- **Opening:** {starts} · {cut} · text on the first frame: {first_text}")
@@ -144,9 +146,9 @@ def _sec(t: float) -> str:
 def _pauses(reel: Reel) -> str:
     p = reel.pauses
     if p is None:
-        return "not measured (no audio)"
+        return "not measured (no audio or no voice)"
     if not p.count:
-        return "none of 0.3 s or longer"
+        return f"none of {PAUSE_MIN_S} s or longer"
     longest = f"longest {_sec(p.longest.start)}–{_sec(p.longest.end)} ({p.longest.end - p.longest.start:.1f} s)" if p.longest else ""
     lengths = ", ".join(f"{k} s: {v}" for k, v in p.by_length.items() if v)
     return f"{p.count} ({p.total:.1f} s in all) · {longest} · by length: {lengths}"
@@ -155,7 +157,7 @@ def _pauses(reel: Reel) -> str:
 def _loudness(reel: Reel) -> str:
     v = reel.loudness
     if v is None:
-        return "no audio"
+        return "not measured (no audio)"
     parts = [
         f"{v.integrated_lufs} LUFS integrated" if v.integrated_lufs is not None else "integrated unknown",
         f"range {v.range_lu} LU" if v.range_lu is not None else None,

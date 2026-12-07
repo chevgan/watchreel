@@ -173,8 +173,11 @@ def classify(samples: np.ndarray, sr: int = SAMPLE_RATE, vad: np.ndarray | None 
     return merge_windows([label_window(f) for f in feats], duration=len(samples) / sr)
 
 
-def voice_pauses(vad: np.ndarray, min_pause: float = PAUSE_MIN_S, sr: int = SAMPLE_RATE) -> list[tuple[float, float]]:
+def voice_pauses(vad: np.ndarray, min_pause: float = PAUSE_MIN_S, sr: int = SAMPLE_RATE) -> list[tuple[float, float]] | None:
     """Gaps in the voice between the first and the last voiced moment, at least `min_pause` long.
+
+    None when no frame is voiced (music, noise or silence only): there is
+    nothing to have pauses in, which is not the same as no pauses.
 
     Read from Silero frames (32 ms) with hysteresis, as Silero's own segmenter
     does: a frame starts a pause below VAD_PAUSE and ends it at VAD_VOICE or
@@ -191,4 +194,4 @@ def voice_pauses(vad: np.ndarray, min_pause: float = PAUSE_MIN_S, sr: int = SAMP
             voiced, gap_start = True, None
         elif voiced and p < VAD_PAUSE and gap_start is None:
             gap_start = i
-    return pauses
+    return pauses if voiced else None

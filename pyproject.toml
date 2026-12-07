@@ -28,7 +28,7 @@ dependencies = [
     "yt-dlp[default,curl-cffi]>=2025.11.12",
     "rapidocr>=3.4",
     "onnxruntime>=1.17",
-    "sherpa-onnx>=2.0",
+    "sherpa-onnx>=2.0,<3",
     "numpy>=1.24",
     "mcp>=2.3",
 ]

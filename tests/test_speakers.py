@@ -115,7 +115,7 @@ def test_transcript_lines_carry_the_speaker_and_split_where_it_changes():
         speakers=[Speaker("S1", 2.0, 0.25, 1, 0.0), Speaker("S2", 6.0, 0.75, 1, 2.0)],
     )
     md = render(report)
-    assert "**Speakers:** 2 · S1 0:02 (25%, 1 turns, first at 0:00) · S2 0:06 (75%, 1 turns, first at 0:02) (voices, not names)" in md
+    assert "**Speakers:** 2 · S1 0:02 (25%, 1 turn, first at 0:00) · S2 0:06 (75%, 1 turn, first at 0:02) (voices, not names)" in md
     assert "[0:00–0:02] S1: How did you start?" in md
     assert "[0:02–0:08] S2: By accident. Really." in md
 
@@ -123,8 +123,15 @@ def test_transcript_lines_carry_the_speaker_and_split_where_it_changes():
 def test_cli_rejects_a_negative_number_of_speakers(capsys):
     from watchreel.cli import main
 
-    assert main(["clip.mp4", "--speakers", "-1"]) == 2
-    assert "--speakers N must be 1 or more" in capsys.readouterr().err
+    assert main(["clip.mp4", "--num-speakers", "0"]) == 2
+    assert "--num-speakers must be 1 or more" in capsys.readouterr().err
+
+
+def test_cli_speakers_flag_before_the_source_is_not_a_number():
+    from watchreel.cli import build_parser
+
+    args = build_parser().parse_args(["--speakers", "clip.mp4"])
+    assert args.speakers is True and args.source == "clip.mp4" and args.num_speakers is None
 
 
 def test_analyze_rejects_zero_speakers():

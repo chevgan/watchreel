@@ -54,13 +54,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-frames", action="store_true", help="do not keep key frames")
     p.add_argument(
         "--speakers",
-        nargs="?",
-        type=int,
-        const=0,
-        metavar="N",
-        help="find who speaks when (S1, S2, ...), for podcasts and interviews; give N if the number of speakers is known. "
-        "Downloads two models (35 MB) on first use",
+        action="store_true",
+        help="find who speaks when (S1, S2, ...), for podcasts and interviews. Downloads two models (35 MB) on first use",
     )
+    p.add_argument("--num-speakers", type=int, metavar="N", help="the number of speakers, when it is known (implies --speakers)")
     p.add_argument(
         "--subtitles",
         choices=SUBTITLES,
@@ -98,8 +95,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{PACKAGE}: error: --max-frames must be >= 0", file=sys.stderr)
         return 2
 
-    if args.speakers is not None and args.speakers < 0:
-        print(f"{PACKAGE}: error: --speakers N must be 1 or more", file=sys.stderr)
+    if args.num_speakers is not None and args.num_speakers < 1:
+        print(f"{PACKAGE}: error: --num-speakers must be 1 or more", file=sys.stderr)
         return 2
 
     if args.batch is not None and not 1 <= args.batch <= MAX_BATCH:
@@ -118,8 +115,8 @@ def main(argv: list[str] | None = None) -> int:
         "max_frames": args.max_frames,
         "subtitles": args.subtitles,
         "ocr_cjk": args.ocr_cjk,
-        "speakers": args.speakers is not None,
-        "num_speakers": args.speakers or None,
+        "speakers": args.speakers,
+        "num_speakers": args.num_speakers,
     }
     try:
         if args.batch is not None:

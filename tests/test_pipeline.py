@@ -326,6 +326,6 @@ def test_cli_reel_mode(tmp_path, capsys):
     # No audio: no pauses, no loudness.
     assert reel["pauses"] is None and reel["loudness"] is None
     assert reel["hook"]["first_cut"] == reel["cuts"][0] and reel["hook"]["first_frame_text"] is None
-    assert "**Loudness:** no audio" in md and "first cut at 3.0s" in md
+    assert "**Loudness:** not measured (no audio)" in md and "first cut at 3.0s" in md
     assert reel["on_screen_text_share"] is None  # OCR was off
     assert reel["words_per_minute"] is None and reel["speech_words"] == 0

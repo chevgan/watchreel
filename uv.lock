@@ -2138,7 +2138,7 @@ requires-dist = [
     { name = "numpy", specifier = ">=1.24" },
     { name = "onnxruntime", specifier = ">=1.17" },
     { name = "rapidocr", specifier = ">=3.4" },
-    { name = "sherpa-onnx", specifier = ">=2.0" },
+    { name = "sherpa-onnx", specifier = ">=2.0,<3" },
     { name = "yt-dlp", extras = ["default", "curl-cffi"], specifier = ">=2025.11.12" },
 ]
 

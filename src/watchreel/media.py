@@ -188,7 +188,8 @@ def loudness(path: Path) -> dict | None:
         ["ffmpeg", "-nostdin", "-hide_banner", "-nostats", "-v", "info", "-i", str(path), "-map", "0:a:0", "-af", "ebur128=peak=true:framelog=quiet", "-f", "null", "-"],
         "loudness measurement",
     )
-    return parse_loudness(proc.stderr.decode("utf-8", "replace"))
+    # No summary in the log (an ffmpeg that prints it otherwise): the audio is there, its loudness unknown.
+    return parse_loudness(proc.stderr.decode("utf-8", "replace")) or {"integrated_lufs": None, "range_lu": None, "true_peak_dbfs": None}
 
 
 def parse_loudness(log: str) -> dict | None:

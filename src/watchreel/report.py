@@ -190,7 +190,7 @@ class Reel:
     cta: list[Cta] = field(default_factory=list)
     loop_similarity: float | None = None
     loops: bool | None = None
-    pauses: Pauses | None = None  # None: no audio
+    pauses: Pauses | None = None  # None: no audio, or no voice in it
     loudness: Loudness | None = None  # None: no audio
     mentions: list[Mention] = field(default_factory=list)
 

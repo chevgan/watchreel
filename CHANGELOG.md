@@ -7,14 +7,14 @@ All versions up to 0.4.3 were made on 2026-12-06 and 2026-12-07.
 ## Unreleased
 
 ### Added
-- `--speakers` (MCP `speakers=true`, Python `analyze(speakers=True)`): who speaks when, for podcasts, interviews and dialogues. The report gets a `speakers` section (voices `S1`, `S2`, ... with talk time, share and turns), every speech segment gets its `speaker`, and transcript lines in `report.md` and `get_transcript` start with the voice. `--speakers N` (MCP `num_speakers`) when the number is known. Two ONNX models (35 MB: pyannote segmentation 3.0 and 3D-Speaker CAM++) run through sherpa-onnx on the CPU, downloaded once and checked against a SHA-256; 4 minutes of a podcast took 8 s on an M5 Pro. On a mix that switches between two real podcast voices every 10 s, all 8 turns came out right, each within 0.4 s.
+- `--speakers` (MCP `speakers=true`, Python `analyze(speakers=True)`): who speaks when, for podcasts, interviews and dialogues. The report gets a `speakers` section (voices `S1`, `S2`, ... with talk time, share and turns), every speech segment gets its `speaker`, and transcript lines in `report.md` and `get_transcript` start with the voice. `--num-speakers N` (MCP `num_speakers`) when the number is known. Two ONNX models (35 MB: pyannote segmentation 3.0 and 3D-Speaker CAM++) run through sherpa-onnx on the CPU, downloaded once and checked against a SHA-256; 4 minutes of a podcast took 8 s on an M5 Pro. In a hand test that switches between two real podcast voices every 10 s, all 8 turns came out right, each within 0.4 s; with music under the voices it finds more voices than there are people.
 - Reel mode: the hook says when trusted speech starts (`speech_starts`), when the first cut comes (`first_cut`) and what text is on the first frame (`first_frame_text`).
-- Reel mode: `pauses`, gaps of 0.3 s or more in the voice, from the voice detector's 32 ms frames: how many, the total, the longest, and how many fall in each length band.
+- Reel mode: `pauses`, gaps of 0.3 s or more in the voice, from the voice detector's 32 ms frames: how many, the total, the longest, and how many fall in each length band. Null when there is no voice at all.
 - Reel mode: `mentions`, the @accounts, links and #hashtags in the title, description, speech and on-screen text, where a call to action leads. Spoken links ("librivox dot org") count; links are not opened.
 - Reel mode: `loudness`, EBU R128 integrated loudness, loudness range and true peak of the audio track.
 
 ### Changed
-- Report schema 0.3: the fields above. `sherpa-onnx` is a new dependency.
+- Report schema 0.3: the fields above. `sherpa-onnx` is a new dependency. `Report` has a new `speakers` field before `timings`, so code that builds a `Report` with positional arguments past `reel` has to name them.
 
 ## 0.4.3
 
