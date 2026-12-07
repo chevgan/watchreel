@@ -4,6 +4,23 @@ All notable changes to watchreel. The format follows [Keep a Changelog](https://
 
 All versions up to 0.5.2 were made on 2026-12-06 and 2026-12-07. 0.4.3 is the first one published on PyPI.
 
+## 0.6.0
+
+### Added
+- `watchreel doctor`: one line for each thing watchreel needs on this machine, marked `ok`, `note`, `warn` or `fail`, with the command that fixes a `fail`. It checks `ffmpeg` and `ffprobe`, that each Python library loads, the device and model speech recognition will use, which models are already downloaded, the free disk space and whether the `watchreel` command is on `PATH`. A yt-dlp older than 120 days is a warning, because sites change and old versions stop downloading. It uses no network and downloads nothing. `--json` prints the same as JSON; the exit code is 0, or 6 when something is missing. The home folder is printed as `~`, so the output can go into an issue.
+- [docs/agent-install.md](docs/agent-install.md): steps an AI agent follows to install watchreel, connect it to the client it runs in and test it. The README has one line to paste into the agent. The agent asks before it installs anything else, edits a config file or uses `sudo`.
+- [AGENTS.md](AGENTS.md): the rules of the repository for coding agents, with the traps (the version is written in many files, the README is read both from `main` and from PyPI).
+- The skill has a card for catalogs and Codex, `skills/watchreel/agents/openai.yaml`: name, a short description and an icon.
+- README: a section with four requests to copy, and a demo of one of them drawn from a real report.
+
+### Fixed
+- The install commands name the Python: `uvx --python 3.12 watchreel` and `uv tool install --python 3.12 watchreel`. Without the flag `uv` can pick Python 3.15, for which ONNX Runtime has no build, and the install stops with "no wheels with a matching Python ABI tag". The README said that `uv` picks a Python that works by itself; it does not. Checked with uv 0.13.0 on a Mac where the only Python uv could use was 3.15: `uvx --from watchreel==0.5.2 watchreel` failed, and with `--python 3.12` uv downloaded Python 3.12 and the install went through. The README, the reference, the skill and the steps for agents now give the command with the flag, and `server.json` names it as a runtime argument for clients that start the server from the MCP Registry.
+- The instructions of the MCP server say that on-screen text is read on key frames only. In our runs an agent turned "text on 100% of key frames" into "every line is on screen as it is said", which the report does not show.
+
+### Changed
+- The skill tells the agent to run `watchreel doctor` when a run stops with exit code 6. One rule of its reel section is worded as what to do ("Break down only a reel that watchreel has analyzed") and no longer as a ban, which a skill scanner read as an order to drop warnings.
+- The package for Hermes Agent is pinned to this version. Its README said that uv contacts PyPI each time the server starts; uv may contact PyPI, but not at every start.
+
 ## 0.5.2
 
 ### Fixed

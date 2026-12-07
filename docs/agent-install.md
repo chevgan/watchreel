@@ -48,6 +48,14 @@ watchreel --version
 
 If watchreel was already installed, bring it up to date with `uv tool upgrade watchreel`. If the shell cannot find `watchreel`, ask the user, run `uv tool update-shell`, then tell them to open a new terminal.
 
+Then check the machine (watchreel 0.6.0 or newer):
+
+```bash
+watchreel doctor
+```
+
+It uses no network. Each line marked `fail` names its fix: show those lines to the user and follow the rules above before you run a fix. Lines marked `note` need nothing.
+
 ## 3. Connect it to the agent the user runs
 
 Pick the client you are running in. If you cannot tell which one it is, ask the user. If that client already has a watchreel plugin or MCP server, leave it and go to step 4.

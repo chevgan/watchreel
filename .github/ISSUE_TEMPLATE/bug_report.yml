@@ -11,7 +11,7 @@ body:
     attributes:
       label: Version
       description: Output of `watchreel --version`
-      placeholder: watchreel 0.5.2
+      placeholder: watchreel 0.6.0
     validations:
       required: true
   - type: dropdown
@@ -51,9 +51,10 @@ body:
       description: Attach `report.json` from the output folder (drag the file here), or paste the part that is wrong. For a crash, the error output instead.
     validations:
       required: true
-  - type: input
+  - type: textarea
     id: system
     attributes:
       label: System
-      description: OS, Python version, GPU (or CPU only), FFmpeg version
+      description: OS, Python version, GPU (or CPU only), FFmpeg version. With watchreel 0.6.0 or newer, paste the output of `watchreel doctor`, which says all of this
+      render: text
       placeholder: Ubuntu 24.04, Python 3.12, RTX 4070 / CPU only, FFmpeg 6.1

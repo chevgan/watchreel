@@ -52,7 +52,9 @@ watchreel turns a video URL or file into a report: honest transcript (speech vs
 music/noise/silence, `suspect` marks text the recognizer probably invented),
 on-screen text, key frames, metadata, and with mode="reel" the hook, cuts,
 pace, pauses, captions, calls to action, accounts and links, loudness and loop
-of a short vertical video. With speakers=true (podcasts, interviews) every line
+of a short vertical video. On-screen text is read on key frames only: its
+share is the share of key frames with text, so say how many key frames carry
+text, not that every spoken line is shown on screen. With speakers=true (podcasts, interviews) every line
 of speech is marked S1, S2, ...: these are voices, not names; name a speaker
 only when the video says who they are, and say the split can be wrong where
 two voices sound alike.

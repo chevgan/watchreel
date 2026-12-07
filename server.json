@@ -7,14 +7,21 @@
     "url": "https://github.com/chevgan/watchreel",
     "source": "github"
   },
-  "version": "0.5.2",
+  "version": "0.6.0",
   "packages": [
     {
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "watchreel",
-      "version": "0.5.2",
+      "version": "0.6.0",
       "runtimeHint": "uvx",
+      "runtimeArguments": [
+        {
+          "type": "named",
+          "name": "--python",
+          "value": "3.12"
+        }
+      ],
       "transport": {
         "type": "stdio"
       },

@@ -1,6 +1,6 @@
 [project]
 name = "watchreel"
-version = "0.5.2"
+version = "0.6.0"
 description = "Local video analysis for AI agents: an MCP server and CLI that turn a YouTube, TikTok or Instagram link or a file into a transcript, on-screen text (OCR), key frames and SRT subtitles."
 dynamic = ["readme"]  # README.md with image paths made absolute for PyPI, see [tool.hatch.metadata.hooks.fancy-pypi-readme]
 license = "MIT"
@@ -67,12 +67,12 @@ path = "README.md"
 
 [[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
 pattern = '(src|srcset)="assets/'
-replacement = '\1="https://raw.githubusercontent.com/chevgan/watchreel/v0.5.2/assets/'
+replacement = '\1="https://raw.githubusercontent.com/chevgan/watchreel/v0.6.0/assets/'
 
 # Links to files in the repository: to the same files at the release tag.
 [[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
 pattern = '\]\((?![a-z]+:|#)'
-replacement = '](https://github.com/chevgan/watchreel/blob/v0.5.2/'
+replacement = '](https://github.com/chevgan/watchreel/blob/v0.6.0/'
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

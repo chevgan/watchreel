@@ -1,6 +1,6 @@
 # Contributing to watchreel
 
-Thanks for helping. Bug reports with a `report.json` and a command that shows the problem are the most useful thing you can send. Pull requests are welcome too; for a large change, open an issue first so we can agree on the approach.
+Thanks for helping. Bug reports with a `report.json` and a command that shows the problem are the most useful thing you can send. Pull requests are welcome too; for a large change, open an issue first so we can agree on the approach. If you work with a coding agent, [AGENTS.md](AGENTS.md) has these rules in the form it reads.
 
 ## Set up
 

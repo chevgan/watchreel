@@ -24,7 +24,7 @@ watchreel is a local video analysis MCP server and command-line tool for AI agen
 The report itself, without an agent:
 
 ```bash
-uvx watchreel https://www.youtube.com/shorts/V8bavr7_k8A --format md
+uvx --python 3.12 watchreel https://www.youtube.com/shorts/V8bavr7_k8A --format md
 ```
 
 | You want to | Use |
@@ -141,15 +141,16 @@ Not every video needs frames and on-screen text. `--transcript-only` (MCP `trans
 
 ## Install
 
-Needs Python 3.11 to 3.14 and FFmpeg on `PATH`. Python 3.15 does not work yet: ONNX Runtime, which the voice detector and the OCR models run on, has no build for it. `uv` picks a Python that works by itself.
+Needs Python 3.11 to 3.14 and FFmpeg on `PATH`. Python 3.15 does not work yet: ONNX Runtime, which the voice detector and the OCR models run on, has no build for it. That is why the commands below name the Python: with `--python 3.12`, `uv` uses Python 3.12 and downloads it when it is missing. Without it, `uv` can pick a Python 3.15 that is on the machine, and the install fails.
 
 ```bash
-uvx watchreel <url-or-file>                       # run it once, no install step
-uv tool install watchreel && claude plugin marketplace add chevgan/watchreel && claude plugin install watchreel@watchreel
-uv tool install watchreel && claude mcp add watchreel -- watchreel mcp
+uvx --python 3.12 watchreel <url-or-file>         # run it once, no install step
+uv tool install --python 3.12 watchreel && claude plugin marketplace add chevgan/watchreel && claude plugin install watchreel@watchreel
+uv tool install --python 3.12 watchreel && claude mcp add watchreel -- watchreel mcp
+watchreel doctor                                  # after an install: is everything watchreel needs on this machine?
 ```
 
-The second line gives Claude Code the plugin: the MCP server and the skill. The third adds only the MCP server; any other MCP client runs the same `watchreel mcp` over stdio (see [Integrations](#integrations)). Models are downloaded on first use. Speech recognition uses a CUDA GPU when there is one, the GPU of an Apple Silicon Mac otherwise, and the CPU when there is neither. More in [the reference](docs/reference.md#install), including OCR on GPU.
+The second line gives Claude Code the plugin: the MCP server and the skill. The third adds only the MCP server; any other MCP client runs the same `watchreel mcp` over stdio (see [Integrations](#integrations)). Models are downloaded on first use. Speech recognition uses a CUDA GPU when there is one, the GPU of an Apple Silicon Mac otherwise, and the CPU when there is neither. `watchreel doctor` checks FFmpeg, the Python libraries, the device and the downloaded models without using the network, and names the fix for what is missing. More in [the reference](docs/reference.md#install), including OCR on GPU.
 
 Or let your agent install it. Paste this into Claude Code, Codex, Gemini CLI or another agent that can run commands:
 
@@ -182,7 +183,7 @@ The command line, the MCP tools (`analyze_video`, `analyze_batch`, `get_frames`,
 
 ## Integrations
 
-Every integration runs the same local stdio server, `watchreel mcp`, or the skill in [`skills/watchreel/SKILL.md`](skills/watchreel/SKILL.md), which teaches an agent to run watchreel, read `report.md`, open frames when the question is about the picture, say "no speech" and never quote `suspect` text, tell the user about speech that was not transcribed, break down a reel from the facts, and make a skill from a tutorial video. Install the `watchreel` command first (`uv tool install watchreel` or `pipx install watchreel`). A long video takes minutes, so where a client cuts tool calls short, the snippets raise its limit to 30 minutes.
+Every integration runs the same local stdio server, `watchreel mcp`, or the skill in [`skills/watchreel/SKILL.md`](skills/watchreel/SKILL.md), which teaches an agent to run watchreel, read `report.md`, open frames when the question is about the picture, say "no speech" and never quote `suspect` text, tell the user about speech that was not transcribed, break down a reel from the facts, and make a skill from a tutorial video. Install the `watchreel` command first (`uv tool install --python 3.12 watchreel` or `pipx install --python python3.12 watchreel`). A long video takes minutes, so where a client cuts tool calls short, the snippets raise its limit to 30 minutes.
 
 <details>
 <summary><b>Plugins</b>: Claude Code, Codex, Gemini CLI, Devin (MCP server and skill together)</summary>
@@ -389,7 +390,7 @@ Where watchreel loses, from [the same run](bench/README.md#where-watchreel-loses
 
 - [docs/reference.md](docs/reference.md): command line, exit codes, MCP tools, reel mode fields, Python API, how it decides
 - [docs/video-to-skill.md](docs/video-to-skill.md): a tutorial video turned into a `SKILL.md`, step by step
-- [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [CITATION.cff](CITATION.cff)
+- [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [AGENTS.md](AGENTS.md) (for coding agents) · [SECURITY.md](SECURITY.md) · [CITATION.cff](CITATION.cff)
 
 ## License
 

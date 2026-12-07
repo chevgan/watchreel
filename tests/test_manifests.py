@@ -25,8 +25,17 @@ def test_every_manifest_carries_the_package_version():
         "plugin.json": load("plugin.json")["version"],
         "gemini-extension.json": load("gemini-extension.json")["version"],
         "integrations/hermes/plugin.json": load("integrations/hermes/plugin.json")["version"],
+        "CITATION.cff": re.search(r"^version: (\S+)$", (ROOT / "CITATION.cff").read_text(encoding="utf-8"), re.MULTILINE).group(1),
+        "bug_report.yml": re.search(r"placeholder: watchreel (\S+)$", (ROOT / ".github/ISSUE_TEMPLATE/bug_report.yml").read_text(encoding="utf-8"), re.MULTILINE).group(1),
     }
     assert versions == dict.fromkeys(versions, version("watchreel"))
+
+
+def test_registry_launch_names_the_python():
+    # uv can pick Python 3.15, for which ONNX Runtime has no build
+    package = load("server.json")["packages"][0]
+    assert package["runtimeHint"] == "uvx"
+    assert {"type": "named", "name": "--python", "value": "3.12"} in package["runtimeArguments"]
 
 
 def test_pypi_readme_images_point_at_this_release_tag():
@@ -38,7 +47,7 @@ def test_pypi_readme_images_point_at_this_release_tag():
     assert paths and all(p.startswith("assets/") for p in paths)  # GitHub shows them from the repository
 
 
-DOCS = ["README.md", "docs/reference.md", "docs/video-to-skill.md", "docs/agent-install.md", "bench/README.md", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md", "integrations/hermes/README.md"]
+DOCS = ["README.md", "docs/reference.md", "docs/video-to-skill.md", "docs/agent-install.md", "bench/README.md", "CONTRIBUTING.md", "AGENTS.md", "SECURITY.md", "CHANGELOG.md", "integrations/hermes/README.md"]
 LINK = re.compile(r'\]\(([^)\s]+)\)|(?:src|srcset|href)="([^"]+)"')
 
 

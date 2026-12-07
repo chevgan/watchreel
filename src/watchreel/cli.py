@@ -1,4 +1,5 @@
-"""Command line: ``watchreel <url|path> [options]``, or ``watchreel mcp`` for the MCP server.
+"""Command line: ``watchreel <url|path> [options]``, ``watchreel mcp`` for the MCP server,
+or ``watchreel doctor`` to check that this machine has what watchreel needs.
 
 Prints the report (JSON or Markdown) to stdout, writes report.json,
 report.md and, when there is speech, transcript.srt next to the frames, logs
@@ -35,7 +36,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog=PACKAGE,
         description="Turn a video URL or file into structured JSON for LLMs and agents.",
-        epilog=f"Run '{PACKAGE} mcp' to start the MCP server on stdio (tools: analyze_video, analyze_batch, get_frames, get_transcript). A file named 'mcp' is './mcp'.",
+        epilog=f"Run '{PACKAGE} mcp' to start the MCP server on stdio (tools: analyze_video, analyze_batch, get_frames, get_transcript). Run '{PACKAGE} doctor' to check FFmpeg, the libraries, the device and the models on this machine. A file named 'mcp' or 'doctor' is './mcp' or './doctor'.",
     )
     p.add_argument("--version", action="version", version=f"{PACKAGE} {package_version()}")
     p.add_argument("source", help="video URL (anything yt-dlp supports) or local file path")
@@ -94,6 +95,10 @@ def main(argv: list[str] | None = None) -> int:
         from .mcp_server import main as serve
 
         return serve()
+    if argv[:1] == ["doctor"]:
+        from .doctor import main as doctor
+
+        return doctor(argv[1:])
     args = build_parser().parse_args(argv)
     setup_logging(args.quiet)
     if args.max_frames < 0:

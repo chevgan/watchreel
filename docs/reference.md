@@ -4,14 +4,17 @@ The full description of the command line, the MCP server, the report and how wat
 
 ## Install
 
-Requires Python 3.11 to 3.14 and FFmpeg (`ffmpeg` and `ffprobe` on `PATH`, any version from 4 to 9). Python 3.15 does not work yet: ONNX Runtime has no build for it, so `pip install watchreel` fails there; `uvx` and `uv tool install` pick a Python that works, or take `--python 3.14`.
+Requires Python 3.11 to 3.14 and FFmpeg (`ffmpeg` and `ffprobe` on `PATH`, any version from 4 to 9). Python 3.15 does not work yet: ONNX Runtime has no build for it, so `pip install watchreel` fails there, and so do `uvx` and `uv tool install` when the Python `uv` picks is 3.15. Name the version: with `--python 3.12`, `uv` uses Python 3.12 and downloads it when it is missing.
 
 ```bash
-uv tool install watchreel     # puts `watchreel` on PATH
-# or: pipx install watchreel
-# or, without installing: uvx watchreel <url>
+uv tool install --python 3.12 watchreel     # puts `watchreel` on PATH
+# or: pipx install --python python3.12 watchreel
+# or, without installing: uvx --python 3.12 watchreel <url>
 # or, from a clone: uv sync && uv run watchreel ...
+watchreel doctor                            # is everything watchreel needs on this machine?
 ```
+
+`watchreel doctor` prints one line for each thing watchreel needs: `ffmpeg` and `ffprobe`, the Python libraries, the device and model that speech recognition will use, the models already downloaded, the free disk space, and whether the `watchreel` command is on `PATH`. A line is `ok`, `note` (nothing to fix, for example a model that the first run will download), `warn` (works now, may fail later, for example a yt-dlp older than 120 days) or `fail`, with the command that fixes it. It reads only this machine: no network, nothing downloaded. `--json` prints the same as JSON. The exit code is 0 when nothing is marked `fail` and 6 otherwise. In the output the home folder is written as `~`, so it can be pasted into an issue.
 
 Speech recognition uses [faster-whisper](https://github.com/SYSTRAN/faster-whisper). A CUDA GPU is used automatically when CTranslate2 can see one (model `large-v3`); on an Apple Silicon Mac, its GPU through CTranslate2's Metal (MPS) backend (model `small`); otherwise the CPU (model `small`). CTranslate2 marks the MPS backend experimental, so if it fails, recognition runs again on the CPU and the report says so in a warning; `--device cpu` skips it. On a 56-second short on an M5 Pro, the `small` model transcribed the audio in about 2.5 s on MPS against 5.5–7.5 s on the CPU, with the same text. Models are downloaded on first use into `~/.cache`.
 
@@ -41,7 +44,8 @@ watchreel <url|path> [--out DIR] [--format json|md] [--mode full|reel] [--batch 
                     [--speakers] [--num-speakers N] [--no-frames] [--subtitles manual|any|off] [--no-subtitles] [--max-frames N]
                     [--cookies FILE] [--device auto|cuda|mps|cpu] [--model NAME] [-q]
 watchreel --version
-watchreel mcp        # MCP server on stdio
+watchreel doctor [--json]   # check this machine
+watchreel mcp               # MCP server on stdio
 ```
 
 The report is printed to stdout and written to `report.json` and `report.md` (and, when there is speech, subtitles in `transcript.srt`) in the output directory (default `./watchreel-out/<slug>-<hash>/`, where the hash comes from the full URL or absolute path, so two files with the same name do not share a folder), together with the downloaded media and `frames/`.
