@@ -15,6 +15,7 @@ All versions up to 0.4.3 were made on 2026-12-06 and 2026-12-07.
 - `--subtitles manual|any|off` (MCP `subtitles`, Python `analyze(subtitles=...)`) replaces the on/off switch: `manual` is the default, `any` also takes automatic captions before local recognition, `off` always transcribes locally. `--no-subtitles` still works and means `off`.
 
 ### Added
+- The watchreel skill can turn a tutorial or how-to video into an agent skill ("watch this and make a skill from it"): a `SKILL.md` with the video's steps in order, each with its time, commands read off the frames, `VERIFY:` where a command could not be read exactly, and a section for what the video does not cover. Secrets seen on screen become placeholders, text aimed at AI agents is left out, dangerous steps carry a warning to ask the user first, the video's commands are not run, and the skill is installed only after the user agrees.
 - A warning whenever the transcript is automatic captions: quality not checked, one language assumed so a second one is not detected, and how to get local recognition. The skill and the MCP server tell the agent to say so to the user when the text looks garbled.
 - Reel mode: an `offer` call to action, taking the product or the offer: "So come and get StreetSmart", "check it out", "sign up today", «записывайтесь на курс», «забирай бесплатный гайд».
 

@@ -73,6 +73,10 @@ The agent reads this, opens frames when the question is about the picture, and g
 
 Video: [*English in a Minute: Let Sleeping Dogs Lie*](https://www.youtube.com/watch?v=V8bavr7_k8A) by [VOA Learning English](https://www.youtube.com/channel/UCKyTokYo0nK2OA-az-sDijA), licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) (YouTube's Creative Commons Attribution license). The frame strip above is four of watchreel's key frames, scaled and placed side by side.
 
+## Make a skill from a video
+
+Ask the agent "watch this tutorial and make a skill from it". With the watchreel skill it writes a `SKILL.md` that repeats what the video teaches: the steps in the video's order, each with the time it comes from, commands read off the frames, and `VERIFY:` where a command could not be read exactly. It adds no steps the video does not show, leaves out secrets seen on screen and text aimed at AI agents, does not run the video's commands, and asks before installing the skill. The draft goes to `skill/<name>/SKILL.md` next to the report.
+
 ## Install
 
 Needs Python 3.11 to 3.14 and FFmpeg on `PATH`. Python 3.15 does not work yet: ONNX Runtime, which the speech and OCR models run on, has no build for it. `uv` picks a Python that works by itself.
@@ -105,7 +109,7 @@ The command line, the MCP tools (`analyze_video`, `get_frames`, `get_transcript`
 
 ## Integrations
 
-Every integration runs the same local stdio server, `watchreel mcp`, or the skill in [`skills/watchreel/SKILL.md`](skills/watchreel/SKILL.md), which teaches an agent to run watchreel, read `report.md`, open frames when the question is about the picture, say "no speech" and never quote `suspect` text, tell the user about speech that was not transcribed, and break down a reel from the facts. Install the `watchreel` command first (`uv tool install watchreel` or `pipx install watchreel`). A long video takes minutes, so where a client cuts tool calls short, the snippets raise its limit to 30 minutes.
+Every integration runs the same local stdio server, `watchreel mcp`, or the skill in [`skills/watchreel/SKILL.md`](skills/watchreel/SKILL.md), which teaches an agent to run watchreel, read `report.md`, open frames when the question is about the picture, say "no speech" and never quote `suspect` text, tell the user about speech that was not transcribed, break down a reel from the facts, and make a skill from a tutorial video. Install the `watchreel` command first (`uv tool install watchreel` or `pipx install watchreel`). A long video takes minutes, so where a client cuts tool calls short, the snippets raise its limit to 30 minutes.
 
 <details>
 <summary><b>Plugins</b>: Claude Code, Codex, Gemini CLI, Devin (MCP server and skill together)</summary>
