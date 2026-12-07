@@ -80,6 +80,18 @@ def test_skill_frontmatter_follows_agent_skills_spec():
     assert re.search(r"^license: ", front, re.MULTILINE) and re.search(r"^compatibility: ", front, re.MULTILINE)
 
 
+def test_skill_card_has_a_short_description_and_icons_inside_the_skill_folder():
+    # ClawHub and Codex read agents/openai.yaml. ClawHub drops a description over 300 characters,
+    # takes an icon only from the skill folder and refuses one over 512 KiB.
+    skill = ROOT / "skills/watchreel"
+    card = yaml.safe_load((skill / "agents/openai.yaml").read_text(encoding="utf-8"))["interface"]
+    assert card["display_name"] == "watchreel"
+    assert 0 < len(card["short_description"]) <= 300
+    for key in ("icon_small", "icon_large"):
+        icon = (skill / card[key]).resolve()
+        assert skill.resolve() in icon.parents and 0 < icon.stat().st_size <= 512 * 1024, card[key]
+
+
 HERMES = "integrations/hermes"
 
 

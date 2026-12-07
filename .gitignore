@@ -23,9 +23,10 @@ bench/work/
 cookies*.txt
 *cookies*
 
-# Brand images, the README demo (openly licensed video, and the animation
+# Brand images (also the skill's own icon in skills/watchreel/assets), the README demo (openly licensed video, and the animation
 # assets/demo/claude-code-short.gif drawn from a report on it) and the clip drawn for docs/video-to-skill.md
 # with its two frames are the only media tracked in git
 !assets/*.png
+!skills/watchreel/assets/*.png
 !assets/demo/*.jpg
 !assets/demo/check-a-patch.mp4
