@@ -2,7 +2,19 @@
 
 All notable changes to watchreel. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Before 1.0 a minor version can change the report format; the JSON schema carries its own `schema_version`.
 
-All versions up to 0.5.0 were made on 2026-12-06 and 2026-12-07. 0.4.3 is the first one published on PyPI.
+All versions up to 0.5.1 were made on 2026-12-06 and 2026-12-07. 0.4.3 is the first one published on PyPI.
+
+## 0.5.1
+
+### Fixed
+- The report schema accepts `mps` as the speech device. A report made on an Apple Silicon Mac did not validate against `report.schema.json`, because `transcript.device` listed only `cuda` and `cpu`.
+- On-screen text: two command lines that differ in an option (`git apply --stat changes.patch` and `git apply --check changes.patch`) were close enough to be merged into one line when they came one after another at the same place on screen. In a 12-second screen recording with three `git apply` commands, 0.5.0 kept one of them and lost two. Lines whose options differ now stay apart; the dashes can be misread (`-check`, `—check`), and one misread character does not split a line. Still merged: lines that differ in one character (`tar -xzf` and `tar -tzf`), in a value after a space (`--replicas 3` and `--replicas 5`), or in an option inside brackets or quotes.
+
+### Added
+- [docs/video-to-skill.md](docs/video-to-skill.md): a tutorial video turned into a `SKILL.md`, step by step, on a clip that is in the repository.
+
+### Changed
+- The descriptions and keywords of the package, the plugins and the MCP Registry entry say "video analysis" and name the sites and the outputs. The README opens with what watchreel is and a table of what to use for what. These are text changes only.
 
 ## 0.5.0
 

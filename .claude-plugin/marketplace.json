@@ -4,12 +4,12 @@
     "name": "chevgan",
     "url": "https://github.com/chevgan"
   },
-  "description": "watchreel: let a coding agent watch videos from a link or a file.",
+  "description": "watchreel: local video analysis for coding agents. Watch videos from a link or a file.",
   "plugins": [
     {
       "name": "watchreel",
       "source": "./",
-      "description": "Video to transcript, on-screen text, key frames and reel facts, through a skill and an MCP server."
+      "description": "Video analysis through a skill and an MCP server: transcript, on-screen text (OCR), key frames, reel facts, SRT subtitles. YouTube, TikTok, Instagram links and local files."
     }
   ]
 }

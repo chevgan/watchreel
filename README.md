@@ -14,7 +14,20 @@
 
 <!-- mcp-name: io.github.chevgan/watchreel -->
 
-watchreel turns a video link or file into a report an AI agent can read: what is said, what is written on screen, what the key frames show and, for reels and shorts, the hook, the cuts and the calls to action. It is for people who give agents videos to watch: through Claude Code, Codex, Gemini CLI, any MCP client, or the command line.
+watchreel is a local video analysis MCP server and command-line tool for AI agents: Claude Code, Codex, Gemini CLI and any MCP client. It turns a video link (YouTube, TikTok, Instagram and the other sites yt-dlp reads) or a file into a report the agent can read: what is said, what is written on screen, what the key frames show and, for reels and shorts, the hook, the cuts and the calls to action. Speech recognition (Whisper) and OCR run on your machine, with no API keys.
+
+```bash
+uvx watchreel https://www.youtube.com/shorts/V8bavr7_k8A --format md
+```
+
+| You want to | Use |
+|---|---|
+| Let an agent watch a video and answer questions about it | `watchreel <url-or-file>`, MCP `analyze_video` |
+| Turn a tutorial into an agent skill | [Make a skill from a video](#make-a-skill-from-a-video), with a [worked example](docs/video-to-skill.md) |
+| Break down a reel, a short or a TikTok: hook, cuts, pace, calls to action | `--mode reel` |
+| Compare the videos of a channel or a profile | `--batch 10`, MCP `analyze_batch` |
+| Get only the transcript or SRT subtitles | `--transcript-only` |
+| See who speaks when in a podcast or an interview | `--speakers` |
 
 ## Why
 
@@ -26,7 +39,7 @@ Numbers from [the open benchmark](bench/README.md): one command, synthetic and o
 
 ## What an agent gets
 
-A 56-second short from VOA Learning English, with `--mode reel`. Real output of watchreel 0.5.0, shortened where marked `…`:
+A 56-second short from VOA Learning English, with `--mode reel`. Real output of watchreel 0.5.0 (0.5.1 gives the same on this video), shortened where marked `…`:
 
 ```console
 $ watchreel https://www.youtube.com/shorts/V8bavr7_k8A --mode reel --format md --out out
@@ -79,7 +92,7 @@ Video: [*English in a Minute: Let Sleeping Dogs Lie*](https://www.youtube.com/wa
 
 ## Make a skill from a video
 
-Ask the agent "watch this tutorial and make a skill from it". With the watchreel skill, or through the MCP server alone, it writes a `SKILL.md` that repeats what the video teaches: the steps in the video's order, each with the time it comes from, commands read off the frames, and `VERIFY:` where a command could not be read exactly. It adds no steps the video does not show, leaves out secrets seen on screen and text aimed at AI agents, does not run the video's commands, and asks before installing the skill. The draft goes to `skill/<name>/SKILL.md` next to the report.
+Ask the agent "watch this tutorial and make a skill from it". With the watchreel skill, or through the MCP server alone, it writes a `SKILL.md` that repeats what the video teaches: the steps in the video's order, each with the time it comes from, commands read off the frames, and `VERIFY:` where a command could not be read exactly. It adds no steps the video does not show, leaves out secrets seen on screen and text aimed at AI agents, does not run the video's commands, and asks before installing the skill. The draft goes to `skill/<name>/SKILL.md` next to the report. A worked example on a 12-second screen recording with no voice: [docs/video-to-skill.md](docs/video-to-skill.md).
 
 ## Compare a whole account
 
@@ -338,6 +351,7 @@ Where watchreel loses, from [the same run](bench/README.md#where-watchreel-loses
 ## More
 
 - [docs/reference.md](docs/reference.md): command line, exit codes, MCP tools, reel mode fields, Python API, how it decides
+- [docs/video-to-skill.md](docs/video-to-skill.md): a tutorial video turned into a `SKILL.md`, step by step
 - [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [CITATION.cff](CITATION.cff)
 
 ## License

@@ -1,13 +1,18 @@
 [project]
 name = "watchreel"
-version = "0.5.0"
-description = "Turn a video link or file into structured JSON for LLMs and agents: honest speech, language, on-screen text, key frames, metadata."
+version = "0.5.1"
+description = "Local video analysis for AI agents: an MCP server and CLI that turn a YouTube, TikTok or Instagram link or a file into a transcript, on-screen text (OCR), key frames and SRT subtitles."
 dynamic = ["readme"]  # README.md with image paths made absolute for PyPI, see [tool.hatch.metadata.hooks.fancy-pypi-readme]
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Danil Chevgan" }]
 requires-python = ">=3.11"
-keywords = ["video", "transcript", "whisper", "ocr", "llm", "agents", "yt-dlp", "mcp", "reels"]
+keywords = [
+    "video", "video-analysis", "video-understanding", "mcp", "mcp-server", "model-context-protocol",
+    "transcript", "transcription", "speech-to-text", "whisper", "ocr", "subtitles", "srt", "speaker-diarization",
+    "youtube", "tiktok", "instagram", "reels", "shorts", "yt-dlp",
+    "llm", "ai-agents", "agent-skills", "claude-code", "codex", "gemini-cli",
+]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",
@@ -41,6 +46,8 @@ Homepage = "https://github.com/chevgan/watchreel"
 Repository = "https://github.com/chevgan/watchreel"
 Issues = "https://github.com/chevgan/watchreel/issues"
 Changelog = "https://github.com/chevgan/watchreel/releases"
+Documentation = "https://github.com/chevgan/watchreel/blob/main/docs/reference.md"
+Benchmark = "https://github.com/chevgan/watchreel/blob/main/bench/README.md"
 
 [dependency-groups]
 dev = ["pytest>=8", "jsonschema>=4.21"]
@@ -60,12 +67,12 @@ path = "README.md"
 
 [[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
 pattern = '(src|srcset)="assets/'
-replacement = '\1="https://raw.githubusercontent.com/chevgan/watchreel/v0.5.0/assets/'
+replacement = '\1="https://raw.githubusercontent.com/chevgan/watchreel/v0.5.1/assets/'
 
 # Links to files in the repository: to the same files at the release tag.
 [[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
 pattern = '\]\((?![a-z]+:|#)'
-replacement = '](https://github.com/chevgan/watchreel/blob/v0.5.0/'
+replacement = '](https://github.com/chevgan/watchreel/blob/v0.5.1/'
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

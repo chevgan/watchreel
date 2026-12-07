@@ -1,7 +1,7 @@
 {
   "name": "watchreel",
-  "version": "0.5.0",
-  "description": "Watch videos from a link or a file: honest transcript, on-screen text, key frames you can look at, and reel facts. Runs locally, no API keys. Needs the watchreel command (pip install watchreel) and FFmpeg.",
+  "version": "0.5.1",
+  "description": "Local video analysis. Watch a video from a link (YouTube, TikTok, Instagram) or a file: honest transcript, on-screen text (OCR), key frames you can look at, reel facts and SRT subtitles. Runs locally, no API keys. Needs the watchreel command (pip install watchreel) and FFmpeg.",
   "mcpServers": {
     "watchreel": {
       "command": "watchreel",

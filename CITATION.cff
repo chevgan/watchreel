@@ -10,13 +10,18 @@ authors:
   - given-names: Danil
     family-names: Chevgan
     alias: chevgan
-version: 0.5.0
+version: 0.5.1
 license: MIT
 repository-code: "https://github.com/chevgan/watchreel"
 url: "https://github.com/chevgan/watchreel"
 keywords:
-  - video
+  - video analysis
   - speech recognition
   - OCR
+  - subtitles
+  - speaker diarization
   - AI agents
-  - MCP
+  - Model Context Protocol
+  - MCP server
+  - YouTube
+  - TikTok
