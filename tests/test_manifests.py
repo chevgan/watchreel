@@ -33,7 +33,7 @@ def test_pypi_readme_images_point_at_this_release_tag():
     assert paths and all(p.startswith("assets/") for p in paths)  # GitHub shows them from the repository
 
 
-DOCS = ["README.md", "docs/reference.md", "bench/README.md", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md"]
+DOCS = ["README.md", "docs/reference.md", "docs/video-to-skill.md", "bench/README.md", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md"]
 LINK = re.compile(r'\]\(([^)\s]+)\)|(?:src|srcset|href)="([^"]+)"')
 
 
