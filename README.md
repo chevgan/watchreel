@@ -85,6 +85,10 @@ Ask the agent "watch this tutorial and make a skill from it". With the watchreel
 
 "Make a thread from this video", "YouTube chapters for this", "a LinkedIn post about this talk": the agent writes it from the report, so every claim and quote comes from what was said or shown, with the time next to it in the draft, and `suspect` text is never quoted. Chapters follow YouTube's rules (start at 0:00, at least three, at least 10 seconds each).
 
+## Only the transcript
+
+Not every video needs frames and on-screen text. `--transcript-only` (MCP `transcript_only=true`) gives the transcript with its speech and music labels, the report and `transcript.srt`, and skips the rest: about twice as fast. Add `--speakers` for a podcast.
+
 ## Who speaks when
 
 `--speakers` (MCP `speakers=true`) splits a podcast, interview or dialogue by voice: every line of the transcript starts with `S1:`, `S2:`, ..., and the report says how long each voice talks. Two small models (35 MB, pyannote segmentation 3.0 and 3D-Speaker CAM++ through sherpa-onnx) are downloaded once and run on the CPU, about 2 seconds per minute of audio. S1 and S2 are voices, not names: the agent names a speaker only when the video says who they are. In a hand test that switches between two real podcast voices every 10 seconds, all 8 turns came out right, each within 0.4 s; with music under the voices and fast edits it finds more voices than there are people.

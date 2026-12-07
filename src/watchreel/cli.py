@@ -49,6 +49,11 @@ def build_parser() -> argparse.ArgumentParser:
         "each into its own folder, and write summary.md and summary.json with one row per video. Mode defaults to reel",
     )
     p.add_argument("--mode", choices=MODES, default=None, help="reel: add hook, cuts, pace, captions, CTA and loop facts for short vertical videos (default: full; reel with --batch)")
+    p.add_argument(
+        "--transcript-only",
+        action="store_true",
+        help="the light run: transcript, audio classes and subtitles only, no key frames and no on-screen text (same as --no-ocr --no-frames; about twice as fast)",
+    )
     p.add_argument("--no-ocr", action="store_true", help="skip on-screen text recognition")
     p.add_argument("--ocr-cjk", action="store_true", help="also read Chinese and Japanese on screen (a second OCR pass: two to three times the OCR time)")
     p.add_argument("--no-frames", action="store_true", help="do not keep key frames")
@@ -95,6 +100,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{PACKAGE}: error: --max-frames must be >= 0", file=sys.stderr)
         return 2
 
+    if args.transcript_only and args.mode == "reel":
+        print(f"{PACKAGE}: error: --transcript-only leaves out the frames and on-screen text that --mode reel measures; use one or the other", file=sys.stderr)
+        return 2
+
     if args.num_speakers is not None and args.num_speakers < 1:
         print(f"{PACKAGE}: error: --num-speakers must be 1 or more", file=sys.stderr)
         return 2
@@ -110,8 +119,8 @@ def main(argv: list[str] | None = None) -> int:
         "cookies_file": args.cookies,
         "device": args.device,
         "model": args.model,
-        "ocr": not args.no_ocr,
-        "frames": not args.no_frames,
+        "ocr": not (args.no_ocr or args.transcript_only),
+        "frames": not (args.no_frames or args.transcript_only),
         "max_frames": args.max_frames,
         "subtitles": args.subtitles,
         "ocr_cjk": args.ocr_cjk,
@@ -120,7 +129,7 @@ def main(argv: list[str] | None = None) -> int:
     }
     try:
         if args.batch is not None:
-            summary = analyze_batch(args.source, out_dir, limit=args.batch, mode=args.mode or "reel", **options)
+            summary = analyze_batch(args.source, out_dir, limit=args.batch, mode=args.mode or ("full" if args.transcript_only else "reel"), **options)
         else:
             report = analyze(args.source, out_dir=out_dir, mode=args.mode or "full", **options)
     except AnalysisError as exc:

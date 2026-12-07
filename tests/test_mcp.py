@@ -102,6 +102,20 @@ async def test_analyze_video_with_speakers_on_a_silent_video(tmp_path, video):
     assert json.loads((tmp_path / "out" / "report.json").read_text())["speakers"] == []
 
 
+async def test_analyze_video_transcript_only_keeps_no_frames(tmp_path, video):
+    out = tmp_path / "out"
+    async with Client(server) as client:
+        result = await client.call_tool("analyze_video", {"source": str(video), "out_dir": str(out), "transcript_only": True})
+        both = await client.call_tool("analyze_video", {"source": str(video), "out_dir": str(out), "transcript_only": True, "mode": "reel"})
+    assert not result.is_error, result.content
+    text = result.content[0].text
+    assert f"report.md: {out / 'report.md'}" in text and "frames:" not in text and "## Key frames" not in text
+    assert not (out / "frames").exists()
+    data = json.loads((out / "report.json").read_text())
+    assert data["frames"]["items"] == [] and data["ocr"]["engine"] is None
+    assert both.is_error and "one or the other" in both.content[0].text
+
+
 async def test_lists_four_tools():
     async with Client(server) as client:
         tools = {t.name: t for t in (await client.list_tools()).tools}

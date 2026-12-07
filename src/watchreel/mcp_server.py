@@ -212,6 +212,7 @@ async def analyze_video(
     device: Literal["auto", "cuda", "mps", "cpu"] = "auto",
     ocr: bool = True,
     ocr_cjk: bool = False,
+    transcript_only: bool = False,
     speakers: bool = False,
     num_speakers: int | None = None,
     subtitles: Literal["manual", "any", "off"] = "manual",
@@ -251,6 +252,11 @@ async def analyze_video(
         ocr_cjk: also read Chinese and Japanese on screen (a second OCR
             pass: OCR takes two to three times as long). Use it only when the
             video shows CJK text: elsewhere it can read icons as characters.
+        transcript_only: the light run, about twice as fast: transcript,
+            audio classes and subtitles only, no key frames and no on-screen
+            text. Use it when the user only wants what is said (a transcript,
+            a summary of a talk or podcast). Not with mode="reel". get_frames
+            still works afterwards.
         speakers: find who speaks when, for podcasts, interviews and
             dialogues: speech lines are marked S1, S2, ... (voices, not
             names). Downloads two models (35 MB) once; adds about 2 s per
@@ -274,6 +280,10 @@ async def analyze_video(
         out_dir = str(dirs[0] / out_dir)
     out = Path(out_dir).expanduser() if out_dir else _default_out(source, dirs)
     cmd = [sys.executable, "-m", f"{PACKAGE}.cli", source, "--out", str(out), "--format", "md", "--mode", mode, "--device", device, "--max-frames", str(max_frames), "--subtitles", subtitles]
+    if transcript_only:
+        if mode == "reel":
+            raise ToolError('transcript_only leaves out the frames and on-screen text that mode="reel" measures; use one or the other')
+        cmd.append("--transcript-only")
     if not ocr:
         cmd.append("--no-ocr")
     if ocr_cjk:
@@ -289,7 +299,9 @@ async def analyze_video(
 
     await _run_cli(cmd, ctx, timeout_s)
     summary = (out / "report.md").read_text(encoding="utf-8")
-    paths = f"report.md: {out / 'report.md'}\nreport.json: {out / 'report.json'}\nframes: {out / 'frames'}\n"
+    paths = f"report.md: {out / 'report.md'}\nreport.json: {out / 'report.json'}\n"
+    if not transcript_only:
+        paths += f"frames: {out / 'frames'}\n"
     if (out / "transcript.srt").is_file():
         paths += f"subtitles: {out / 'transcript.srt'}\n"
     return f"{summary}\n{paths}"

@@ -55,6 +55,7 @@ watchreel "<url>" --mode reel --format md --out ./watchreel-out/<short-name>   #
 watchreel "<url>" --cookies <cookies.txt> ...   # only if the user gives a cookies file
 watchreel "<profile or playlist url>" --batch 10 --format md --out ./watchreel-out/<short-name>   # several videos
 watchreel "<url>" --ocr-cjk ...   # the video shows Chinese or Japanese text (MCP: ocr_cjk=true)
+watchreel "<url>" --transcript-only ...   # the user only wants what is said: no frames, no on-screen text, about twice as fast (MCP: transcript_only=true)
 watchreel "<url>" --speakers ...  # podcast, interview, dialogue: who speaks when (MCP: speakers=true; --num-speakers 2 / num_speakers=2 if the user knows how many)
 ```
 
@@ -113,6 +114,10 @@ shot, a product), open the frames before answering:
   `ffmpeg -ss 12.5 -i <media file> -frames:v 1 /tmp/f.jpg` (the media file is in `--out`).
 
 Say which frame (time) a visual claim comes from.
+
+After a transcript-only run the report has no key frames and no on-screen text:
+`get_frames` still cuts frames from the downloaded video, but for a question
+about what is written or shown throughout, run the analysis again without it.
 
 ## 4. Be honest about speech
 

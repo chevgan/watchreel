@@ -30,13 +30,14 @@ watchreel then uses the CUDA provider and falls back to CPU if it is missing or 
 watchreel https://www.youtube.com/watch?v=... --format md
 watchreel https://www.tiktok.com/@user/video/... --mode reel --format md
 watchreel clip.mp4 --out analysis/ --no-ocr
+watchreel https://www.youtube.com/watch?v=... --transcript-only --format md   # only what is said
 watchreel https://www.instagram.com/reel/... --cookies cookies.txt
 watchreel https://www.youtube.com/@channel/shorts --batch 10 --format md
 watchreel https://www.youtube.com/watch?v=... --speakers --format md      # podcast: who speaks when
 ```
 
 ```
-watchreel <url|path> [--out DIR] [--format json|md] [--mode full|reel] [--batch N] [--no-ocr] [--ocr-cjk]
+watchreel <url|path> [--out DIR] [--format json|md] [--mode full|reel] [--batch N] [--transcript-only] [--no-ocr] [--ocr-cjk]
                     [--speakers] [--num-speakers N] [--no-frames] [--subtitles manual|any|off] [--no-subtitles] [--max-frames N]
                     [--cookies FILE] [--device auto|cuda|mps|cpu] [--model NAME] [-q]
 watchreel --version
@@ -46,6 +47,8 @@ watchreel mcp        # MCP server on stdio
 The report is printed to stdout and written to `report.json` and `report.md` (and, when there is speech, subtitles in `transcript.srt`) in the output directory (default `./watchreel-out/<slug>-<hash>/`, where the hash comes from the full URL or absolute path, so two files with the same name do not share a folder), together with the downloaded media and `frames/`.
 
 `--batch N` takes a profile, channel or playlist URL and analyzes its first N videos (1 to 50) in the site's order, which on a profile is usually the newest first; the mode defaults to `reel`. Each video gets its own folder inside the output directory, as a single run would write it, and the output directory gets `summary.md` and `summary.json`: one row per video with its date, length, views, likes, views divided by the batch median (`x median`) and, in reel mode, the hook, cuts per 10 s, words per minute, on-screen text share, word-by-word captions, calls to action and loop. Rows also carry the video's age in days: views of a video younger than 7 days are still growing. The summary is rewritten after every video, so a run that is stopped or times out keeps what it finished. A video that fails is listed with its error and the others go on; the run fails only when none could be analyzed, with the error kind they share. A YouTube channel's main page lists tabs, not videos: pass a tab such as `@channel/shorts` or `@channel/videos`. Instagram profiles do not work, because yt-dlp marks its Instagram profile extractor as broken; TikTok profiles, YouTube tabs and playlists do. Three YouTube Shorts took 53 s on an M5 Pro.
+
+`--transcript-only` is the light run: the transcript with its audio classes, the report and `transcript.srt`, with no key frames and no on-screen text (the same as `--no-ocr --no-frames`). On a 40-second TikTok video it took 6 s instead of 12 s on an M5 Pro. It does not go with `--mode reel`, which measures frames and on-screen text; with `--batch` the mode then defaults to `full`.
 
 `--speakers` finds who speaks when (see [Speakers](#speakers)); `--num-speakers 2` when the number of speakers is known (it implies `--speakers`).
 
@@ -73,7 +76,7 @@ The report is printed to stdout and written to `report.json` and `report.md` (an
 
 | Tool | Returns |
 |---|---|
-| `analyze_video(source, mode="full"\|"reel", out_dir?, cookies?, device?, ocr?, ocr_cjk?, speakers?, num_speakers?, subtitles="manual"\|"any"\|"off", max_frames?, timeout_s?)` | the Markdown summary and the paths of `report.md`, `report.json` and `frames/`; `subtitles` as `--subtitles` above |
+| `analyze_video(source, mode="full"\|"reel", out_dir?, cookies?, device?, ocr?, ocr_cjk?, transcript_only?, speakers?, num_speakers?, subtitles="manual"\|"any"\|"off", max_frames?, timeout_s?)` | the Markdown summary and the paths of `report.md`, `report.json` and `frames/`; `subtitles` as `--subtitles` above |
 | `analyze_batch(source, limit=10, mode="reel"\|"full", out_dir?, cookies?, device?, subtitles?, timeout_s?)` | for a profile, channel or playlist: the summary table of `--batch` and the paths of `summary.md`, `summary.json` and each video's `report.md`; `timeout_s` is for the whole batch |
 | `get_frames(report_path, timestamps? \| start?, end?, count?, max_side?)` | frames as images (MCP image content), at exact times or spread over a range, up to 12 per call |
 | `get_transcript(report_path, start?, end?)` | a stretch of the transcript, suspect text marked, `S1:` before each line when the video was analyzed with speakers |

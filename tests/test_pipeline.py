@@ -329,3 +329,36 @@ def test_cli_reel_mode(tmp_path, capsys):
     assert "**Loudness:** not measured (no audio)" in md and "first cut at 3.0s" in md
     assert reel["on_screen_text_share"] is None  # OCR was off
     assert reel["words_per_minute"] is None and reel["speech_words"] == 0
+
+
+def test_cli_transcript_only_is_no_ocr_and_no_frames(tmp_path, monkeypatch):
+    from watchreel import cli
+
+    seen = {}
+
+    def fake_analyze(source, **kw):
+        seen.update(kw)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli, "analyze", fake_analyze)
+    assert cli.main(["clip.mp4", "--out", str(tmp_path), "--transcript-only", "-q"]) == 130
+    assert seen["ocr"] is False and seen["frames"] is False and seen["mode"] == "full"
+
+
+def test_cli_transcript_only_with_reel_mode_is_a_bad_argument(tmp_path, capsys):
+    assert main(["clip.mp4", "--out", str(tmp_path), "--transcript-only", "--mode", "reel"]) == 2
+    assert "one or the other" in capsys.readouterr().err
+
+
+def test_cli_transcript_only_batch_defaults_to_full_mode(tmp_path, monkeypatch):
+    from watchreel import cli
+
+    seen = {}
+
+    def fake_batch(source, out_dir, **kw):
+        seen.update(kw)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli, "analyze_batch", fake_batch)
+    assert cli.main(["https://example.com/@user", "--out", str(tmp_path), "--batch", "3", "--transcript-only", "-q"]) == 130
+    assert seen["mode"] == "full" and seen["ocr"] is False and seen["frames"] is False
