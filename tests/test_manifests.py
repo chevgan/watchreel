@@ -5,6 +5,10 @@ import re
 from importlib.metadata import version
 from pathlib import Path
 
+import yaml
+
+from watchreel.mcp_server import DEFAULT_TIMEOUT_S
+
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -20,6 +24,7 @@ def test_every_manifest_carries_the_package_version():
         ".claude-plugin/plugin.json": load(".claude-plugin/plugin.json")["version"],
         "plugin.json": load("plugin.json")["version"],
         "gemini-extension.json": load("gemini-extension.json")["version"],
+        "integrations/hermes/plugin.json": load("integrations/hermes/plugin.json")["version"],
     }
     assert versions == dict.fromkeys(versions, version("watchreel"))
 
@@ -33,7 +38,7 @@ def test_pypi_readme_images_point_at_this_release_tag():
     assert paths and all(p.startswith("assets/") for p in paths)  # GitHub shows them from the repository
 
 
-DOCS = ["README.md", "docs/reference.md", "docs/video-to-skill.md", "bench/README.md", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md"]
+DOCS = ["README.md", "docs/reference.md", "docs/video-to-skill.md", "bench/README.md", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md", "integrations/hermes/README.md"]
 LINK = re.compile(r'\]\(([^)\s]+)\)|(?:src|srcset|href)="([^"]+)"')
 
 
@@ -73,3 +78,49 @@ def test_skill_frontmatter_follows_agent_skills_spec():
     assert name == "watchreel" and re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", name)
     assert 0 < len(description) <= 1024
     assert re.search(r"^license: ", front, re.MULTILINE) and re.search(r"^compatibility: ", front, re.MULTILINE)
+
+
+HERMES = "integrations/hermes"
+
+
+def skill_parts(path: str) -> tuple[str, dict, str]:
+    """Frontmatter before ``metadata:``, the parsed metadata, and the body of a SKILL.md."""
+    _, front, body = (ROOT / path).read_text(encoding="utf-8").split("---\n", 2)
+    return front.split("metadata:\n")[0], yaml.safe_load(front)["metadata"], body
+
+
+def test_hermes_package_is_the_same_plugin_with_a_pinned_server():
+    """The Hermes catalog installs integrations/hermes alone, so it repeats the root manifest."""
+    root, hermes = load("plugin.json"), load(f"{HERMES}/plugin.json")
+    extensions = hermes.pop("extensions")
+    assert hermes == root
+    # Hermes waits longer than the server's own analysis deadline, so the server's error reaches the agent.
+    timeout = extensions["com.nousresearch.hermes"]["servers"]["watchreel"]["timeout"]
+    assert timeout > DEFAULT_TIMEOUT_S
+    # Hermes drops a server whose entry has a field outside the Agent Plugins v1 stdio set.
+    config = load(f"{HERMES}/mcp.json")
+    assert config == {"$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json", "mcpServers": config["mcpServers"]}
+    assert list(config["mcpServers"]) == ["watchreel"]
+    server = config["mcpServers"]["watchreel"]
+    assert set(server) == {"type", "command", "args", "env", "cwd"} and server["type"] == "stdio"
+    assert server["command"] == "uv"
+    assert server["args"][-3:] == [f"watchreel=={version('watchreel')}", "watchreel", "mcp"]
+    # ONNX Runtime sends telemetry unless this is set; the README says the package turns it off.
+    assert server["env"] == {"ORT_DISABLE_TELEMETRY": "1"}
+    # Without roots a relative out_dir is taken from the working directory: the data folder, not the plugin's.
+    assert server["cwd"] == "${PLUGIN_DATA}"
+    readme = (ROOT / HERMES / "README.md").read_text(encoding="utf-8")
+    assert " ".join(["uv", *server["args"]]) in readme
+    # Every version in the README is this release, except the Hermes floor.
+    assert set(re.findall(r"\b\d+\.\d+\.\d+\b", readme)) == {version("watchreel"), "0.23.0"}
+    assert f"up to {timeout} seconds" in readme and f"after {DEFAULT_TIMEOUT_S:g} seconds" in readme
+    assert "ORT_DISABLE_TELEMETRY=1" in readme
+    assert (ROOT / HERMES / "LICENSE").read_text(encoding="utf-8") == (ROOT / "LICENSE").read_text(encoding="utf-8")
+
+
+def test_hermes_skill_is_the_main_skill_with_flat_metadata():
+    """Hermes skips a packaged skill whose metadata is not a flat map of strings; the text must not drift."""
+    head, _, body = skill_parts("skills/watchreel/SKILL.md")
+    hermes_head, hermes_metadata, hermes_body = skill_parts(f"{HERMES}/skills/watchreel/SKILL.md")
+    assert (hermes_head, hermes_body) == (head, body)
+    assert hermes_metadata and all(isinstance(k, str) and isinstance(v, str) for k, v in hermes_metadata.items()), hermes_metadata

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "watchreel",
+  "version": "0.5.1",
+  "description": "Local video analysis for coding agents. Watch a video from a link (YouTube, TikTok, Instagram) or a file: honest transcript (speech vs music, suspect text flagged), on-screen text (OCR), key frames you can look at, reel facts (hook, cuts, pace, captions, CTA), SRT subtitles and who speaks when. Runs locally, no API keys.",
+  "author": {
+    "name": "chevgan",
+    "url": "https://github.com/chevgan"
+  },
+  "homepage": "https://github.com/chevgan/watchreel",
+  "repository": "https://github.com/chevgan/watchreel",
+  "license": "MIT",
+  "keywords": ["video", "video-analysis", "youtube", "tiktok", "instagram", "reels", "shorts", "transcript", "subtitles", "ocr", "whisper", "mcp", "skills"],
+  "extensions": {
+    "com.nousresearch.hermes": {
+      "servers": {
+        "watchreel": {
+          "timeout": 1860
+        }
+      }
+    }
+  }
+}

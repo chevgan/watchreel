@@ -1,0 +1,12 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "watchreel": {
+      "type": "stdio",
+      "command": "uv",
+      "args": ["tool", "run", "--python", "3.12", "--from", "watchreel==0.5.1", "watchreel", "mcp"],
+      "env": {"ORT_DISABLE_TELEMETRY": "1"},
+      "cwd": "${PLUGIN_DATA}"
+    }
+  }
+}
