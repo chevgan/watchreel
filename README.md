@@ -11,6 +11,7 @@
 [![Python versions](https://img.shields.io/pypi/pyversions/watchreel?style=flat)](https://pypi.org/project/watchreel/)
 [![License: MIT](https://img.shields.io/pypi/l/watchreel?style=flat)](LICENSE)
 [![Tests](https://github.com/chevgan/watchreel/actions/workflows/tests.yml/badge.svg)](https://github.com/chevgan/watchreel/actions/workflows/tests.yml)
+[![watchreel MCP server](https://glama.ai/mcp/servers/chevgan/watchreel/badges/score.svg)](https://glama.ai/mcp/servers/chevgan/watchreel)
 
 <!-- mcp-name: io.github.chevgan/watchreel -->
 
