@@ -23,6 +23,9 @@ All versions up to 0.4.3 were made on 2026-12-06 and 2026-12-07.
 - On macOS, the Objective-C runtime's "Class AVFFrameReceiver is implemented in both …" warnings no longer show in the output: PyAV and OpenCV each ship FFmpeg's libavdevice, and watchreel uses neither copy for capture.
 - On-screen text: a line read with a score below 0.8 and more than 0.15 below the video's median line score is dropped as a misread, when at least 10 lines were read. On the VOA short a logo half off screen came out as "NGLISH V" (0.74) and "ENGLSH V" (0.76) among captions read at 0.97 and above. In the benchmark, recall stays at 83 % and garbage on the Cyrillic slide goes from 8 % to 0 %.
 - The command line showed each Hugging Face Hub warning twice ("You are sending unauthenticated requests to the HF Hub …"), once from the library's own handler and once with the `watchreel:` prefix. It now shows once.
+- With FFmpeg 9, a video without hard cuts failed with exit code 7 ("scene detection failed"): FFmpeg 9 stops the whole command when one of its two outputs gets frames and the other none, and in a single shot that only pans the every-frame comparison finds nothing. Both outputs now always get the first frame, and the thresholds are applied in Python. A 40-second Instagram reel that failed now runs.
+- Reel mode: "comment" is a call to action only as a request ("comment below", "leave a comment", «пиши в комментариях», «оставь коммент»), not the noun. On a TikTok video, "respond to the comment section" and "Hi, comment section" were three false calls to action, and on an Instagram reel that films the app, the app's own «Комментарии» and «Комментариев пока нет».
+- A post with no video, such as a TikTok photo slideshow, ended with yt-dlp's "No video formats found!; please report this issue on …". It now says that the post has no video to download (exit code 5 as before), and yt-dlp's "please report this issue" tail is dropped from every download error.
 
 ## 0.4.2
 

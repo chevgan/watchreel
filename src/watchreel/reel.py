@@ -26,7 +26,15 @@ _CHANNEL_RU = r"(телеграм\w*|телег\w*|тг|канал\w*|чат\w*|
 _CHANNEL_EN = r"(telegram|discord|channel|community|club|newsletter|patreon|server|group|chat|substack|website|site|blog|github)\b"
 _MY_RU = r"((мой|мою|мое|моем|моего|наш|нашу|наше|нашем|нашего|закрыт\w*|приватн\w*|бесплатн\w*)\s+)?"  # "заходи в мой телеграм", not "в настройки телеграма"
 _CTA = [
-    ("comment", r"\bcomment\b|\bin the comments\b|\bкомментари|\bв комменты\b|\bкоммент\b"),
+    # "Comment below", "leave a comment", not the noun in "respond to the comment section" or "no comment".
+    ("comment", (
+        r"\b(leave|drop|write|post|add)\s+(a|your|me a)\s+comment\b"
+        r"|(?<!\bthe )(?<!\ba )(?<!\bno )(?<!\bthis )(?<!\bthat )(?<!\byour )(?<!\bmy )(?<!\bour )(?<!\bhis )(?<!\bher )(?<!\btheir )(?<!\bevery )(?<!\beach )"
+        r"\bcomment\b(?!\s+(section|sections|box|thread|on)\b)"
+        r"|\bin the comments\b"
+        # «Пиши в комментариях», «оставь коммент», not the word alone, as in the app's «Комментарии» on screen.
+        r"|\b(в|во)\s+коммент\w*|\b(оставь|оставьте|оставляй|оставляйте|кинь|киньте|кидай|кидайте|пиши|пишите|напиши|напишите)\s+(свой\s+|ваш\s+)?коммент\w*"
+    )),
     ("follow", r"\bfollow (me|us|for|along)\b|\bhit (the )?follow\b"),
     ("subscribe", r"\bsubscribe\b|\bподпиш(ись|итесь)\b|\bподписыва(йся|йтесь)\b|\bподписаться\b"),
     ("like", r"\blike (and|&) (subscribe|follow)\b|\bставь(те)? лайк|\bлайкни"),

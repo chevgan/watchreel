@@ -124,3 +124,21 @@ def test_two_frame_flash_is_in_the_frames(tmp_path):
         capture_output=True, check=True,
     ).stdout
     assert pixel[0] > 200 and pixel[1] < 60 and pixel[2] > 200  # magenta
+
+
+@needs_ffmpeg
+def test_single_shot_that_pans_has_no_scene_errors(tmp_path):
+    # A slow pan changes a little between frames, so only the 4 fps comparison scores it.
+    # FFmpeg 9 failed the whole command when one of the two outputs got no frames.
+    video = tmp_path / "pan.mp4"
+    subprocess.run(
+        [
+            "ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=s=320x240:r=30:d=4,scroll=h=0.005",
+            "-vf", "format=yuv420p", str(video),
+        ],
+        check=True,
+    )
+    scenes, changes = scene_changes(video)
+    assert all(score > 0.1 for _, score in scenes)
+    assert all(score > 0.15 for _, score in changes)
+    assert (0.0, 0.0) not in scenes and (0.0, 0.0) not in changes

@@ -96,6 +96,10 @@ def scene_changes(path: Path, threshold: float = 0.1, sample_fps: int = 4, frame
 
     Frames are downscaled first: the score only needs coarse structure, and
     decoding, not scoring, is what costs time on long videos.
+
+    Both outputs always pass the first frame and the thresholds are applied
+    here: FFmpeg 9 fails the whole command when one output gets frames and the
+    other none, as in a single shot that only pans.
     """
     proc = _run(
         [
@@ -103,8 +107,8 @@ def scene_changes(path: Path, threshold: float = 0.1, sample_fps: int = 4, frame
             "-filter_complex",
             (
                 "[0:v:0]scale=160:-2,split[a][b];"
-                f"[a]fps={sample_fps},select='gt(scene\\,{threshold})',metadata=mode=print:file=-[s];"
-                f"[b]select='gt(scene\\,{frame_threshold})',metadata=mode=add:key={_EVERY_FRAME}:value=1,metadata=mode=print:file=-[f]"
+                f"[a]fps={sample_fps},select='eq(n\\,0)+gt(scene\\,{threshold})',metadata=mode=print:file=-[s];"
+                f"[b]select='eq(n\\,0)+gt(scene\\,{frame_threshold})',metadata=mode=add:key={_EVERY_FRAME}:value=1,metadata=mode=print:file=-[f]"
             ),
             "-map", "[s]", "-f", "null", "-", "-map", "[f]", "-f", "null", "-",
         ],
@@ -116,7 +120,7 @@ def scene_changes(path: Path, threshold: float = 0.1, sample_fps: int = 4, frame
     for line in proc.stdout.decode("utf-8", "replace").splitlines() + ["frame:"]:
         if line.startswith("frame:"):
             # One printed block per frame: the header, then its metadata lines.
-            if t is not None and score is not None:
+            if t is not None and score is not None and score > (frame_threshold if marked else threshold):
                 (every if marked else sampled).append((t, score))
             t, score, marked = None, None, False
             if "pts_time:" in line:

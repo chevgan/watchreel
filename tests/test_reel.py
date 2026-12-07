@@ -112,9 +112,14 @@ def test_ending_window_and_loop():
     [
         ("Comment GUIDE and I'll send it to you", "code_word", "GUIDE"),
         ("Let me know in the comments", "comment", None),
+        ("Comment below what you think", "comment", None),
+        ("Leave a comment if this helped", "comment", None),
+        ("Drop a comment and tell me", "comment", None),
         ("link in bio", "link", None),
         ("Subscribe for more", "subscribe", None),
         ("Пиши в комментариях, что думаешь", "comment", None),
+        ("Оставь коммент, если было полезно", "comment", None),
+        ("Жду вас в комментах", "comment", None),
         ("Подписывайся!", "subscribe", None),
         ("Напиши «ИИ» в комментариях", "code_word", "ИИ"),
         ("Пиши кодовое слово БОТ в директ", "code_word", "БОТ"),
@@ -179,6 +184,15 @@ def test_cta_phrases(text, kind, code_word):
         "Попробуй сделать то же самое в Excel",
         "Забирай детей из школы в три",
         "We checked the logs out of curiosity",
+        # The noun, not a request (TikTok 7714103616696667423).
+        "Who's most likely to respond to the comment section?",
+        "Hi, comment section.",
+        "I read every comment you leave",
+        "No comment on that one",
+        # Instagram's own comment screen, recorded in a reel (DfeCnF1O6U_).
+        "Комментарии",
+        "Комментариев пока нет",
+        "Он оставил комментарий под постом",
     ],
 )
 def test_cta_ignores_plain_text(text):

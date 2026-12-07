@@ -67,6 +67,18 @@ def test_other_download_errors():
     assert isinstance(err, DownloadFailed) and err.exit_code == 5
 
 
+def test_photo_post_says_there_is_no_video():
+    msg = (
+        "ERROR: [TikTok] 7715596235788307725: No video formats found!; please report this issue on  "
+        "https://github.com/yt-dlp/yt-dlp/issues?q= , filling out the appropriate issue template. "
+        "Confirm you are on the latest version using  yt-dlp -U"
+    )
+    err = explain_download_error(msg, cookies_given=False)
+    assert isinstance(err, DownloadFailed) and err.exit_code == 5
+    assert str(err).startswith("the post has no video to download")
+    assert "report this issue" not in str(err) and "yt-dlp -U" not in str(err)
+
+
 def test_metadata_mapping():
     info = {
         "extractor_key": "Youtube", "webpage_url": "https://www.youtube.com/watch?v=x", "id": "x",

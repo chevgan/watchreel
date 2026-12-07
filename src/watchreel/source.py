@@ -111,7 +111,11 @@ def metadata_from_info(info: dict) -> Metadata:
 
 def explain_download_error(message: str, cookies_given: bool) -> Exception:
     text = re.sub(r"\x1b\[[0-9;]*m", "", message).replace("ERROR: ", "").strip()
+    # yt-dlp's "please report this issue on ..." tail is about its own bugs; it misleads here.
+    text = re.sub(r";?\s*please report this issue on .*$", "", text, flags=re.IGNORECASE | re.DOTALL).strip()
     low = text.lower()
+    if "no video formats found" in low:
+        return DownloadFailed(f"the post has no video to download (a photo post, such as a TikTok slideshow, or a format yt-dlp cannot read yet): {text}")
     if "unsupported url" in low:
         return SourceNotFound(f"not a video URL yt-dlp can handle: {text}")
     if any(h in low for h in _AUTH_HINTS):
