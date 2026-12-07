@@ -98,7 +98,7 @@ def test_cache_folder_that_cannot_be_read_is_a_warning_not_a_crash(tmp_path, mon
     finally:
         (locked / "watchreel").chmod(0o700)
     assert [c.status for c in checks] == [WARN, WARN, WARN]
-    assert all("chown" in c.fix for c in checks)
+    assert all("chown" in c.fix and str(locked / "watchreel") in c.fix for c in checks)
 
 
 def test_cache_folder_without_write_permission_is_a_warning(tmp_path, monkeypatch):

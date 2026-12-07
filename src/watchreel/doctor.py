@@ -170,10 +170,31 @@ def check_models(model: str | None, cached: Callable = speech_model_cached) -> l
     return checks
 
 
+def _closed_folder(folder: Path) -> Path | None:
+    """The folder on the way to ``folder`` that this user cannot open, if there is one.
+
+    Asked of the system directly: pathlib answers "no such file" for a folder it may
+    not read on Python 3.13 and newer, and raises on older ones.
+    """
+    for part in [*reversed(folder.parents), folder]:
+        try:
+            os.stat(part)
+        except FileNotFoundError:
+            return None  # not made yet: the first run makes it
+        except OSError:
+            return part.parent
+        if not os.access(part, os.R_OK | os.X_OK):
+            return part
+    return None
+
+
 def _cached_models(name: str, folder: Path, downloaded: Callable[[], bool], first_run: str) -> Check:
+    closed = _closed_folder(folder)  # it belongs to another user, for example after a run with sudo
+    if closed is not None:
+        return Check(name, WARN, f"could not read {closed}; a run needs to read and write there", unlock(closed))
     try:
         found = downloaded()
-    except OSError as exc:  # the folder belongs to another user, for example after a run with sudo
+    except OSError as exc:
         return Check(name, WARN, f"could not read {folder} ({type(exc).__name__}); a run needs to read and write there", unlock(folder))
     if found:
         return Check(name, OK, f"downloaded, in {folder}")
@@ -184,6 +205,9 @@ def check_disk(usage: Callable = shutil.disk_usage) -> Check:
     from . import ocr
 
     place = ocr._cache_dir()
+    closed = _closed_folder(place)
+    if closed is not None:
+        return Check("disk", WARN, f"no permission to write to {closed}, where the models are downloaded", unlock(closed))
     try:
         while not place.exists() and place != place.parent:
             place = place.parent
