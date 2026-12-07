@@ -17,6 +17,12 @@
 
 watchreel is a local video analysis MCP server and command-line tool for AI agents: Claude Code, Codex, Gemini CLI and any MCP client. It turns a video link (YouTube, TikTok, Instagram and the other sites yt-dlp reads) or a file into a report the agent can read: what is said, what is written on screen, what the key frames show and, for reels and shorts, the hook, the cuts and the calls to action. Speech recognition (Whisper) and OCR run on your machine, with no API keys.
 
+<p align="center"><img alt="Terminal recording. Claude Code is asked to watch a YouTube Short with watchreel and say why it works. It answers in eight lines: speech starts at 0.1 s with the title on the first frame, a question by 0:07, 7 cuts in 56 s (the first at 2.2 s), 135 words a minute, text on 100% of key frames, no call to action and no loop." src="assets/demo/claude-code-short.gif" width="800"></p>
+
+<p align="center"><sub>A real Claude Code run with the watchreel MCP server on a Mac. The tools were allowed before the recording, and the wait for the answer is cut: about half a minute with the models already downloaded.</sub></p>
+
+The report itself, without an agent:
+
 ```bash
 uvx watchreel https://www.youtube.com/shorts/V8bavr7_k8A --format md
 ```
@@ -29,6 +35,28 @@ uvx watchreel https://www.youtube.com/shorts/V8bavr7_k8A --format md
 | Compare the videos of a channel or a profile | `--batch 10`, MCP `analyze_batch` |
 | Get only the transcript or SRT subtitles | `--transcript-only` |
 | See who speaks when in a podcast or an interview | `--speakers` |
+
+## Ask your agent
+
+With watchreel connected ([Install](#install)), paste a link and ask in your own words. Four requests to copy:
+
+```text
+Watch <link> and tell me why it works: the hook, the cuts, the captions, the call to action.
+```
+
+```text
+Watch <link>, then write a script for a video built the same way about <your topic>.
+```
+
+```text
+Compare the 10 newest videos of <link>. What do the ones with the most views have in common?
+```
+
+```text
+Watch this tutorial and make a skill from it: <link>
+```
+
+For the third, the link is a tab of a YouTube channel, such as `https://www.youtube.com/@channel/shorts`, or a TikTok profile. Instagram profiles do not work yet.
 
 ## Why
 
