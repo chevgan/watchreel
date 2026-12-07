@@ -35,10 +35,10 @@ PAUSE_BUCKETS = (("0.3-0.7", 0.7), ("0.7-1.5", 1.5), ("1.5-3", 3.0), ("3+", floa
 
 # Where a call to action leads: @accounts, links and hashtags.
 # Any of these after a dot in a full URL or a domain with a path ("t.me/channel", "bit.ly/x");
-# a bare domain or a spoken one only with the _BARE_TLD, so "Follow.me", "Ok.so" and
-# "the red dot to start" are not links.
+# a bare domain or a spoken one only with the _BARE_TLD, so "Follow.me", "Ok.so", "Stand.by",
+# "Go.live" and "the red dot to start" are not links.
 _TLD = r"(?:com|org|net|io|ru|kz|by|ua|me|co|tv|app|dev|ai|gg|ly|link|info|shop|store|site|online|xyz|so|to|uk|de|eu|us|fm|pro|gov|edu|tech|live)"
-_BARE_TLD = r"(?:com|org|net|io|ru|kz|by|ua|tv|app|dev|ai|gg|link|info|shop|store|site|online|xyz|uk|eu|fm|pro|gov|edu|tech|live)"
+_BARE_TLD = r"(?:com|org|net|io|ru|kz|ua|tv|dev|ai|gg|info|shop|store|site|online|xyz|uk|eu|fm|pro|gov|edu|tech)"
 _ACCOUNT = re.compile(r"(?<![\w.@/])@([A-Za-z0-9_](?:[A-Za-z0-9_.]{0,28}[A-Za-z0-9_])?)")
 _URL = re.compile(
     rf"(?i)\bhttps?://[^\s<>\"'«»]+"
@@ -47,9 +47,8 @@ _URL = re.compile(
     rf"|(?<![\w@.-])(?:[a-z0-9-]+\.)+{_BARE_TLD}\b(?![\w-]|\.\w)"
 )
 _HASHTAG = re.compile(r"(?<![\w&#/])#(\w*[^\W\d_]\w*)")
-# Spoken links: "librivox dot org", «сайт точка ру».
 # A Latin name before "dot" / «точка»: "librivox dot org", «watchreel точка ру»; not "the dot com bubble".
-_SPOKEN_DOT = re.compile(rf"(?i)\b(?!(?:the|a|an|this|that|my|your|our|his|her|its|their|red|blue|green|black|white|little)\b)([a-z0-9-]+)\s+(?:dot|точка)\s+({_BARE_TLD}|ру|ком|орг|кз)\b")
+_SPOKEN_DOT = re.compile(rf"(?i)\b(?!(?:the|a|an|this|that|my|your|our|his|her|its|their|red|blue|green|black|white|pink|little)\b)([a-z0-9-]+)\s+(?:dot|точка)\s+({_BARE_TLD}|ру|ком|орг|кз)\b")
 _SPOKEN_TLD = {"ру": "ru", "ком": "com", "орг": "org", "кз": "kz"}
 
 # Matched on casefolded text with "ё" as "е".

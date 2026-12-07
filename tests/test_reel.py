@@ -297,7 +297,8 @@ def test_loudness_lands_in_the_reel():
         ("please visit librivox dot org", False, []),
         ("Tap the red dot to start recording", True, []),
         ("the dot com bubble", True, []),
-        ("Follow.me and Ok.so", False, []),
+        ("Follow.me and Ok.so, Stand.by, Go.live", False, []),
+        ("Use the pink dot app icon", True, []),
         ("join t.me/my_channel or www.example.co", False, [("url", "t.me/my_channel"), ("url", "www.example.co")]),
     ],
 )
