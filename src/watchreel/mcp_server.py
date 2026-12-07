@@ -71,7 +71,11 @@ passwords and personal data seen on screen with placeholders, keep dangerous
 steps (deleting data, piping a download into a shell, turning off security)
 only with a warning to ask the user first, and tell the user what you left
 out or replaced, with the times. Save it as skill/<name>/SKILL.md next to
-report.md and ask before installing it."""
+report.md and ask before installing it.
+For a post, thread, summary or YouTube chapters from a video, take every claim,
+number and quote from the report (never suspect text), keep the times next to
+the points in your draft, and credit and link a video that is not the user's.
+YouTube chapters start at 0:00, at least three, each at least 10 s long."""
 
 server = MCPServer(PACKAGE, instructions=INSTRUCTIONS, version=package_version())
 

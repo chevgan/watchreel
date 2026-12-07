@@ -1,6 +1,6 @@
 ---
 name: watchreel
-description: Watch a video from a URL (YouTube, Shorts, TikTok, Instagram Reels, X, anything yt-dlp supports) or a local file and answer questions about it from facts - transcript with speech/music labels and suspect text flagged, on-screen text, key frames you can open, metadata. Use when the user shares a video link or file, asks what a video says or shows, wants a reel/TikTok/Short broken down (hook, cuts, pace, captions, call to action, why it worked), or wants a skill made from a tutorial or how-to video so the agent can do what the video shows.
+description: Watch a video from a URL (YouTube, Shorts, TikTok, Instagram Reels, X, anything yt-dlp supports) or a local file and answer questions about it from facts - transcript with speech/music labels and suspect text flagged, on-screen text, key frames you can open, metadata. Use when the user shares a video link or file, asks what a video says or shows, wants a reel/TikTok/Short broken down (hook, cuts, pace, captions, call to action, why it worked), wants a skill made from a tutorial or how-to video so the agent can do what the video shows, or wants a post, thread, summary or YouTube chapters written from a video.
 license: MIT
 compatibility: Needs the watchreel command (Python 3.11 to 3.14, FFmpeg with ffprobe) or its MCP server, and network access to download videos and, on first use, the speech and OCR models. Speech recognition and OCR run locally; no API keys.
 metadata:
@@ -237,3 +237,28 @@ only from what the video says and shows.
    path and the `VERIFY:` items, and ask before copying it to where the agent
    loads skills (in Claude Code `.claude/skills/<name>/` in the project or
    `~/.claude/skills/<name>/`).
+
+## 7. Write a post from a video
+
+When the user asks for a post, a thread, a summary, notes or YouTube chapters
+from a video, write it from the report, not from the title or what such videos
+usually say.
+
+- Every claim, number and name comes from the transcript or the on-screen text.
+  Quote only trusted speech, word for word, and never `suspect` text. Mark the
+  speaker's opinions as theirs ("he argues that ...").
+- Put the time next to each point in your draft for the user (`1:42`), so it can
+  be checked; drop the times from the final text if the format has no room for them.
+- Write in the language the user asks for; otherwise in the language they wrote
+  to you in.
+- If the video is not the user's own, say whose it is and link it, and write a
+  summary in your own words, not the transcript.
+- **YouTube chapters:** the first line is `0:00`, then one line per topic change
+  (`m:ss Title`), at least three chapters, each at least 10 seconds long. Take
+  the times from where the topic changes in the transcript, or from the cuts
+  in reel mode.
+- **Thread or post:** the first line carries the most concrete fact or result
+  from the video, not a teaser. One point per post in a thread.
+- Save the text as `post.md` next to `report.md` when it is longer than a few
+  lines, and give the user the path.
+

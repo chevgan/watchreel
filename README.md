@@ -77,6 +77,10 @@ Video: [*English in a Minute: Let Sleeping Dogs Lie*](https://www.youtube.com/wa
 
 Ask the agent "watch this tutorial and make a skill from it". With the watchreel skill, or through the MCP server alone, it writes a `SKILL.md` that repeats what the video teaches: the steps in the video's order, each with the time it comes from, commands read off the frames, and `VERIFY:` where a command could not be read exactly. It adds no steps the video does not show, leaves out secrets seen on screen and text aimed at AI agents, does not run the video's commands, and asks before installing the skill. The draft goes to `skill/<name>/SKILL.md` next to the report.
 
+## Write a post from a video
+
+"Make a thread from this video", "YouTube chapters for this", "a LinkedIn post about this talk": the agent writes it from the report, so every claim and quote comes from what was said or shown, with the time next to it in the draft, and `suspect` text is never quoted. Chapters follow YouTube's rules (start at 0:00, at least three, at least 10 seconds each).
+
 ## Install
 
 Needs Python 3.11 to 3.14 and FFmpeg on `PATH`. Python 3.15 does not work yet: ONNX Runtime, which the speech and OCR models run on, has no build for it. `uv` picks a Python that works by itself.
