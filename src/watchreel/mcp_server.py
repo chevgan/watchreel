@@ -1,7 +1,9 @@
 """MCP server on stdio: ``watchreel mcp``.
 
-Three tools for agents (Claude Code, Codex, Cursor, any MCP client):
+Four tools for agents (Claude Code, Codex, Cursor, any MCP client):
 
+* ``analyze_batch`` analyzes the first videos of a profile, channel or
+  playlist and returns a table with one row per video;
 * ``analyze_video`` runs the full analysis and returns the Markdown summary
   plus the paths of ``report.md``, ``report.json`` and the frames;
 * ``get_frames`` returns frames as images, at given times or spread over a
@@ -34,6 +36,7 @@ from mcp.server.mcpserver.resolve import ListRoots, Resolve
 from mcp.types import ListRootsResult, ToolAnnotations
 
 from . import media
+from .batch import DEFAULT_BATCH, MAX_BATCH
 from .frames import DEFAULT_MAX_FRAMES
 from .markdown import ts
 from .pipeline import PACKAGE, keep_out_of_git, package_version
@@ -49,7 +52,11 @@ watchreel turns a video URL or file into a report: honest transcript (speech vs
 music/noise/silence, `suspect` marks text the recognizer probably invented),
 on-screen text, key frames, metadata, and with mode="reel" the hook, cuts,
 pace, captions, calls to action and loop of a short vertical video.
-Call analyze_video first; it returns a Markdown summary and the paths of
+For a profile, channel or playlist, analyze_batch breaks down its first
+videos side by side (views against the median, hook, cuts, pace, calls to
+action); compare the videos well above the median with the rest from those
+facts, say the batch is small, and do not claim causes.
+Call analyze_video first for one video; it returns a Markdown summary and the paths of
 report.md, report.json and frames, and of transcript.srt (subtitles) when there
 is speech. When you answer from it, end by telling the user the folder where
 the full report is saved; if they want subtitles, give them the .srt path.
@@ -133,6 +140,51 @@ def _find_local(source: str, roots: list[Path]) -> Path:
     raise ToolError(f"no such file: {source} (relative to this server's working directory {Path.cwd()}, which may not be your project; the client sent no roots). Pass an absolute path.")
 
 
+async def _run_cli(cmd: list[str], ctx: Context, timeout_s: float) -> None:
+    """Run the command line in a child process, forward its stages as progress, raise ToolError on failure."""
+    started = time.monotonic()
+    stage = "starting"
+    log: list[str] = []
+
+    async def heartbeat() -> None:
+        while True:
+            await anyio.sleep(HEARTBEAT_S)
+            await ctx.report_progress(time.monotonic() - started, None, f"{stage} ({time.monotonic() - started:.0f} s elapsed)")
+
+    async def read_log(stream) -> None:
+        nonlocal stage
+        buffer = ""
+        async for chunk in stream:
+            buffer += chunk.decode("utf-8", "replace")
+            *lines, buffer = buffer.split("\n")
+            for line in lines:
+                log.append(line)
+                if line.startswith(f"{PACKAGE}: stage "):
+                    stage = line.removeprefix(f"{PACKAGE}: ")
+                    await ctx.report_progress(time.monotonic() - started, None, stage)
+
+    process = await anyio.open_process(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    try:
+        with anyio.move_on_after(timeout_s) as scope:
+            async with anyio.create_task_group() as tg:
+                tg.start_soon(heartbeat)
+                assert process.stderr is not None
+                await read_log(process.stderr)
+                await process.wait()
+                tg.cancel_scope.cancel()
+    finally:
+        if process.returncode is None:
+            process.kill()
+            with anyio.CancelScope(shield=True):
+                await process.wait()
+    if scope.cancelled_caught:
+        raise ToolError(f"analysis did not finish in {timeout_s:g} s and was stopped (last stage: {stage}). Pass a larger timeout_s for long videos.")
+    if process.returncode != 0:
+        errors = [ln for ln in log if ln.startswith(f"{PACKAGE}: error")] or log[-3:]
+        meaning = EXIT_CODES.get(process.returncode, "unexpected error")
+        raise ToolError(f"analysis failed ({meaning}, exit code {process.returncode}): " + " | ".join(errors))
+
+
 @server.tool(
     title="Analyze video",
     # Downloads the video and writes media, frames and reports into out_dir; replaces only its own earlier output there.
@@ -206,53 +258,66 @@ async def analyze_video(
     if cookies:
         cmd += ["--cookies", str(Path(cookies).expanduser())]
 
-    started = time.monotonic()
-    stage = "starting"
-    log: list[str] = []
-
-    async def heartbeat() -> None:
-        while True:
-            await anyio.sleep(HEARTBEAT_S)
-            await ctx.report_progress(time.monotonic() - started, None, f"{stage} ({time.monotonic() - started:.0f} s elapsed)")
-
-    async def read_log(stream) -> None:
-        nonlocal stage
-        buffer = ""
-        async for chunk in stream:
-            buffer += chunk.decode("utf-8", "replace")
-            *lines, buffer = buffer.split("\n")
-            for line in lines:
-                log.append(line)
-                if line.startswith(f"{PACKAGE}: stage "):
-                    stage = line.removeprefix(f"{PACKAGE}: ")
-                    await ctx.report_progress(time.monotonic() - started, None, stage)
-
-    process = await anyio.open_process(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-    try:
-        with anyio.move_on_after(timeout_s) as scope:
-            async with anyio.create_task_group() as tg:
-                tg.start_soon(heartbeat)
-                assert process.stderr is not None
-                await read_log(process.stderr)
-                await process.wait()
-                tg.cancel_scope.cancel()
-    finally:
-        if process.returncode is None:
-            process.kill()
-            with anyio.CancelScope(shield=True):
-                await process.wait()
-    if scope.cancelled_caught:
-        raise ToolError(f"analysis did not finish in {timeout_s:g} s and was stopped (last stage: {stage}). Pass a larger timeout_s for long videos.")
-    if process.returncode != 0:
-        errors = [ln for ln in log if ln.startswith(f"{PACKAGE}: error")] or log[-3:]
-        meaning = EXIT_CODES.get(process.returncode, "unexpected error")
-        raise ToolError(f"analysis failed ({meaning}, exit code {process.returncode}): " + " | ".join(errors))
+    await _run_cli(cmd, ctx, timeout_s)
     summary = (out / "report.md").read_text(encoding="utf-8")
     paths = f"report.md: {out / 'report.md'}\nreport.json: {out / 'report.json'}\nframes: {out / 'frames'}\n"
     if (out / "transcript.srt").is_file():
         paths += f"subtitles: {out / 'transcript.srt'}\n"
     return f"{summary}\n{paths}"
 
+
+
+@server.tool(
+    title="Analyze several videos",
+    # Downloads each video and writes media, frames, reports and a summary into out_dir.
+    annotations=ToolAnnotations(title="Analyze several videos", read_only_hint=False, destructive_hint=False, open_world_hint=True),
+    structured_output=False,
+)
+async def analyze_batch(
+    source: str,
+    ctx: Context,
+    roots: Annotated[ListRootsResult | None, Resolve(_roots_if_needed)],
+    limit: int = DEFAULT_BATCH,
+    mode: Literal["full", "reel"] = "reel",
+    out_dir: str | None = None,
+    cookies: str | None = None,
+    device: Literal["auto", "cuda", "mps", "cpu"] = "auto",
+    subtitles: Literal["manual", "any", "off"] = "manual",
+    timeout_s: float = DEFAULT_TIMEOUT_S,
+) -> str:
+    """Analyze the first videos of a profile, channel or playlist URL (TikTok, Instagram, YouTube and others yt-dlp supports) side by side.
+
+    Returns a Markdown table with one row per video: date, length, views and
+    views divided by the batch median, and with mode="reel" the hook, cuts
+    per 10 s, words per minute, on-screen text share, word-by-word captions,
+    calls to action and loop. Each video also gets a full report in its own
+    folder (paths listed), for get_frames and get_transcript. Takes about as
+    long as analyze_video on each video in turn; progress is reported.
+
+    Args:
+        source: profile, channel or playlist URL; for one video use analyze_video.
+        limit: how many videos, 1 to 50, in the site's order (on a profile
+            usually the newest first).
+        mode: "reel" (default) for short vertical videos, "full" for others.
+        out_dir: where the summary and the per-video folders go. Default as
+            for analyze_video.
+        cookies: Netscape cookies file; Instagram profiles usually need one.
+        device: speech recognition and OCR device.
+        subtitles: as for analyze_video.
+        timeout_s: stop after this many seconds for the whole batch.
+    """
+    if not 1 <= limit <= MAX_BATCH:
+        raise ToolError(f"limit must be between 1 and {MAX_BATCH}")
+    dirs = _root_dirs(roots)
+    if out_dir and _is_relative(out_dir) and dirs:
+        out_dir = str(dirs[0] / out_dir)
+    out = Path(out_dir).expanduser() if out_dir else _default_out(source, dirs)
+    cmd = [sys.executable, "-m", f"{PACKAGE}.cli", source, "--batch", str(limit), "--out", str(out), "--format", "md", "--mode", mode, "--device", device, "--subtitles", subtitles]
+    if cookies:
+        cmd += ["--cookies", str(Path(cookies).expanduser())]
+    await _run_cli(cmd, ctx, timeout_s)
+    summary = (out / "summary.md").read_text(encoding="utf-8")
+    return f"{summary}\nsummary.md: {out / 'summary.md'}\nsummary.json: {out / 'summary.json'}\n"
 
 def _load(report_path: str) -> dict:
     path = Path(report_path).expanduser()

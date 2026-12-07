@@ -16,6 +16,7 @@ import logging
 import sys
 from pathlib import Path
 
+from .batch import MAX_BATCH, analyze_batch
 from .errors import AnalysisError
 from .frames import DEFAULT_MAX_FRAMES
 from .pipeline import (
@@ -25,6 +26,7 @@ from .pipeline import (
     default_out_dir,
     keep_out_of_git,
     package_version,
+    write_outputs,
 )
 from .subtitles import SUBTITLES
 
@@ -33,13 +35,20 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog=PACKAGE,
         description="Turn a video URL or file into structured JSON for LLMs and agents.",
-        epilog=f"Run '{PACKAGE} mcp' to start the MCP server on stdio (tools: analyze_video, get_frames, get_transcript). A file named 'mcp' is './mcp'.",
+        epilog=f"Run '{PACKAGE} mcp' to start the MCP server on stdio (tools: analyze_video, analyze_batch, get_frames, get_transcript). A file named 'mcp' is './mcp'.",
     )
     p.add_argument("--version", action="version", version=f"{PACKAGE} {package_version()}")
     p.add_argument("source", help="video URL (anything yt-dlp supports) or local file path")
     p.add_argument("--out", metavar="DIR", help=f"output directory (default: ./{PACKAGE}-out/<slug>-<hash>)")
     p.add_argument("--format", choices=("json", "md"), default="json", help="what to print to stdout (default: json)")
-    p.add_argument("--mode", choices=MODES, default="full", help="reel: add hook, cuts, pace, captions, CTA and loop facts for short vertical videos (default: full)")
+    p.add_argument(
+        "--batch",
+        type=int,
+        metavar="N",
+        help=f"the source is a profile, channel or playlist: analyze its first N videos (1 to {MAX_BATCH}; on a profile usually the newest), "
+        "each into its own folder, and write summary.md and summary.json with one row per video. Mode defaults to reel",
+    )
+    p.add_argument("--mode", choices=MODES, default=None, help="reel: add hook, cuts, pace, captions, CTA and loop facts for short vertical videos (default: full; reel with --batch)")
     p.add_argument("--no-ocr", action="store_true", help="skip on-screen text recognition")
     p.add_argument("--ocr-cjk", action="store_true", help="also read Chinese and Japanese on screen (a second OCR pass: two to three times the OCR time)")
     p.add_argument("--no-frames", action="store_true", help="do not keep key frames")
@@ -80,23 +89,28 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{PACKAGE}: error: --max-frames must be >= 0", file=sys.stderr)
         return 2
 
+    if args.batch is not None and not 1 <= args.batch <= MAX_BATCH:
+        print(f"{PACKAGE}: error: --batch must be between 1 and {MAX_BATCH}", file=sys.stderr)
+        return 2
+
     out_dir = Path(args.out) if args.out else default_out_dir(args.source)
     if not args.out:
         keep_out_of_git(out_dir.parent)
+    options = {
+        "cookies_file": args.cookies,
+        "device": args.device,
+        "model": args.model,
+        "ocr": not args.no_ocr,
+        "frames": not args.no_frames,
+        "max_frames": args.max_frames,
+        "subtitles": args.subtitles,
+        "ocr_cjk": args.ocr_cjk,
+    }
     try:
-        report = analyze(
-            args.source,
-            out_dir=out_dir,
-            cookies_file=args.cookies,
-            device=args.device,
-            model=args.model,
-            ocr=not args.no_ocr,
-            frames=not args.no_frames,
-            max_frames=args.max_frames,
-            subtitles=args.subtitles,
-            mode=args.mode,
-            ocr_cjk=args.ocr_cjk,
-        )
+        if args.batch is not None:
+            summary = analyze_batch(args.source, out_dir, limit=args.batch, mode=args.mode or "reel", **options)
+        else:
+            report = analyze(args.source, out_dir=out_dir, mode=args.mode or "full", **options)
     except AnalysisError as exc:
         print(f"{PACKAGE}: error: {exc}", file=sys.stderr)
         return exc.exit_code
@@ -104,13 +118,14 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{PACKAGE}: interrupted", file=sys.stderr)
         return 130
 
-    (out_dir / "report.json").write_text(report.to_json(), encoding="utf-8")
-    (out_dir / "report.md").write_text(report.to_markdown(), encoding="utf-8")
-    subtitles_file = out_dir / "transcript.srt"
-    if srt := report.to_srt():
-        subtitles_file.write_text(srt, encoding="utf-8")
-    else:
-        subtitles_file.unlink(missing_ok=True)
+    if args.batch is not None:
+        out_dir.mkdir(parents=True, exist_ok=True)
+        (out_dir / "summary.json").write_text(summary.to_json(), encoding="utf-8")
+        (out_dir / "summary.md").write_text(summary.to_markdown(), encoding="utf-8")
+        logging.getLogger(PACKAGE).info("summary written to %s", out_dir)
+        sys.stdout.write(summary.to_json() + "\n" if args.format == "json" else summary.to_markdown())
+        return 0
+    write_outputs(report, out_dir)
     logging.getLogger(PACKAGE).info("report written to %s", out_dir)
     sys.stdout.write(report.to_json() + "\n" if args.format == "json" else report.to_markdown())
     return 0

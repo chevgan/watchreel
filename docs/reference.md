@@ -31,10 +31,11 @@ watchreel https://www.youtube.com/watch?v=... --format md
 watchreel https://www.tiktok.com/@user/video/... --mode reel --format md
 watchreel clip.mp4 --out analysis/ --no-ocr
 watchreel https://www.instagram.com/reel/... --cookies cookies.txt
+watchreel https://www.youtube.com/@channel/shorts --batch 10 --format md
 ```
 
 ```
-watchreel <url|path> [--out DIR] [--format json|md] [--mode full|reel] [--no-ocr] [--ocr-cjk]
+watchreel <url|path> [--out DIR] [--format json|md] [--mode full|reel] [--batch N] [--no-ocr] [--ocr-cjk]
                     [--no-frames] [--subtitles manual|any|off] [--no-subtitles] [--max-frames N]
                     [--cookies FILE] [--device auto|cuda|mps|cpu] [--model NAME] [-q]
 watchreel --version
@@ -42,6 +43,8 @@ watchreel mcp        # MCP server on stdio
 ```
 
 The report is printed to stdout and written to `report.json` and `report.md` (and, when there is speech, subtitles in `transcript.srt`) in the output directory (default `./watchreel-out/<slug>-<hash>/`, where the hash comes from the full URL or absolute path, so two files with the same name do not share a folder), together with the downloaded media and `frames/`.
+
+`--batch N` takes a profile, channel or playlist URL and analyzes its first N videos (1 to 50) in the site's order, which on a profile is usually the newest first; the mode defaults to `reel`. Each video gets its own folder inside the output directory, as a single run would write it, and the output directory gets `summary.md` and `summary.json`: one row per video with its date, length, views, likes, views divided by the batch median (`x median`) and, in reel mode, the hook, cuts per 10 s, words per minute, on-screen text share, word-by-word captions, calls to action and loop. A video that fails is listed with its error and the others go on; the run fails only when none could be analyzed. Instagram profiles usually need `--cookies`. Three YouTube Shorts took 53 s on an M5 Pro.
 
 `--subtitles` says where the transcript of a link comes from (see [How it decides](#how-it-decides)):
 
@@ -68,6 +71,7 @@ The report is printed to stdout and written to `report.json` and `report.md` (an
 | Tool | Returns |
 |---|---|
 | `analyze_video(source, mode="full"\|"reel", out_dir?, cookies?, device?, ocr?, ocr_cjk?, subtitles="manual"\|"any"\|"off", max_frames?, timeout_s?)` | the Markdown summary and the paths of `report.md`, `report.json` and `frames/`; `subtitles` as `--subtitles` above |
+| `analyze_batch(source, limit=10, mode="reel"\|"full", out_dir?, cookies?, device?, subtitles?, timeout_s?)` | for a profile, channel or playlist: the summary table of `--batch` and the paths of `summary.md`, `summary.json` and each video's `report.md`; `timeout_s` is for the whole batch |
 | `get_frames(report_path, timestamps? \| start?, end?, count?, max_side?)` | frames as images (MCP image content), at exact times or spread over a range, up to 12 per call |
 | `get_transcript(report_path, start?, end?)` | a stretch of the transcript, suspect text marked |
 

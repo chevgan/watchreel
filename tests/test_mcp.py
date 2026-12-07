@@ -81,10 +81,10 @@ async def test_initialize_reports_the_package_version():
     assert info.name == "watchreel" and info.version == version("watchreel")
 
 
-async def test_lists_three_tools():
+async def test_lists_four_tools():
     async with Client(server) as client:
         tools = {t.name: t for t in (await client.list_tools()).tools}
-    assert set(tools) == {"analyze_video", "get_frames", "get_transcript"}
+    assert set(tools) == {"analyze_batch", "analyze_video", "get_frames", "get_transcript"}
     assert "source" in tools["analyze_video"].input_schema["required"]
     assert set(tools["get_frames"].input_schema["properties"]) >= {"report_path", "timestamps", "start", "end"}
 
@@ -289,5 +289,11 @@ async def test_stdio_subprocess_serves_frames_as_images(report_path):
     async with Client(params) as client:
         names = {t.name for t in (await client.list_tools()).tools}
         result = await client.call_tool("get_frames", {"report_path": str(report_path), "timestamps": [1.0]})
-    assert names == {"analyze_video", "get_frames", "get_transcript"}
+    assert names == {"analyze_batch", "analyze_video", "get_frames", "get_transcript"}
     assert any(isinstance(c, ImageContent) for c in result.content)
+
+
+async def test_analyze_batch_rejects_a_limit_out_of_range(tmp_path):
+    async with Client(server) as client:
+        result = await client.call_tool("analyze_batch", {"source": "https://example.com/list", "limit": 0, "out_dir": str(tmp_path)})
+    assert result.is_error and "between 1 and 50" in result.content[0].text

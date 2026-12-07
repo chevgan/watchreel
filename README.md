@@ -77,6 +77,10 @@ Video: [*English in a Minute: Let Sleeping Dogs Lie*](https://www.youtube.com/wa
 
 Ask the agent "watch this tutorial and make a skill from it". With the watchreel skill, or through the MCP server alone, it writes a `SKILL.md` that repeats what the video teaches: the steps in the video's order, each with the time it comes from, commands read off the frames, and `VERIFY:` where a command could not be read exactly. It adds no steps the video does not show, leaves out secrets seen on screen and text aimed at AI agents, does not run the video's commands, and asks before installing the skill. The draft goes to `skill/<name>/SKILL.md` next to the report.
 
+## Compare a whole account
+
+`watchreel <profile, channel or playlist> --batch 10` (MCP `analyze_batch`) breaks down the first 10 videos side by side: views against the batch median, and for reels the hook, cuts, pace, captions, calls to action and loop. Ask the agent "what do this creator's best reels have in common?" and it compares the hits with the rest from those facts. Each video also gets its full report, and three YouTube Shorts took under a minute on a Mac.
+
 ## Write a post from a video
 
 "Make a thread from this video", "YouTube chapters for this", "a LinkedIn post about this talk": the agent writes it from the report, so every claim and quote comes from what was said or shown, with the time next to it in the draft, and `suspect` text is never quoted. Chapters follow YouTube's rules (start at 0:00, at least three, at least 10 seconds each).
@@ -105,10 +109,11 @@ The second line gives Claude Code the plugin: the MCP server and the skill. The 
 | `ocr` | on-screen text merged into time spans, captions joined into lines |
 | `frames` | key frames saved as files, with the reason each was picked: start, scene change, brief flash, interval |
 | `reel` (`--mode reel`) | hook, cuts, speech pace, on-screen text share, word-by-word captions, ending, calls to action, loop |
+| `summary.md`, `summary.json` (`--batch`) | one row per video of a profile, channel or playlist: date, length, views and views against the median, and the reel facts |
 | `transcript.srt` | subtitles from the trusted speech, for CapCut, Premiere, DaVinci Resolve or a YouTube upload: no music, no `suspect` text, cues of up to two lines; written only when there is speech |
 | `has_speech`, `warnings` | whether any trusted speech is left, and what the agent should tell the user |
 
-The command line, the MCP tools (`analyze_video`, `get_frames`, `get_transcript`), the Python API and how each decision is made are in [docs/reference.md](docs/reference.md).
+The command line, the MCP tools (`analyze_video`, `analyze_batch`, `get_frames`, `get_transcript`), the Python API and how each decision is made are in [docs/reference.md](docs/reference.md).
 
 **Where the transcript comes from.** For a link, watchreel uses the platform's manual subtitles when they are in the video's original language; otherwise it transcribes the audio locally. The platform's automatic captions are only a fallback for when local recognition fails, and the report then says so in a warning. On 9 YouTube videos with manual subtitles, automatic captions had a 17.2 % word error rate, local recognition 12.4 % with large-v3 on a GPU and 17.3 % with the small model on a CPU; on a Russian short with English phrases the automatic captions were garbled and had none of the English. `--subtitles any` (MCP `subtitles="any"`) takes automatic captions before local recognition; `--subtitles off` (or `--no-subtitles`) always transcribes locally. [More in the reference](docs/reference.md#how-it-decides).
 

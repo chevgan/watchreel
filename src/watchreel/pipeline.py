@@ -59,6 +59,17 @@ def keep_out_of_git(folder: Path) -> None:
         ignore.write_text("# Created by watchreel: downloaded media, frames and reports stay out of git.\n*\n", encoding="utf-8")
 
 
+def write_outputs(report: Report, out_dir: Path) -> None:
+    """report.json, report.md and, when there is speech, transcript.srt in out_dir."""
+    (out_dir / "report.json").write_text(report.to_json(), encoding="utf-8")
+    (out_dir / "report.md").write_text(report.to_markdown(), encoding="utf-8")
+    subtitles_file = out_dir / "transcript.srt"
+    if srt := report.to_srt():
+        subtitles_file.write_text(srt, encoding="utf-8")
+    else:
+        subtitles_file.unlink(missing_ok=True)
+
+
 def analyze(
     source_ref: str,
     *,

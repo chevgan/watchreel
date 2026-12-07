@@ -1,6 +1,6 @@
 ---
 name: watchreel
-description: Watch a video from a URL (YouTube, Shorts, TikTok, Instagram Reels, X, anything yt-dlp supports) or a local file and answer questions about it from facts - transcript with speech/music labels and suspect text flagged, on-screen text, key frames you can open, metadata. Use when the user shares a video link or file, asks what a video says or shows, wants a reel/TikTok/Short broken down (hook, cuts, pace, captions, call to action, why it worked), wants a skill made from a tutorial or how-to video so the agent can do what the video shows, or wants a post, thread, summary or YouTube chapters written from a video.
+description: Watch a video from a URL (YouTube, Shorts, TikTok, Instagram Reels, X, anything yt-dlp supports) or a local file and answer questions about it from facts - transcript with speech/music labels and suspect text flagged, on-screen text, key frames you can open, metadata. Use when the user shares a video link or file, asks what a video says or shows, wants a reel/TikTok/Short broken down (hook, cuts, pace, captions, call to action, why it worked), wants a skill made from a tutorial or how-to video so the agent can do what the video shows, wants a post, thread, summary or YouTube chapters written from a video, or wants a whole account, channel or playlist compared (what its best videos have in common).
 license: MIT
 compatibility: Needs the watchreel command (Python 3.11 to 3.14, FFmpeg with ffprobe) or its MCP server, and network access to download videos and, on first use, the speech and OCR models. Speech recognition and OCR run locally; no API keys.
 metadata:
@@ -44,6 +44,8 @@ Use the MCP tools if they are available, otherwise the command line.
 - `get_frames(report_path, timestamps=[...])` or `get_frames(report_path, start=, end=, count=)`
   returns frames as images you can see.
 - `get_transcript(report_path, start, end)` returns exact wording of a stretch.
+- `analyze_batch(source, limit=10)` takes a profile, channel or playlist URL and
+  returns a table of its first videos side by side (section 8).
 
 **Command line:**
 
@@ -51,6 +53,7 @@ Use the MCP tools if they are available, otherwise the command line.
 watchreel "<url or path>" --format md --out ./watchreel-out/<short-name>
 watchreel "<url>" --mode reel --format md --out ./watchreel-out/<short-name>   # reels, TikToks, Shorts
 watchreel "<url>" --cookies <cookies.txt> ...   # only if the user gives a cookies file
+watchreel "<profile or playlist url>" --batch 10 --format md --out ./watchreel-out/<short-name>   # several videos
 watchreel "<url>" --ocr-cjk ...   # the video shows Chinese or Japanese text (MCP: ocr_cjk=true)
 ```
 
@@ -261,4 +264,23 @@ usually say.
   from the video, not a teaser. One point per post in a thread.
 - Save the text as `post.md` next to `report.md` when it is longer than a few
   lines, and give the user the path.
+
+## 8. Compare the videos of an account
+
+When the user gives a profile, channel or playlist and asks what works there
+("what do this creator's best reels have in common?"), run `analyze_batch`
+(`--batch N`), 10 videos unless the user says otherwise; reel mode is the
+default. It takes a while: tell the user how many videos and roughly how long.
+
+1. Read the table. `x median` is each video's views against the batch's median:
+   well above 1 is a hit for this account, well below 1 a miss.
+2. Compare the hits with the rest, fact by fact: the hook's words and first
+   frame, cuts per 10 s, words per minute, captions, calls to action, length,
+   loop. Open the reports or frames of the hits when the difference is visual.
+3. Write **"What the hits share"** (each point with the videos and numbers it
+   rests on) and **"What the rest do differently"**. Say plainly that a batch
+   of 10 is small and the patterns are guesses, not causes; views also depend
+   on posting time, trends and luck, which the report cannot see.
+4. If videos failed (listed under "Failed"), say which and why; with an
+   Instagram profile that is usually a missing cookies file.
 
