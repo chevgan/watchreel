@@ -37,7 +37,11 @@ log = logging.getLogger(__name__)
 # small, the closest larger format is taken. The fields yt-dlp sorts on before
 # resolution by default stay first: above all "lang", the original audio, or a
 # YouTube video with automatic dubbing gets an Indonesian or German track.
-FORMAT = "bv*+ba/b"
+# YouTube's "Stable volume" copies of the audio (format ids ending in -drc) are
+# compressed and louder than the upload, and a hair larger, so the bitrate sort
+# picks them: they are left out, or the loudness in the report is not the
+# video's own. Where a video has nothing else, they are still taken.
+FORMAT = "bv*+ba[format_id!*=drc]/bv*+ba/b"
 FORMAT_SORT = ["hasvid", "ie_pref", "lang", "res:720", "abr:160"]
 
 PLATFORMS = {"youtube": "youtube", "tiktok": "tiktok", "instagram": "instagram", "twitter": "x", "vimeo": "vimeo", "facebook": "facebook", "reddit": "reddit", "twitch": "twitch", "vk": "vk", "rutube": "rutube"}

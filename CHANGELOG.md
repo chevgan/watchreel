@@ -14,6 +14,9 @@ All versions up to 0.5.0 were made on 2026-12-06 and 2026-12-07. 0.4.3 is the fi
 - Reel mode: `mentions`, the @accounts, links and #hashtags in the title, description, speech and on-screen text, where a call to action leads. Spoken links ("librivox dot org") count; links are not opened.
 - Reel mode: `loudness`, EBU R128 integrated loudness, loudness range and true peak of the audio track.
 
+### Fixed
+- YouTube's "Stable volume" audio (the `-drc` formats) is no longer downloaded when the video has its original audio. It was 0.002 kbps larger on a real short, so the format sort took it, and the audio in the report was not the one that was uploaded: -19.0 LUFS and a true peak of 0.0 dBFS where the upload has -23.5 and -4.4.
+
 ### Changed
 - Report schema 0.3: the fields above. `sherpa-onnx` is a new dependency. `Report` has a new `speakers` field before `timings`, so code that builds a `Report` with positional arguments past `reel` has to name them.
 

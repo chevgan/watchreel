@@ -268,3 +268,12 @@ def test_download_keeps_the_original_audio_over_a_dubbed_one():
         _audio("orig", 128, "en-US", 10),
     ]
     assert _pick_format(formats) == "v720+orig"
+
+
+def test_download_skips_youtubes_stable_volume_audio():
+    # Real numbers of a YouTube short: the DRC copy is 0.002 kbps larger, so the bitrate sort took it,
+    # and the report gave -19.0 LUFS for audio uploaded at -23.5.
+    drc = {**_audio("140-drc", 129.588, "en-US", 10), "quality": 2.5}
+    orig = {**_audio("140-12", 129.586, "en-US", 10), "quality": 3.0}
+    assert _pick_format([_video("398", 720, 1280, 900), drc, orig]) == "398+140-12"
+    assert _pick_format([_video("398", 720, 1280, 900), drc]) == "398+140-drc"
