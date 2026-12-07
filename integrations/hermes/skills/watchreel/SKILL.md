@@ -178,7 +178,7 @@ Steps:
    (hypotheses, each tied to a fact). If the metadata has views or likes, quote
    them; do not claim causes you cannot see.
 
-Do not judge a reel you have not run: if the analysis fails, say what failed.
+Break down only a reel that watchreel has analyzed. If the analysis fails, say what failed.
 
 ## 6. Make a skill from a video
 
