@@ -38,7 +38,7 @@ def test_pypi_readme_images_point_at_this_release_tag():
     assert paths and all(p.startswith("assets/") for p in paths)  # GitHub shows them from the repository
 
 
-DOCS = ["README.md", "docs/reference.md", "docs/video-to-skill.md", "bench/README.md", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md", "integrations/hermes/README.md"]
+DOCS = ["README.md", "docs/reference.md", "docs/video-to-skill.md", "docs/agent-install.md", "bench/README.md", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md", "integrations/hermes/README.md"]
 LINK = re.compile(r'\]\(([^)\s]+)\)|(?:src|srcset|href)="([^"]+)"')
 
 
@@ -124,3 +124,13 @@ def test_hermes_skill_is_the_main_skill_with_flat_metadata():
     hermes_head, hermes_metadata, hermes_body = skill_parts(f"{HERMES}/skills/watchreel/SKILL.md")
     assert (hermes_head, hermes_body) == (head, body)
     assert hermes_metadata and all(isinstance(k, str) and isinstance(v, str) for k, v in hermes_metadata.items()), hermes_metadata
+
+
+def test_agent_install_steps_use_the_commands_of_the_readme():
+    # An agent follows docs/agent-install.md word for word: its plugin commands must be the ones the README gives.
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    steps = (ROOT / "docs/agent-install.md").read_text(encoding="utf-8")
+    assert "docs/agent-install.md" in readme
+    commands = re.findall(r"^((?:claude|codex|gemini) .+)$", steps, re.MULTILINE)
+    assert len(commands) == 5
+    assert all(command in readme for command in commands), commands

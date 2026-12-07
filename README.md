@@ -151,6 +151,14 @@ uv tool install watchreel && claude mcp add watchreel -- watchreel mcp
 
 The second line gives Claude Code the plugin: the MCP server and the skill. The third adds only the MCP server; any other MCP client runs the same `watchreel mcp` over stdio (see [Integrations](#integrations)). Models are downloaded on first use. Speech recognition uses a CUDA GPU when there is one, the GPU of an Apple Silicon Mac otherwise, and the CPU when there is neither. More in [the reference](docs/reference.md#install), including OCR on GPU.
 
+Or let your agent install it. Paste this into Claude Code, Codex, Gemini CLI or another agent that can run commands:
+
+```text
+Install watchreel for me: read https://raw.githubusercontent.com/chevgan/watchreel/main/docs/agent-install.md and follow it.
+```
+
+[The file](docs/agent-install.md) tells the agent to check for `uv` and FFmpeg, install watchreel, connect it to the client it runs in and test it on a short video. It asks you before it installs anything else, edits a config file or uses `sudo`.
+
 ## What is in the report
 
 `report.json` (schema in [`src/watchreel/schema/report.schema.json`](src/watchreel/schema/report.schema.json)) and a shorter `report.md` for an LLM context:
