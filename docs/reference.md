@@ -135,7 +135,7 @@ for row in summary.rows:
     print(row.url, row.age_days, row.views, row.views_vs_median, row.cuts_per_10s)
 ```
 
-The JSON schema (version 0.2) is in [`src/watchreel/schema/report.schema.json`](../src/watchreel/schema/report.schema.json).
+The JSON schema (version 0.3) is in [`src/watchreel/schema/report.schema.json`](../src/watchreel/schema/report.schema.json).
 
 ## How it decides
 

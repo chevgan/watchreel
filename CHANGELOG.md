@@ -2,9 +2,9 @@
 
 All notable changes to watchreel. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Before 1.0 a minor version can change the report format; the JSON schema carries its own `schema_version`.
 
-All versions up to 0.4.3 were made on 2026-12-06 and 2026-12-07.
+All versions up to 0.5.0 were made on 2026-12-06 and 2026-12-07. 0.4.3 is the first one published on PyPI.
 
-## Unreleased
+## 0.5.0
 
 ### Added
 - `--speakers` (MCP `speakers=true`, Python `analyze(speakers=True)`): who speaks when, for podcasts, interviews and dialogues. The report gets a `speakers` section (voices `S1`, `S2`, ... with talk time, share and turns), every speech segment gets its `speaker`, and transcript lines in `report.md` and `get_transcript` start with the voice. `--num-speakers N` (MCP `num_speakers`) when the number is known. Two ONNX models (35 MB: pyannote segmentation 3.0 and 3D-Speaker CAM++) run through sherpa-onnx on the CPU, downloaded once and checked against a SHA-256; 4 minutes of a podcast took 8 s on an M5 Pro. In a hand test that switches between two real podcast voices every 10 s, all 8 turns came out right, each within 0.4 s; with music under the voices it finds more voices than there are people.

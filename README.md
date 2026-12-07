@@ -26,7 +26,7 @@ Numbers from [the open benchmark](bench/README.md): one command, synthetic and o
 
 ## What an agent gets
 
-A 56-second short from VOA Learning English, with `--mode reel`. Real output of watchreel 0.4.3, shortened where marked `…`:
+A 56-second short from VOA Learning English, with `--mode reel`. Real output of watchreel 0.5.0, shortened where marked `…`:
 
 ```console
 $ watchreel https://www.youtube.com/shorts/V8bavr7_k8A --mode reel --format md --out out
@@ -36,7 +36,7 @@ $ watchreel https://www.youtube.com/shorts/V8bavr7_k8A --mode reel --format md -
 
 ```markdown
 # English in a Minute: Let Sleeping Dogs Lie
-youtube · VOA Learning English · 0:56 · 2024-06-09 · 101.7K views · 3.0K likes
+youtube · VOA Learning English · 0:56 · 2024-06-09 · 101.8K views · 3.0K likes
 https://www.youtube.com/watch?v=V8bavr7_k8A
 
 **Speech:** yes · source: local recognition (large-v3 on cuda) · language: en
@@ -45,11 +45,15 @@ https://www.youtube.com/watch?v=V8bavr7_k8A
 ## Reel
 - **Duration:** 0:56 · loops: no (first/last frame similarity 0.759)
 - **Hook (0:00–0:03):** speech: [0:00–0:02] Welcome to English in a Minute. [0:02–0:06] Dogs, like most animals, need sleep. · on-screen text: Welcome to English in a Minute! | VOA English in a Minute: | LET SLEEPING DOGS LIE · first frame: out/frames/frame_001_00000.100s.jpg
+- **Opening:** speech starts at 0.1s · first cut at 2.2s · text on the first frame: Welcome to English in a Minute! | VOA English in a Minute: | LET SLEEPING DOGS LIE
 - **Cuts:** 7 (1.25 per 10 s) at 2.2s, 11.5s, 15.8s, 18.0s, 34.8s, 47.8s, 53.2s
 - **Speech pace:** 134.6 words/min (125 words)
+- **Pauses in the voice:** 17 (11.5 s in all) · longest 33.9s–35.5s (1.5 s) · by length: 0.3-0.7 s: 9, 0.7-1.5 s: 7, 1.5-3 s: 1
 - **On-screen text:** on 100% of key frames · word-by-word captions: yes (5 word fragments joined)
 - **Ending (0:51–0:56):** speech: [0:50–0:54] lessons is not going to make him feel better. [0:54–0:56] And that's English in a minute. · on-screen text: … | And that's English in a Minute!
 - **Calls to action:** none found
+- **Accounts, links, hashtags:** #voalearningenglish (description) · #newswords (description) · #learnenglish (description) · … · #shorts (description)
+- **Loudness:** -23.5 LUFS integrated, range 4.5 LU, true peak -4.4 dBFS
 
 ## Transcript
 [0:00–0:30] Welcome to English in a Minute. Dogs, like most animals, need sleep. So what could it mean to let sleeping dogs lie? Oh, Dan, my friend Rick is so upset with me. Why? What did you do? I beat him in a game of pool. By a lot. …
