@@ -27,6 +27,14 @@ pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg n
 SCHEMA = json.loads(files("watchreel").joinpath("schema/report.schema.json").read_text(encoding="utf-8"))
 
 
+def test_transcript_schema_accepts_all_speech_backends():
+    from watchreel.speech import DEFAULT_MODELS
+
+    device_schema = SCHEMA["properties"]["transcript"]["properties"]["device"]
+    for device in (*DEFAULT_MODELS, None):
+        jsonschema.validate(device, device_schema)
+
+
 def make_video(path: Path, audio_src: str | None, seconds: int = 12) -> Path:
     cmd = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=s=320x240:d={seconds}:r=25"]
     if audio_src:

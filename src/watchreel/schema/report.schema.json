@@ -99,7 +99,7 @@
         "mixed_language": {"type": "boolean"},
         "track": {"type": ["string", "null"], "description": "Subtitle track key when source is *_subtitles."},
         "model": {"type": ["string", "null"]},
-        "device": {"enum": ["cuda", "cpu", null]},
+        "device": {"enum": ["cuda", "mps", "cpu", null]},
         "segments": {"type": "array", "items": {"$ref": "#/$defs/segment"}}
       }
     },
