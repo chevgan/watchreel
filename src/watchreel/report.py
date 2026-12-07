@@ -201,6 +201,12 @@ class Report:
 
         return render(self)
 
+    def to_srt(self) -> str:
+        """Subtitles (SubRip) from the trusted speech, or "" when there is none."""
+        from .srt import to_srt
+
+        return to_srt(self.transcript)
+
 
 def _rename_cls(value: Any) -> Any:
     if isinstance(value, dict):

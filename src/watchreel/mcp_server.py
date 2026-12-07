@@ -50,8 +50,9 @@ music/noise/silence, `suspect` marks text the recognizer probably invented),
 on-screen text, key frames, metadata, and with mode="reel" the hook, cuts,
 pace, captions, calls to action and loop of a short vertical video.
 Call analyze_video first; it returns a Markdown summary and the paths of
-report.md, report.json and frames. When you answer from it, end by telling the
-user the folder where the full report is saved.
+report.md, report.json and frames, and of transcript.srt (subtitles) when there
+is speech. When you answer from it, end by telling the user the folder where
+the full report is saved; if they want subtitles, give them the .srt path.
 Then use get_frames to look at moments (questions about what is shown), and
 get_transcript for exact wording of a stretch. If the summary says NO SPEECH
 DETECTED, say so; never quote suspect text as something that was said. If it
@@ -243,7 +244,10 @@ async def analyze_video(
         meaning = EXIT_CODES.get(process.returncode, "unexpected error")
         raise ToolError(f"analysis failed ({meaning}, exit code {process.returncode}): " + " | ".join(errors))
     summary = (out / "report.md").read_text(encoding="utf-8")
-    return f"{summary}\nreport.md: {out / 'report.md'}\nreport.json: {out / 'report.json'}\nframes: {out / 'frames'}\n"
+    paths = f"report.md: {out / 'report.md'}\nreport.json: {out / 'report.json'}\nframes: {out / 'frames'}\n"
+    if (out / "transcript.srt").is_file():
+        paths += f"subtitles: {out / 'transcript.srt'}\n"
+    return f"{summary}\n{paths}"
 
 
 def _load(report_path: str) -> dict:

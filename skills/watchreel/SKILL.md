@@ -62,8 +62,9 @@ automatic captions before local recognition: faster, but their quality is not
 checked and they assume one language. `off` (or `--no-subtitles`) always
 transcribes locally. Keep the default unless the user asks otherwise.
 
-It prints the Markdown report and writes `report.md`, `report.json` and `frames/`
-into `--out`. If the command is missing, tell the user to install it
+It prints the Markdown report and writes `report.md`, `report.json`, `frames/`
+and, when there is speech, `transcript.srt` (subtitles) into `--out`. If the
+user wants subtitles, give them that file's path; do not write subtitles yourself. If the command is missing, tell the user to install it
 (`uv tool install watchreel` or `pipx install watchreel`) instead of installing
 it yourself. If it exits with code 4 the post needs a login: ask the user for a
 cookies file; never look for one on disk.

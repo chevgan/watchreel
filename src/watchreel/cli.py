@@ -1,7 +1,8 @@
 """Command line: ``watchreel <url|path> [options]``, or ``watchreel mcp`` for the MCP server.
 
-Prints the report (JSON or Markdown) to stdout, writes report.json and
-report.md next to the frames, logs progress to stderr.
+Prints the report (JSON or Markdown) to stdout, writes report.json,
+report.md and, when there is speech, transcript.srt next to the frames, logs
+progress to stderr.
 
 Exit codes: 0 ok, 1 unexpected error, 2 bad arguments, 3 source not found
 or unsupported, 4 the post needs cookies, 5 download failed, 6 missing
@@ -105,6 +106,11 @@ def main(argv: list[str] | None = None) -> int:
 
     (out_dir / "report.json").write_text(report.to_json(), encoding="utf-8")
     (out_dir / "report.md").write_text(report.to_markdown(), encoding="utf-8")
+    subtitles_file = out_dir / "transcript.srt"
+    if srt := report.to_srt():
+        subtitles_file.write_text(srt, encoding="utf-8")
+    else:
+        subtitles_file.unlink(missing_ok=True)
     logging.getLogger(PACKAGE).info("report written to %s", out_dir)
     sys.stdout.write(report.to_json() + "\n" if args.format == "json" else report.to_markdown())
     return 0

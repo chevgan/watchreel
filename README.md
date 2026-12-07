@@ -101,6 +101,7 @@ The second line gives Claude Code the plugin: the MCP server and the skill. The 
 | `ocr` | on-screen text merged into time spans, captions joined into lines |
 | `frames` | key frames saved as files, with the reason each was picked: start, scene change, brief flash, interval |
 | `reel` (`--mode reel`) | hook, cuts, speech pace, on-screen text share, word-by-word captions, ending, calls to action, loop |
+| `transcript.srt` | subtitles from the trusted speech, for CapCut, Premiere, DaVinci Resolve or a YouTube upload: no music, no `suspect` text, cues of up to two lines; written only when there is speech |
 | `has_speech`, `warnings` | whether any trusted speech is left, and what the agent should tell the user |
 
 The command line, the MCP tools (`analyze_video`, `get_frames`, `get_transcript`), the Python API and how each decision is made are in [docs/reference.md](docs/reference.md).
