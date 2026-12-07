@@ -13,7 +13,9 @@ Cleaning, in order:
   timers, calendar grids) and lines below the score threshold are dropped;
 * common recognizer confusions are fixed (Latin/Cyrillic look-alikes mixed
   in one word, "OpenAl");
-* the same text on neighbouring frames becomes one span;
+* the same text on neighbouring frames becomes one span; two command lines
+  that differ in an option (``git apply --stat``, ``git apply --check``) stay
+  two spans;
 * short-lived word groups at one height that match what is being said at
   that moment (animated word-by-word subtitles) are joined into lines.
 """
@@ -61,6 +63,13 @@ CAPTION_GAP_S = 2.0
 CAPTION_MAX_S = 10.0
 CAPTION_MAX_DY = 0.15  # in frame heights
 
+# Screen recordings show one command after another with different options
+# ("git apply --stat", "git apply --check"): close enough to pass for one text,
+# so the options are compared apart. The recognizer reads "--" as "-", "—",
+# "—-" or "−-" from frame to frame, so any run of dashes starts an option and
+# the dashes are not part of what is compared.
+_DASHES = "-‐‑‒–—―−"
+_OPTION = re.compile(rf"(?<!\S)[{_DASHES}]{{1,3}}([A-Za-z][A-Za-z0-9_-]*(?:=\S+)?)")
 _UNITS = set("%$€£₽¥")
 _HEXISH = re.compile(r"[0-9A-Fa-f\-.:,]+")
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
@@ -335,6 +344,7 @@ class _Open:
     start: float
     end: float
     last_index: int
+    options: tuple[str, ...]
     variants: Counter = field(default_factory=Counter)
     scores: list[float] = field(default_factory=list)
     ys: list[float] = field(default_factory=list)
@@ -372,13 +382,14 @@ def merge(
             chars = len(norm.replace(" ", ""))
             if chars < 2 or line.score < (SHORT_MIN_SCORE if chars <= SHORT_CHARS else min_score) or is_low_information(text, line.h):
                 continue
+            options = tuple(_OPTION.findall(text))
             match = None
             for span in open_spans:
-                if span.last_index != index and _similar(span.norm, norm, similarity):
+                if span.last_index != index and (span.options == options or _one_misread(span.norm, norm)) and _similar(span.norm, norm, similarity):
                     match = span
                     break
             if match is None:
-                match = _Open(norm=norm, start=t, end=t, last_index=index)
+                match = _Open(norm=norm, start=t, end=t, last_index=index, options=options)
                 open_spans.append(match)
             match.end, match.last_index = t, index
             match.variants[text] += 1
@@ -405,6 +416,21 @@ def merge(
 
 def _similar(a: str, b: str, threshold: float) -> bool:
     return a == b or SequenceMatcher(None, a, b).ratio() >= threshold
+
+
+def _one_misread(a: str, b: str) -> bool:
+    """The same normalized text, or one character replaced, added or dropped.
+
+    A dash read wrong changes the options of a line and not its normalized
+    text ("-check" for "--check"), and one wrong letter in an option
+    ("--cheok") is a misread too: neither starts a new span.
+    """
+    if abs(len(a) - len(b)) > 1:
+        return False
+    i = 0
+    while i < min(len(a), len(b)) and a[i] == b[i]:
+        i += 1
+    return a[i + 1 :] == b[i + 1 :] or a[i:] == b[i + 1 :] or a[i + 1 :] == b[i:]
 
 
 def _words_match(word: str, said: set[str]) -> bool:

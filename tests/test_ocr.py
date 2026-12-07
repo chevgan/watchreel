@@ -31,6 +31,46 @@ def test_repeated_text_merges_into_one_span():
     ]
 
 
+@pytest.mark.parametrize(("before", "after"), [
+    ("git apply --stat changes.patch", "git apply --check changes.patch"),
+    ("git apply changes.patch", "git apply --check changes.patch"),
+    ("uv run tool --mode=fast", "uv run tool --mode=full"),
+])
+def test_different_long_options_stay_in_separate_spans(before, after):
+    frames = [(float(i), [(line, 0.99)]) for i, line in enumerate([before, before, after, after])]
+    assert [(s.start, s.end, s.text) for s in merge(frames)] == [(0.0, 1.0, before), (2.0, 3.0, after)]
+
+
+def test_misread_in_path_with_same_option_still_merges():
+    obs = [(0.0, [("git apply --check changes.patch", 0.99)]), (1.0, [("git apply --check changes.patoh", 0.9)])]
+    assert len(merge(obs)) == 1
+
+
+@pytest.mark.parametrize("misread", [
+    "$ git apply -check changes.patch",  # one dash lost
+    "$ git apply —check changes.patch",  # an em dash for two hyphens
+    "$ git apply —-check changes.patch",
+    "$ git apply −-check changes.patch",  # a minus sign
+    "$ git apply --cheok changes.patch",  # a wrong letter in the option
+    "$ git apply check changes.patch",  # the dashes not read at all
+])
+def test_option_read_wrong_on_some_frames_stays_one_span(misread):
+    # A line in a scrolling terminal: the recognizer reads its "--" differently from frame to frame.
+    right = "$ git apply --check changes.patch"
+    frames = [(float(i), [(line, 0.95)]) for i, line in enumerate([right, right, misread, right, misread, right])]
+    assert [(s.start, s.end, s.text) for s in merge(frames)] == [(0.0, 5.0, right)]
+
+
+@pytest.mark.parametrize(("first", "second"), [
+    ("$ git apply -stat changes.patch", "$ git apply −check changes.patch"),  # small type: no "--" is read right
+    ("$ git apply —stat changes.patch", "$ git apply —check changes.patch"),
+    ("$ docker run -d nginx", "$ docker run -it nginx"),  # short options count too
+])
+def test_options_with_misread_dashes_still_tell_commands_apart(first, second):
+    frames = [(float(i), [(line, 0.95)]) for i, line in enumerate([first, first, second, second])]
+    assert [(s.start, s.end, s.text) for s in merge(frames)] == [(0.0, 1.0, first), (2.0, 3.0, second)]
+
+
 def test_one_missed_frame_does_not_split_span():
     obs = [(0.0, [("SALE 50%", 0.9)]), (1.0, []), (2.0, [("SALE 50%", 0.9)])]
     assert [(s.start, s.end) for s in merge(obs)] == [(0.0, 2.0)]
