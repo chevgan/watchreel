@@ -101,12 +101,21 @@ def _reel_lines(reel: Reel) -> list[str]:
         loop = f"{'yes' if reel.loops else 'no'} (first/last frame similarity {reel.loop_similarity})"
     out.append(f"- **Duration:** {ts(reel.duration)} · loops: {loop}")
     out.append(f"- **Hook ({ts(reel.hook.start)}–{ts(reel.hook.end)}):** {_window(reel.hook)} · first frame: {reel.hook.first_frame or 'none'}")
+    h = reel.hook
+    starts = f"speech starts at {_sec(h.speech_starts)}" if h.speech_starts is not None else "no trusted speech"
+    cut = f"first cut at {_sec(h.first_cut)}" if h.first_cut is not None else "no cuts"
+    if h.first_frame_text is None:
+        first_text = "not measured (no OCR)"
+    else:
+        first_text = " | ".join(h.first_frame_text) or "none"
+    out.append(f"- **Opening:** {starts} · {cut} · text on the first frame: {first_text}")
     cuts = f"{len(reel.cuts)}" + (f" ({reel.cuts_per_10s} per 10 s)" if reel.cuts_per_10s is not None else "")
     if reel.cuts:
         cuts += " at " + ", ".join(f"{c:.1f}s" for c in reel.cuts)
     out.append(f"- **Cuts:** {cuts}")
     pace = f"{reel.words_per_minute} words/min ({reel.speech_words} words)" if reel.words_per_minute else "no trusted speech"
     out.append(f"- **Speech pace:** {pace}")
+    out.append(f"- **Pauses in the voice:** {_pauses(reel)}")
     share = "not measured (no OCR or frames)" if reel.on_screen_text_share is None else f"on {round(reel.on_screen_text_share * 100)}% of key frames"
     captions = f"yes ({reel.caption_fragments} word fragments joined)" if reel.word_captions else "no"
     out.append(f"- **On-screen text:** {share} · word-by-word captions: {captions}")
@@ -116,7 +125,40 @@ def _reel_lines(reel: Reel) -> list[str]:
         out.append("- **Calls to action:** " + " · ".join(items))
     else:
         out.append("- **Calls to action:** none found")
+    if reel.mentions:
+        items = [f"{m.value} ({m.source}{' ' + ts(m.t) if m.t is not None else ''})" for m in reel.mentions]
+        out.append("- **Accounts, links, hashtags:** " + " · ".join(items))
+    else:
+        out.append("- **Accounts, links, hashtags:** none found")
+    out.append(f"- **Loudness:** {_loudness(reel)}")
     return out
+
+
+def _sec(t: float) -> str:
+    return f"{t:.1f}s"
+
+
+def _pauses(reel: Reel) -> str:
+    p = reel.pauses
+    if p is None:
+        return "not measured (no audio)"
+    if not p.count:
+        return "none of 0.3 s or longer"
+    longest = f"longest {_sec(p.longest.start)}–{_sec(p.longest.end)} ({p.longest.end - p.longest.start:.1f} s)" if p.longest else ""
+    lengths = ", ".join(f"{k} s: {v}" for k, v in p.by_length.items() if v)
+    return f"{p.count} ({p.total:.1f} s in all) · {longest} · by length: {lengths}"
+
+
+def _loudness(reel: Reel) -> str:
+    v = reel.loudness
+    if v is None:
+        return "no audio"
+    parts = [
+        f"{v.integrated_lufs} LUFS integrated" if v.integrated_lufs is not None else "integrated unknown",
+        f"range {v.range_lu} LU" if v.range_lu is not None else None,
+        f"true peak {v.true_peak_dbfs} dBFS" if v.true_peak_dbfs is not None else None,
+    ]
+    return ", ".join(x for x in parts if x)
 
 
 def _transcript_lines(r: Report) -> list[str]:

@@ -3,7 +3,7 @@ import subprocess
 
 import pytest
 
-from watchreel.reel import build, count_cuts, find_cta
+from watchreel.reel import build, count_cuts, find_cta, find_mentions
 from watchreel.report import (
     Frame,
     Frames,
@@ -242,3 +242,105 @@ def test_dark_frames_with_different_content_are_not_a_loop(tmp_path):
         check=True,
     )
     assert frame_similarity(video, 0.1, 3.9) < 0.9
+
+
+def test_opening_facts_of_the_hook():
+    r = make_report(
+        segments=[seg(4.2, 6.0, "Late start.")],
+        spans=[span(0.0, 1.5, "WAIT"), span(0.0, 0.5, "FOR IT"), span(2.0, 3.0, "later")],
+        frame_times=[0.0, 2.0],
+    )
+    reel = build(r, scenes=[(1.2, 0.5), (5.0, 0.6)], loop_similarity=None)
+    assert reel.hook.speech_starts == 4.2
+    assert reel.hook.first_cut == 1.2
+    assert reel.hook.first_frame_text == ["WAIT", "FOR IT"]
+
+
+def test_opening_text_is_unknown_without_ocr_and_absent_facts_are_none():
+    r = make_report(frame_times=[0.0])
+    r.ocr = Ocr()
+    reel = build(r, scenes=[], loop_similarity=None)
+    assert reel.hook.first_frame_text is None
+    assert reel.hook.speech_starts is None and reel.hook.first_cut is None
+
+
+def test_pauses_are_counted_by_length():
+    reel = build(make_report(), scenes=[], loop_similarity=None, pauses=[(1.0, 1.4), (3.0, 4.0), (6.0, 6.5), (8.0, 12.5)])
+    p = reel.pauses
+    assert p.count == 4 and p.total == 6.4
+    assert (p.longest.start, p.longest.end) == (8.0, 12.5)
+    assert p.by_length == {"0.3-0.7": 2, "0.7-1.5": 1, "1.5-3": 0, "3+": 1}
+
+
+def test_no_audio_means_no_pauses_and_no_loudness():
+    reel = build(make_report(), scenes=[], loop_similarity=None)
+    assert reel.pauses is None and reel.loudness is None
+
+
+def test_loudness_lands_in_the_reel():
+    level = {"integrated_lufs": -14.2, "range_lu": 5.1, "true_peak_dbfs": -0.8}
+    reel = build(make_report(), scenes=[], loop_similarity=None, pauses=[], loudness=level)
+    assert reel.loudness.integrated_lufs == -14.2 and reel.loudness.true_peak_dbfs == -0.8
+    assert reel.pauses.count == 0 and reel.pauses.longest is None
+
+
+@pytest.mark.parametrize(
+    ("text", "spoken", "found"),
+    [
+        ("Follow @nasa_hq. More on https://t.me/chan_x!", False, [("account", "@nasa_hq"), ("url", "https://t.me/chan_x")]),
+        ("#space #ИИ #1", False, [("hashtag", "#space"), ("hashtag", "#ИИ")]),
+        ("see watchreel.dev/docs and nasa.gov.", False, [("url", "watchreel.dev/docs"), ("url", "nasa.gov")]),
+        ("write to me@example.com", False, []),
+        ("built with Node.js and report.md", False, []),
+        ("please visit librivox dot org", True, [("url", "librivox.org")]),
+        ("заходи на watchreel точка ру", True, [("url", "watchreel.ru")]),
+        ("please visit librivox dot org", False, []),
+    ],
+)
+def test_find_mentions(text, spoken, found):
+    assert find_mentions(text, spoken) == found
+
+
+def test_mentions_come_from_every_source_once():
+    r = make_report(segments=[seg(5.0, 7.0, "Visit example dot com"), seg(8.0, 9.0, "again example.com")], spans=[span(2.0, 3.0, "@me")])
+    r.metadata.title = "Tips #shorts"
+    r.metadata.description = "Links: example.com @me #shorts"
+    reel = build(r, scenes=[], loop_similarity=None)
+    got = [(m.source, m.value, m.t) for m in reel.mentions]
+    assert got == [
+        ("title", "#shorts", None),
+        ("description", "example.com", None),
+        ("description", "@me", None),
+        ("description", "#shorts", None),
+        ("speech", "example.com", 5.0),
+        ("text", "@me", 2.0),
+    ]
+
+
+@needs_ffmpeg
+def test_loudness_of_a_tone(tmp_path):
+    from watchreel.media import loudness
+
+    audio = tmp_path / "tone.wav"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=440:d=5", str(audio)], check=True)
+    level = loudness(audio)
+    assert -30 < level["integrated_lufs"] < -10
+    assert level["true_peak_dbfs"] < 0
+
+
+def test_parse_loudness_reads_silence_as_unknown():
+    log = "[Parsed_ebur128_0 @ 0x1] Summary:\n\n  Integrated loudness:\n    I:         -70.0 LUFS\n  Loudness range:\n    LRA:         0.0 LU\n  True peak:\n    Peak:      -inf dBFS\n"
+    from watchreel.media import parse_loudness
+
+    assert parse_loudness(log) == {"integrated_lufs": -70.0, "range_lu": 0.0, "true_peak_dbfs": None}
+
+
+def test_voice_pauses_need_a_clear_gap_between_voiced_frames():
+    import numpy as np
+
+    from watchreel.audio import voice_pauses
+
+    frame = 512 / 16000
+    probs = np.array([0.0] * 10 + [0.9] * 20 + [0.2] * 5 + [0.9] * 5 + [0.1] * 20 + [0.45] * 3 + [0.9] * 5 + [0.0] * 30, dtype=np.float32)
+    # Silence before the first and after the last voice is not a pause; 5 frames (0.16 s) is too short.
+    assert voice_pauses(probs) == [(round(40 * frame, 2), round(63 * frame, 2))]

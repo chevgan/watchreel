@@ -6,7 +6,7 @@ import json
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-SCHEMA_VERSION = "0.2"
+SCHEMA_VERSION = "0.3"
 
 SPEECH_CLASSES = ("speech", "music", "noise", "silence")
 
@@ -115,6 +115,40 @@ class ReelWindow:
 @dataclass
 class Hook(ReelWindow):
     first_frame: str | None = None
+    first_frame_text: list[str] | None = None  # None: not measured (no OCR)
+    speech_starts: float | None = None  # start of the first trusted speech segment, inside the hook or not
+    first_cut: float | None = None
+
+
+@dataclass
+class Span:
+    start: float
+    end: float
+
+
+@dataclass
+class Pauses:
+    """Gaps in the voice between the first and the last voiced moment."""
+
+    count: int = 0
+    total: float = 0.0
+    longest: Span | None = None
+    by_length: dict[str, int] = field(default_factory=dict)  # "0.3-0.7", "0.7-1.5", "1.5-3", "3+" seconds
+
+
+@dataclass
+class Loudness:
+    integrated_lufs: float | None = None
+    range_lu: float | None = None
+    true_peak_dbfs: float | None = None
+
+
+@dataclass
+class Mention:
+    kind: str  # account | url | hashtag
+    value: str
+    source: str  # title | description | speech | text
+    t: float | None = None  # None for the title and description
 
 
 @dataclass
@@ -144,6 +178,9 @@ class Reel:
     cta: list[Cta] = field(default_factory=list)
     loop_similarity: float | None = None
     loops: bool | None = None
+    pauses: Pauses | None = None  # None: no audio
+    loudness: Loudness | None = None  # None: no audio
+    mentions: list[Mention] = field(default_factory=list)
 
 
 @dataclass

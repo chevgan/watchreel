@@ -12,7 +12,18 @@ from __future__ import annotations
 import re
 from bisect import bisect_right
 
-from .report import Cta, Hook, Reel, ReelWindow, Report, Said
+from .report import (
+    Cta,
+    Hook,
+    Loudness,
+    Mention,
+    Pauses,
+    Reel,
+    ReelWindow,
+    Report,
+    Said,
+    Span,
+)
 
 HOOK_S = 3.0
 ENDING_S = 5.0
@@ -20,6 +31,16 @@ CUT_MIN_SCORE = 0.15  # ffmpeg scene score (frames compared at 4 fps) that count
 CUT_MERGE_S = 0.5  # scores this close together are one cut (a fast pan scores on several frames)
 WORD_CAPTION_MIN_FRAGMENTS = 5
 LOOP_SIMILARITY = 0.9
+PAUSE_BUCKETS = (("0.3-0.7", 0.7), ("0.7-1.5", 1.5), ("1.5-3", 3.0), ("3+", float("inf")))
+
+# Where a call to action leads: @accounts, links and hashtags.
+_TLD = r"(?:com|org|net|io|ru|kz|by|ua|me|co|tv|app|dev|ai|gg|ly|link|info|shop|store|site|online|xyz|so|to|uk|de|eu|us|fm|pro|gov|edu|tech|live)"
+_ACCOUNT = re.compile(r"(?<![\w.@/])@([A-Za-z0-9_](?:[A-Za-z0-9_.]{0,28}[A-Za-z0-9_])?)")
+_URL = re.compile(rf"(?i)\bhttps?://[^\s<>\"'«»]+|(?<![\w@.-])(?:[a-z0-9-]+\.)+{_TLD}\b(?:/[^\s<>\"'«»]*)?")
+_HASHTAG = re.compile(r"(?<![\w&#/])#(\w*[^\W\d_]\w*)")
+# Spoken links: "librivox dot org", «сайт точка ру».
+_SPOKEN_DOT = re.compile(rf"(?i)\b([a-z0-9-]+)\s+(?:dot|точка)\s+({_TLD}|ру|ком|орг|кз)\b")
+_SPOKEN_TLD = {"ру": "ru", "ком": "com", "орг": "org", "кз": "kz"}
 
 # Matched on casefolded text with "ё" as "е".
 _CHANNEL_RU = r"(телеграм\w*|телег\w*|тг|канал\w*|чат\w*|клуб\w*|сообществ\w*|комьюнити|бот\w*|групп\w*|приват\w*|дискорд\w*|telegram|discord|youtube)\b"
@@ -104,6 +125,49 @@ def _cta_matches(text: str) -> list[tuple[int, int, str, str, str | None]]:
     return found
 
 
+def find_mentions(text: str, spoken: bool = False) -> list[tuple[str, str]]:
+    """(kind, value) of every @account, link and #hashtag in `text`; `spoken` also reads "name dot com"."""
+    if spoken:
+        text = _SPOKEN_DOT.sub(lambda m: f"{m.group(1)}.{_SPOKEN_TLD.get(m.group(2).lower(), m.group(2))}", text)
+    found = [(m.start(), "account", "@" + m.group(1)) for m in _ACCOUNT.finditer(text)]
+    found += [(m.start(), "url", m.group(0).rstrip(".,;:!?)]}")) for m in _URL.finditer(text)]
+    found += [(m.start(), "hashtag", "#" + m.group(1)) for m in _HASHTAG.finditer(text)]
+    return [(kind, value) for _, kind, value in sorted(found)]
+
+
+def _mentions(report: Report, said: list[Said]) -> list[Mention]:
+    out: list[Mention] = []
+    seen: set[tuple[str, str, str]] = set()
+
+    def add(text: str | None, source: str, t: float | None, spoken: bool = False) -> None:
+        for kind, value in find_mentions(text or "", spoken):
+            key = (kind, value.casefold(), source)
+            if key not in seen:
+                seen.add(key)
+                out.append(Mention(kind=kind, value=value, source=source, t=t))
+
+    add(report.metadata.title, "title", None)
+    add(report.metadata.description, "description", None)
+    for s in said:
+        add(s.text, "speech", s.start, spoken=True)
+    for span in report.ocr.items:
+        add(span.text, "text", span.start)
+    return out
+
+
+def pause_stats(pauses: list[tuple[float, float]]) -> Pauses:
+    by_length = {name: 0 for name, _ in PAUSE_BUCKETS}
+    for a, b in pauses:
+        by_length[next(name for name, top in PAUSE_BUCKETS if b - a < top)] += 1
+    longest = max(pauses, key=lambda p: p[1] - p[0], default=None)
+    return Pauses(
+        count=len(pauses),
+        total=round(sum(b - a for a, b in pauses), 2),
+        longest=Span(*longest) if longest else None,
+        by_length=by_length,
+    )
+
+
 def count_cuts(scenes: list[tuple[float, float]], min_score: float = CUT_MIN_SCORE, merge_s: float = CUT_MERGE_S) -> list[float]:
     cuts: list[float] = []
     for t, score in sorted(scenes):
@@ -115,7 +179,14 @@ def count_cuts(scenes: list[tuple[float, float]], min_score: float = CUT_MIN_SCO
     return cuts
 
 
-def build(report: Report, scenes: list[tuple[float, float]], loop_similarity: float | None) -> Reel:
+def build(
+    report: Report,
+    scenes: list[tuple[float, float]],
+    loop_similarity: float | None,
+    pauses: list[tuple[float, float]] | None = None,
+    loudness: dict | None = None,
+) -> Reel:
+    """The reel section. `pauses` come from audio.voice_pauses and `loudness` from media.loudness (None: no audio)."""
     duration = report.metadata.duration or 0.0
     said = [Said(s.start, s.end, s.text) for s in report.transcript.segments if s.cls == "speech" and not s.suspect and s.text]
     spans = report.ocr.items
@@ -131,10 +202,21 @@ def build(report: Report, scenes: list[tuple[float, float]], loop_similarity: fl
 
     frames = report.frames.items
     first = next((f for f in frames if f.reason == "start"), frames[0] if frames else None)
-    hook = window(Hook, 0.0, min(HOOK_S, duration) if duration else HOOK_S, first_frame=first.path if first else None)
+    cuts = count_cuts(scenes)
+    first_text = None
+    if first and report.ocr.engine:
+        first_text = [s.text for s in spans if s.start <= first.t + 0.01 <= s.end + 0.02]
+    hook = window(
+        Hook,
+        0.0,
+        min(HOOK_S, duration) if duration else HOOK_S,
+        first_frame=first.path if first else None,
+        first_frame_text=first_text,
+        speech_starts=said[0].start if said else None,
+        first_cut=cuts[0] if cuts else None,
+    )
     ending = window(ReelWindow, max(0.0, duration - ENDING_S), duration)
 
-    cuts = count_cuts(scenes)
     words = sum(len(s.text.split()) for s in said)
     talk_s = said[-1].end - said[0].start if said else 0.0
 
@@ -173,4 +255,7 @@ def build(report: Report, scenes: list[tuple[float, float]], loop_similarity: fl
         cta=cta,
         loop_similarity=loop_similarity,
         loops=None if loop_similarity is None else loop_similarity >= LOOP_SIMILARITY,
+        pauses=None if pauses is None else pause_stats(pauses),
+        loudness=Loudness(**loudness) if loudness else None,
+        mentions=_mentions(report, said),
     )

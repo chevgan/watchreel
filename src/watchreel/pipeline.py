@@ -152,11 +152,12 @@ def analyze(
 
     # 2. Audio classes
     t = time.monotonic()
-    samples, timeline = None, []
+    samples, timeline, vad = None, [], None
     if probe["has_audio"]:
         log.info("stage audio: classifying speech, music, noise, silence")
         samples = media.decode_audio(media_path)
-        timeline = audio_mod.classify(samples)
+        vad = audio_mod.vad_probabilities(samples)
+        timeline = audio_mod.classify(samples, vad=vad)
     audio_report = Audio(has_audio=probe["has_audio"], ratios=audio_mod.ratios(timeline), timeline=timeline)
     timings["audio"] = _since(t)
 
@@ -251,11 +252,13 @@ def analyze(
         from . import reel as reel_mod
 
         t = time.monotonic()
-        log.info("stage reel: hook, cuts, pace, captions, CTA, loop")
+        log.info("stage reel: hook, cuts, pace, pauses, captions, CTA, loop, loudness")
         # The site's duration is rounded (56 s for a 55.7 s file): the last frame is looked for in the file itself.
         end = probe["duration"] or duration
         loop = media.frame_similarity(media_path, 0.1, end - 0.25) if probe["has_video"] and end > 0.5 else None
-        report.reel = reel_mod.build(report, scenes, loop)
+        pauses = audio_mod.voice_pauses(vad) if vad is not None else None
+        level = media.loudness(media_path) if probe["has_audio"] else None
+        report.reel = reel_mod.build(report, scenes, loop, pauses=pauses, loudness=level)
         timings["reel"] = _since(t)
 
     timings["total"] = _since(t_total)

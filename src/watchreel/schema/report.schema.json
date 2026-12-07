@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:watchreel:report:0.2",
+  "$id": "urn:watchreel:report:0.3",
   "title": "watchreel report",
   "description": "Structured analysis of one video: metadata, honest transcript, audio classes, key frames and on-screen text. Times are seconds from the start of the video.",
   "type": "object",
@@ -9,6 +9,7 @@
   "$defs": {
     "class": {"enum": ["speech", "music", "noise", "silence"]},
     "seconds": {"type": "number", "minimum": 0},
+    "span": {"type": "object", "required": ["start", "end"], "additionalProperties": false, "properties": {"start": {"$ref": "#/$defs/seconds"}, "end": {"$ref": "#/$defs/seconds"}}},
     "prob": {"type": "number", "minimum": 0, "maximum": 1},
     "language": {
       "type": "object",
@@ -52,7 +53,7 @@
     }
   },
   "properties": {
-    "schema_version": {"const": "0.2"},
+    "schema_version": {"const": "0.3"},
     "source": {
       "type": "object",
       "required": ["input", "kind", "media_path"],
@@ -177,15 +178,20 @@
         {"type": "null"},
         {
           "type": "object",
-          "required": ["duration", "hook", "ending", "cuts", "cuts_per_10s", "speech_words", "words_per_minute", "on_screen_text_share", "caption_fragments", "word_captions", "cta", "loop_similarity", "loops"],
+          "required": ["duration", "hook", "ending", "cuts", "cuts_per_10s", "speech_words", "words_per_minute", "on_screen_text_share", "caption_fragments", "word_captions", "cta", "loop_similarity", "loops", "pauses", "loudness", "mentions"],
           "additionalProperties": false,
           "properties": {
             "duration": {"type": ["number", "null"]},
             "hook": {
               "description": "The first 3 seconds.",
               "allOf": [{"$ref": "#/$defs/window"}],
-              "required": ["first_frame"],
-              "properties": {"first_frame": {"type": ["string", "null"], "description": "Path of the opening key frame."}},
+              "required": ["first_frame", "first_frame_text", "speech_starts", "first_cut"],
+              "properties": {
+                "first_frame": {"type": ["string", "null"], "description": "Path of the opening key frame."},
+                "first_frame_text": {"type": ["array", "null"], "items": {"type": "string"}, "description": "On-screen text spans visible on the opening key frame; null without OCR."},
+                "speech_starts": {"anyOf": [{"$ref": "#/$defs/seconds"}, {"type": "null"}], "description": "Start of the first trusted speech segment, inside the hook or later; null without trusted speech."},
+                "first_cut": {"anyOf": [{"$ref": "#/$defs/seconds"}, {"type": "null"}], "description": "Time of the first cut (cuts[0]); null without cuts."}
+              },
               "unevaluatedProperties": false
             },
             "ending": {"description": "The last 5 seconds.", "allOf": [{"$ref": "#/$defs/window"}], "unevaluatedProperties": false},
@@ -213,7 +219,10 @@
               }
             },
             "loop_similarity": {"anyOf": [{"$ref": "#/$defs/prob"}, {"type": "null"}], "description": "How alike the first and last frame are (32x32 grayscale): the lower of 1 - mean absolute difference and the correlation of the two pictures."},
-            "loops": {"type": ["boolean", "null"], "description": "loop_similarity >= 0.9: the last frame looks like the first."}
+            "loops": {"type": ["boolean", "null"], "description": "loop_similarity >= 0.9: the last frame looks like the first."},
+            "pauses": {"anyOf": [{"type": "null"}, {"type": "object", "required": ["count", "total", "longest", "by_length"], "additionalProperties": false, "properties": {"count": {"type": "integer", "minimum": 0}, "total": {"$ref": "#/$defs/seconds"}, "longest": {"anyOf": [{"$ref": "#/$defs/span"}, {"type": "null"}]}, "by_length": {"type": "object", "required": ["0.3-0.7", "0.7-1.5", "1.5-3", "3+"], "additionalProperties": false, "properties": {"0.3-0.7": {"type": "integer", "minimum": 0}, "0.7-1.5": {"type": "integer", "minimum": 0}, "1.5-3": {"type": "integer", "minimum": 0}, "3+": {"type": "integer", "minimum": 0}}, "description": "Number of pauses by length in seconds."}}}], "description": "Gaps of 0.3 s or longer in the voice (Silero VAD, 32 ms frames) between the first and the last voiced moment; music or noise under a gap does not fill it. Null without audio."},
+            "loudness": {"anyOf": [{"type": "null"}, {"type": "object", "required": ["integrated_lufs", "range_lu", "true_peak_dbfs"], "additionalProperties": false, "properties": {"integrated_lufs": {"type": ["number", "null"]}, "range_lu": {"type": ["number", "null"]}, "true_peak_dbfs": {"type": ["number", "null"]}}}], "description": "EBU R128 loudness of the whole audio track (ffmpeg ebur128): integrated loudness, loudness range and true peak. Null without audio; a value is null when ffmpeg reports -inf (silence)."},
+            "mentions": {"type": "array", "items": {"type": "object", "required": ["kind", "value", "source", "t"], "additionalProperties": false, "properties": {"kind": {"enum": ["account", "url", "hashtag"]}, "value": {"type": "string"}, "source": {"enum": ["title", "description", "speech", "text"]}, "t": {"anyOf": [{"$ref": "#/$defs/seconds"}, {"type": "null"}], "description": "When it is said or shown; null for the title and description."}}}, "description": "@accounts, links (full URLs and bare domains, spoken \"name dot com\" too) and #hashtags found in the title, description, trusted speech and on-screen text, each once per source. Links are not opened or checked."}
           }
         }
       ]

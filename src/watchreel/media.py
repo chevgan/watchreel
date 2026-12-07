@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -175,3 +176,31 @@ def frame_similarity(path: Path, t1: float, t2: float) -> float | None:
         return round(close, 3)
     alike = float(np.corrcoef(a, b)[0, 1])
     return round(max(0.0, min(close, alike)), 3)
+
+
+
+def loudness(path: Path) -> dict | None:
+    """EBU R128 loudness of the first audio stream (ffmpeg ebur128): integrated, range and true peak.
+
+    A value is None when ffmpeg reports -inf, as for silence.
+    """
+    proc = _run(
+        ["ffmpeg", "-nostdin", "-hide_banner", "-nostats", "-v", "info", "-i", str(path), "-map", "0:a:0", "-af", "ebur128=peak=true:framelog=quiet", "-f", "null", "-"],
+        "loudness measurement",
+    )
+    return parse_loudness(proc.stderr.decode("utf-8", "replace"))
+
+
+def parse_loudness(log: str) -> dict | None:
+    """Integrated loudness, loudness range and true peak from the summary ebur128 writes to ffmpeg's log."""
+    if "Summary:" not in log:
+        return None
+    summary = log.split("Summary:", 1)[1]
+
+    def value(label: str) -> float | None:
+        found = re.search(rf"{label}:\s+(-?(?:\d+(?:\.\d+)?|inf))", summary)
+        if not found or "inf" in found.group(1):
+            return None
+        return float(found.group(1))
+
+    return {"integrated_lufs": value("I"), "range_lu": value("LRA"), "true_peak_dbfs": value("Peak")}

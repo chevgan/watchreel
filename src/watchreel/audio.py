@@ -25,6 +25,9 @@ SILENCE_DB = -45.0
 VAD_SPEECH = 0.4
 TONAL_FLATNESS = 0.3
 MIN_REGION_S = 1.0
+VAD_VOICE = 0.5  # Silero's default threshold
+VAD_PAUSE = 0.35  # and its default negative threshold (threshold - 0.15)
+PAUSE_MIN_S = 0.3
 
 
 def window_features(samples: np.ndarray, vad_probs: np.ndarray | None, sr: int = SAMPLE_RATE) -> list[dict]:
@@ -162,8 +165,30 @@ def vad_probabilities(samples: np.ndarray) -> np.ndarray:
     return np.asarray(get_vad_model()(padded), dtype=np.float32).reshape(-1)
 
 
-def classify(samples: np.ndarray, sr: int = SAMPLE_RATE) -> list[AudioRegion]:
+def classify(samples: np.ndarray, sr: int = SAMPLE_RATE, vad: np.ndarray | None = None) -> list[AudioRegion]:
+    """Timeline of the audio; `vad` is vad_probabilities(samples) when the caller already has it."""
     if len(samples) == 0:
         return []
-    feats = window_features(samples, vad_probabilities(samples), sr)
+    feats = window_features(samples, vad_probabilities(samples) if vad is None else vad, sr)
     return merge_windows([label_window(f) for f in feats], duration=len(samples) / sr)
+
+
+def voice_pauses(vad: np.ndarray, min_pause: float = PAUSE_MIN_S, sr: int = SAMPLE_RATE) -> list[tuple[float, float]]:
+    """Gaps in the voice between the first and the last voiced moment, at least `min_pause` long.
+
+    Read from Silero frames (32 ms) with hysteresis, as Silero's own segmenter
+    does: a frame starts a pause below VAD_PAUSE and ends it at VAD_VOICE or
+    above, so one quiet frame inside a word is not a pause. Music or noise
+    under a gap does not fill it: a pause is where nobody speaks.
+    """
+    step = 512 / sr
+    pauses: list[tuple[float, float]] = []
+    voiced, gap_start = False, None
+    for i, p in enumerate(vad):
+        if p >= VAD_VOICE:
+            if gap_start is not None and (i - gap_start) * step >= min_pause:
+                pauses.append((round(gap_start * step, 2), round(i * step, 2)))
+            voiced, gap_start = True, None
+        elif voiced and p < VAD_PAUSE and gap_start is None:
+            gap_start = i
+    return pauses

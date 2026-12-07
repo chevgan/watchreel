@@ -70,7 +70,7 @@ def test_speech_the_recognizer_left_out_is_reported(tmp_path, monkeypatch):
     from watchreel.report import AudioRegion
     from watchreel.segments import RawSegment
 
-    monkeypatch.setattr(audio, "classify", lambda samples: [AudioRegion(0.0, 12.0, "speech", 0.9)])
+    monkeypatch.setattr(audio, "classify", lambda samples, **_: [AudioRegion(0.0, 12.0, "speech", 0.9)])
     monkeypatch.setattr(speech, "transcribe", lambda *a, **k: speech.Result(segments=[RawSegment(0.0, 4.0, "Hello there, friends.", -0.2, 0.05, 1.3)], language="en", model="tiny", device="cpu"))
     video = make_video(tmp_path / "talk.mp4", "sine=frequency=440:sample_rate=16000")
     report = analyze(str(video), out_dir=tmp_path / "out", device="cpu", ocr=False, frames=False)
@@ -90,7 +90,7 @@ def test_a_short_phrase_the_recognizer_left_out_is_reported(tmp_path, monkeypatc
     from watchreel.report import AudioRegion
     from watchreel.segments import RawSegment
 
-    monkeypatch.setattr(audio, "classify", lambda samples: [AudioRegion(0.0, 12.0, "speech", 0.9)])
+    monkeypatch.setattr(audio, "classify", lambda samples, **_: [AudioRegion(0.0, 12.0, "speech", 0.9)])
     segs = [RawSegment(0.0, 4.9, "Hello there, friends.", -0.2, 0.05, 1.3), RawSegment(6.3, 12.0, "And goodbye.", -0.2, 0.05, 1.3)]
     phrases = [(0.1, 4.8), (5.0, 6.2), (6.3, 11.9)]
     monkeypatch.setattr(speech, "transcribe", lambda *a, **k: speech.Result(segments=segs, language="en", model="tiny", device="cpu", phrases=phrases))
@@ -122,7 +122,7 @@ def test_cli_writes_report_files(tmp_path, capsys):
     assert main([str(video), "--out", str(out), "--no-ocr", "--format", "md", "-q"]) == 0
     assert capsys.readouterr().out.startswith("# ")
     data = json.loads((out / "report.json").read_text(encoding="utf-8"))
-    assert data["schema_version"] == "0.2"
+    assert data["schema_version"] == "0.3"
     assert (out / "report.md").is_file()
 
 
@@ -227,7 +227,7 @@ def from_url(tmp_path, monkeypatch):
             return speech.Result(segments=transcribe, language="ru", model="tiny", device="cpu")
 
         monkeypatch.setattr(source, "download", download)
-        monkeypatch.setattr(audio, "classify", lambda samples: [AudioRegion(0.0, 4.0, "speech", 0.9)])
+        monkeypatch.setattr(audio, "classify", lambda samples, **_: [AudioRegion(0.0, 4.0, "speech", 0.9)])
         monkeypatch.setattr(speech, "transcribe", fake_transcribe)
         return calls
 
@@ -323,5 +323,9 @@ def test_cli_reel_mode(tmp_path, capsys):
     assert [round(c) for c in reel["cuts"]] == [3]
     assert reel["loops"] is False and reel["loop_similarity"] < 0.9
     assert reel["hook"]["first_frame"].endswith(".jpg")
+    # No audio: no pauses, no loudness.
+    assert reel["pauses"] is None and reel["loudness"] is None
+    assert reel["hook"]["first_cut"] == reel["cuts"][0] and reel["hook"]["first_frame_text"] is None
+    assert "**Loudness:** no audio" in md and "first cut at 3.0s" in md
     assert reel["on_screen_text_share"] is None  # OCR was off
     assert reel["words_per_minute"] is None and reel["speech_words"] == 0
