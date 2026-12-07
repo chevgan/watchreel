@@ -4,6 +4,11 @@ All notable changes to watchreel. The format follows [Keep a Changelog](https://
 
 All versions up to 0.5.2 were made on 2026-12-06 and 2026-12-07. 0.4.3 is the first one published on PyPI.
 
+## Unreleased
+
+### Fixed
+- In OpenClaw the plugin no longer stops an analysis after 60 seconds. OpenClaw installs the plugin as a Claude bundle and takes the MCP server from `.claude-plugin/plugin.json`. By default it stops a request to an MCP server after 60 seconds, so `analyze_video` ended with "Request timed out" on any video that takes longer to analyze. The server entry now also sets `requestTimeoutMs`, the key OpenClaw reads, to the same 30 minutes that `timeout` gives Claude Code. Checked in OpenClaw 2026.12.4 with a clip that takes about two minutes to analyze: without the key the call stopped at 60 seconds, with it the report came back.
+
 ## 0.6.0
 
 ### Added

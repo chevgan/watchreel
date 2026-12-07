@@ -101,6 +101,15 @@ def test_skill_card_has_a_short_description_and_icons_inside_the_skill_folder():
         assert skill.resolve() in icon.parents and 0 < icon.stat().st_size <= 512 * 1024, card[key]
 
 
+def test_claude_plugin_gives_openclaw_the_same_deadline_for_a_tool_call():
+    """OpenClaw takes the server from this manifest and by default stops a request to it after 60 s."""
+    server = load(".claude-plugin/plugin.json")["mcpServers"]["watchreel"]
+    # Claude Code reads `timeout`, OpenClaw reads `requestTimeoutMs`; both are milliseconds.
+    assert server["timeout"] == server["requestTimeoutMs"] == DEFAULT_TIMEOUT_S * 1000
+    # The README gives the same number to someone who adds the server to OpenClaw by hand.
+    assert f"requestTimeoutMs: {server['requestTimeoutMs']}" in (ROOT / "README.md").read_text(encoding="utf-8")
+
+
 HERMES = "integrations/hermes"
 
 

@@ -15,7 +15,8 @@
     "watchreel": {
       "command": "watchreel",
       "args": ["mcp"],
-      "timeout": 1800000
+      "timeout": 1800000,
+      "requestTimeoutMs": 1800000
     }
   }
 }
