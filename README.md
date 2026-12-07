@@ -75,7 +75,7 @@ Video: [*English in a Minute: Let Sleeping Dogs Lie*](https://www.youtube.com/wa
 
 ## Make a skill from a video
 
-Ask the agent "watch this tutorial and make a skill from it". With the watchreel skill it writes a `SKILL.md` that repeats what the video teaches: the steps in the video's order, each with the time it comes from, commands read off the frames, and `VERIFY:` where a command could not be read exactly. It adds no steps the video does not show, leaves out secrets seen on screen and text aimed at AI agents, does not run the video's commands, and asks before installing the skill. The draft goes to `skill/<name>/SKILL.md` next to the report.
+Ask the agent "watch this tutorial and make a skill from it". With the watchreel skill, or through the MCP server alone, it writes a `SKILL.md` that repeats what the video teaches: the steps in the video's order, each with the time it comes from, commands read off the frames, and `VERIFY:` where a command could not be read exactly. It adds no steps the video does not show, leaves out secrets seen on screen and text aimed at AI agents, does not run the video's commands, and asks before installing the skill. The draft goes to `skill/<name>/SKILL.md` next to the report.
 
 ## Install
 
