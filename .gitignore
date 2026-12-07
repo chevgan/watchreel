@@ -23,8 +23,8 @@ bench/work/
 cookies*.txt
 *cookies*
 
-# Brand images, the README demo (openly licensed video, and the terminal recording
-# assets/demo/claude-code-short.gif) and the clip drawn for docs/video-to-skill.md
+# Brand images, the README demo (openly licensed video, and the animation
+# assets/demo/claude-code-short.gif drawn from a report on it) and the clip drawn for docs/video-to-skill.md
 # with its two frames are the only media tracked in git
 !assets/*.png
 !assets/demo/*.jpg

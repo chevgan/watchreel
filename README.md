@@ -17,9 +17,9 @@
 
 watchreel is a local video analysis MCP server and command-line tool for AI agents: Claude Code, Codex, Gemini CLI and any MCP client. It turns a video link (YouTube, TikTok, Instagram and the other sites yt-dlp reads) or a file into a report the agent can read: what is said, what is written on screen, what the key frames show and, for reels and shorts, the hook, the cuts and the calls to action. Speech recognition (Whisper) and OCR run on your machine, with no API keys.
 
-<p align="center"><img alt="Terminal recording. Claude Code is asked to watch a YouTube Short with watchreel and say why it works. It answers in eight lines: speech starts at 0.1 s with the title on the first frame, a question by 0:07, 7 cuts in 56 s (the first at 2.2 s), 135 words a minute, text on 100% of key frames, no call to action and no loop." src="assets/demo/claude-code-short.gif" width="800"></p>
+<p align="center"><img alt="Demo. On the left, frames of a 56-second YouTube Short and a timeline with its 7 cuts. On the right, the request to watch the Short with watchreel and say why it works, and the answer, line by line: speech starts at 0.1 s with the title on the first frame, a question by 0:07, 7 cuts in 56 s (the first at 2.2 s), 135 words a minute, a short skit and then the meaning, the payoff at 0:32 to 0:43, no call to action and no loop." src="assets/demo/claude-code-short.gif" width="800"></p>
 
-<p align="center"><sub>A real Claude Code run with the watchreel MCP server on a Mac. The tools were allowed before the recording, and the wait for the answer is cut: about half a minute with the models already downloaded.</sub></p>
+<p align="center"><sub>The request went to Claude Code with the watchreel MCP server on a Mac. The answer is six of the eight lines it gave, word for word. The animation is drawn from a watchreel report on the same video: the frames, the cut times and the counts come from the report. A run like this takes about half a minute once the models are downloaded.</sub></p>
 
 The report itself, without an agent:
 
