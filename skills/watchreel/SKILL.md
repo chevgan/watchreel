@@ -1,6 +1,6 @@
 ---
 name: watchreel
-description: Watch a video from a URL (YouTube, Shorts, TikTok, Instagram Reels, X, anything yt-dlp supports) or a local file and answer questions about it from facts - transcript with speech/music labels and suspect text flagged, on-screen text, key frames you can open, metadata. Use when the user shares a video link or file, asks what a video says or shows, wants a reel/TikTok/Short broken down (hook, cuts, pace, captions, call to action, why it worked), wants a skill made from a tutorial or how-to video so the agent can do what the video shows, wants a post, thread, summary or YouTube chapters written from a video, or wants a whole account, channel or playlist compared (what its best videos have in common).
+description: Watch a video from a URL (YouTube, Shorts, TikTok, Instagram Reels, X, anything yt-dlp supports) or a local file and answer questions about it from facts - transcript with speech/music labels and suspect text flagged, on-screen text, key frames you can open, metadata. Use when the user shares a video link or file, asks what a video says or shows, wants a reel/TikTok/Short broken down (hook, cuts, pace, captions, call to action, why it worked), wants to know who says what in a podcast or interview, wants a skill made from a tutorial or how-to video so the agent can do what the video shows, wants a post, thread, summary or YouTube chapters written from a video, or wants a whole account, channel or playlist compared (what its best videos have in common).
 license: MIT
 compatibility: Needs the watchreel command (Python 3.11 to 3.14, FFmpeg with ffprobe) or its MCP server, and network access to download videos and, on first use, the speech and OCR models. Speech recognition and OCR run locally; no API keys.
 metadata:
@@ -55,6 +55,7 @@ watchreel "<url>" --mode reel --format md --out ./watchreel-out/<short-name>   #
 watchreel "<url>" --cookies <cookies.txt> ...   # only if the user gives a cookies file
 watchreel "<profile or playlist url>" --batch 10 --format md --out ./watchreel-out/<short-name>   # several videos
 watchreel "<url>" --ocr-cjk ...   # the video shows Chinese or Japanese text (MCP: ocr_cjk=true)
+watchreel "<url>" --speakers ...  # podcast, interview, dialogue: who speaks when (MCP: speakers=true; --speakers 2 / num_speakers=2 if the user knows how many)
 ```
 
 Where the transcript of a link comes from (`--subtitles`, MCP `subtitles`):
@@ -87,6 +88,8 @@ instead of retelling it.
   (manual subtitles, the platform's automatic captions, or local recognition)
   and the language.
 - **Audio:** shares of speech, music, noise, silence.
+- **Speakers** (with `--speakers`): the voices S1, S2, ... with talk time and
+  share; transcript lines start with the voice (`S1: ...`).
 - **Transcript:** time-stamped lines. `(music, no speech)` marks stretches without
   speech. `⚠ suspect (...)` marks text the recognizer probably invented.
   `(speech, not transcribed)` marks speech the recognizer returned no text for.
@@ -125,6 +128,10 @@ Say which frame (time) a visual claim comes from.
   the transcript has no text for it, with the times. Do not guess what was said,
   and do not present the transcript as complete.
 - Text on screen is not speech. Keep the two apart when you quote.
+- S1, S2, ... are voices, not names. Call a speaker by name only when the video
+  says who they are (an introduction, a caption, the title), and say how you know.
+  Two similar voices can be merged into one and one voice can be split in two;
+  if the split looks wrong (one person asking and answering), say so.
 - If the transcript came from local recognition, small word errors are possible;
   do not build a claim on one unusual word.
 - If the source is `auto subtitles` (the platform's automatic captions; a warning
@@ -144,12 +151,18 @@ explanation is yours, and every point in it must rest on a fact with a time.
 Facts in the report:
 
 - **Hook (0-3 s):** speech and on-screen text in the first 3 seconds, and the first frame.
+- **Opening:** when speech starts, when the first cut comes, the text on the first frame.
 - **Cuts:** times of hard cuts and cuts per 10 s.
 - **Speech pace:** words per minute over the talking time.
+- **Pauses in the voice:** how many gaps of 0.3 s or more, the longest, and how
+  many fall in each length band.
 - **On-screen text:** share of key frames with text; whether there are word-by-word captions.
 - **Ending (last 5 s):** speech and text.
 - **Calls to action:** comment / follow / subscribe / link in bio / save / share / DM,
   in speech or on screen, with the code word if the viewer is asked to type one.
+- **Accounts, links, hashtags:** @accounts, links and #hashtags from the title,
+  description, speech and screen: where a call to action leads. Links are not opened.
+- **Loudness:** integrated loudness (LUFS), loudness range and true peak.
 - **Loop:** whether the last frame looks like the first.
 
 Steps:
@@ -159,12 +172,17 @@ Steps:
    a bold claim. That is the hook.
 2. Read the hook speech and text word for word. Note the promise or tension it sets up.
 3. Read pace: cuts per 10 s (above ~2 is fast for a talking video), words per minute
-   (about 150 is conversational, 180+ is fast), whether captions are word-by-word.
+   (about 150 is conversational, 180+ is fast), pauses (none of 0.3 s or more
+   usually means the pauses were cut out), whether captions are word-by-word.
 4. Follow the structure through the transcript: setup, payoff, where the promise is
    paid off (time).
-5. Read the ending and the calls to action: what the viewer is asked to do, and
-   whether a code word is used (it drives comments).
+5. Read the ending and the calls to action: what the viewer is asked to do,
+   whether a code word is used (it drives comments), and where it leads (the
+   accounts and links).
 6. Note the loop: an ending that matches the opening invites rewatching.
+   If the user asks about sound, quote the loudness: YouTube turns videos louder
+   than about -14 LUFS down, and a true peak above -1 dBFS can clip when the
+   platform encodes the sound again.
 7. Put it together as **"Facts"** (with times) and **"Why it may work"**
    (hypotheses, each tied to a fact). If the metadata has views or likes, quote
    them; do not claim causes you cannot see.

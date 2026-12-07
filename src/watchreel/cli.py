@@ -53,6 +53,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--ocr-cjk", action="store_true", help="also read Chinese and Japanese on screen (a second OCR pass: two to three times the OCR time)")
     p.add_argument("--no-frames", action="store_true", help="do not keep key frames")
     p.add_argument(
+        "--speakers",
+        nargs="?",
+        type=int,
+        const=0,
+        metavar="N",
+        help="find who speaks when (S1, S2, ...), for podcasts and interviews; give N if the number of speakers is known. "
+        "Downloads two models (35 MB) on first use",
+    )
+    p.add_argument(
         "--subtitles",
         choices=SUBTITLES,
         default="manual",
@@ -89,6 +98,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{PACKAGE}: error: --max-frames must be >= 0", file=sys.stderr)
         return 2
 
+    if args.speakers is not None and args.speakers < 0:
+        print(f"{PACKAGE}: error: --speakers N must be 1 or more", file=sys.stderr)
+        return 2
+
     if args.batch is not None and not 1 <= args.batch <= MAX_BATCH:
         print(f"{PACKAGE}: error: --batch must be between 1 and {MAX_BATCH}", file=sys.stderr)
         return 2
@@ -105,6 +118,8 @@ def main(argv: list[str] | None = None) -> int:
         "max_frames": args.max_frames,
         "subtitles": args.subtitles,
         "ocr_cjk": args.ocr_cjk,
+        "speakers": args.speakers is not None,
+        "num_speakers": args.speakers or None,
     }
     try:
         if args.batch is not None:

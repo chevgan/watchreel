@@ -28,6 +28,18 @@ class Segment:
     suspect: bool = False
     suspect_reasons: list[str] = field(default_factory=list)
     text_confidence: float | None = None
+    speaker: str | None = None  # S1, S2, ... with --speakers; None when not run or not covered
+
+
+@dataclass
+class Speaker:
+    """One voice found by speaker diarization. A voice, not a name."""
+
+    id: str  # S1, S2, ... in the order they first speak
+    talk_time: float  # seconds, overlaps with other speakers included
+    share: float  # of all speaker time
+    turns: int
+    first: float  # when they first speak
 
 
 @dataclass
@@ -219,6 +231,7 @@ class Report:
     frames: Frames = field(default_factory=Frames)
     ocr: Ocr = field(default_factory=Ocr)
     reel: Reel | None = None
+    speakers: list[Speaker] | None = None  # None: not run (no --speakers)
     timings: dict[str, float] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
     tool: dict[str, str] = field(default_factory=dict)

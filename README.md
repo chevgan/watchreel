@@ -85,6 +85,10 @@ Ask the agent "watch this tutorial and make a skill from it". With the watchreel
 
 "Make a thread from this video", "YouTube chapters for this", "a LinkedIn post about this talk": the agent writes it from the report, so every claim and quote comes from what was said or shown, with the time next to it in the draft, and `suspect` text is never quoted. Chapters follow YouTube's rules (start at 0:00, at least three, at least 10 seconds each).
 
+## Who speaks when
+
+`--speakers` (MCP `speakers=true`) splits a podcast, interview or dialogue by voice: every line of the transcript starts with `S1:`, `S2:`, ..., and the report says how long each voice talks. Two small models (35 MB, pyannote segmentation 3.0 and 3D-Speaker CAM++ through sherpa-onnx) are downloaded once and run on the CPU, about 2 seconds per minute of audio. S1 and S2 are voices, not names: the agent names a speaker only when the video says who they are. On a test that switches between two real podcast voices every 10 seconds, all 8 turns came out right, each within 0.4 s.
+
 ## Install
 
 Needs Python 3.11 to 3.14 and FFmpeg on `PATH`. Python 3.15 does not work yet: ONNX Runtime, which the speech and OCR models run on, has no build for it. `uv` picks a Python that works by itself.
@@ -108,7 +112,8 @@ The second line gives Claude Code the plugin: the MCP server and the skill. The 
 | `transcript` | segments with times; where the text came from (original-language subtitles or local recognition); the language, or languages with `mixed_language` when a video switches between them; a `suspect` flag with reasons on text the recognizer probably made up; empty-text segments where speech was heard but not transcribed |
 | `ocr` | on-screen text merged into time spans, captions joined into lines |
 | `frames` | key frames saved as files, with the reason each was picked: start, scene change, brief flash, interval |
-| `reel` (`--mode reel`) | hook, cuts, speech pace, on-screen text share, word-by-word captions, ending, calls to action, loop |
+| `reel` (`--mode reel`) | hook (when speech starts, the first cut, text on the first frame), cuts, speech pace, pauses in the voice, on-screen text share, word-by-word captions, ending, calls to action and the @accounts, links and hashtags they lead to, loudness in LUFS, loop |
+| `speakers` (`--speakers`) | the voices S1, S2, ... with talk time, share and turns; each speech segment carries its voice |
 | `summary.md`, `summary.json` (`--batch`) | one row per video of a profile, channel or playlist: date, length, views and views against the median, and the reel facts |
 | `transcript.srt` | subtitles from the trusted speech, for CapCut, Premiere, DaVinci Resolve or a YouTube upload: no music, no `suspect` text, cues of up to two lines; written only when there is speech |
 | `has_speech`, `warnings` | whether any trusted speech is left, and what the agent should tell the user |

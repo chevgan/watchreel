@@ -58,6 +58,9 @@ def render(r: Report) -> str:
         out.append("**Audio:** " + " · ".join(f"{k} {round(v * 100)}%" for k, v in r.audio.ratios.items() if v))
     else:
         out.append("**Audio:** no audio track")
+    if r.speakers is not None:
+        voices = " · ".join(f"{v.id} {ts(v.talk_time)} ({round(v.share * 100)}%, {v.turns} turns, first at {ts(v.first)})" for v in r.speakers)
+        out.append(f"**Speakers:** {len(r.speakers)}" + (f" · {voices}" if voices else "") + " (voices, not names)")
     suspect = [s for s in tr.segments if s.suspect]
     if suspect:
         out.append(f"**Suspect segments:** {len(suspect)} (probably invented by the recognizer; not speech)")
@@ -167,7 +170,8 @@ def _transcript_lines(r: Report) -> list[str]:
 
     def flush() -> None:
         if chunk:
-            events.append((chunk[0].start, f"[{ts(chunk[0].start)}–{ts(chunk[-1].end)}] " + " ".join(s.text for s in chunk)))
+            who = f"{chunk[0].speaker}: " if chunk[0].speaker else ""
+            events.append((chunk[0].start, f"[{ts(chunk[0].start)}–{ts(chunk[-1].end)}] {who}" + " ".join(s.text for s in chunk)))
             chunk.clear()
 
     for seg in r.transcript.segments:
@@ -183,7 +187,7 @@ def _transcript_lines(r: Report) -> list[str]:
             flush()
             events.append((seg.start, f"[{ts(seg.start)}–{ts(seg.end)}] (speech, not transcribed)"))
             continue
-        if chunk and (seg.end - chunk[0].start > CHUNK_S or seg.start - chunk[-1].end > GAP_S):
+        if chunk and (seg.end - chunk[0].start > CHUNK_S or seg.start - chunk[-1].end > GAP_S or seg.speaker != chunk[-1].speaker):
             flush()
         chunk.append(seg)
     flush()

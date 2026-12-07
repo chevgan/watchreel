@@ -83,6 +83,8 @@ def analyze(
     subtitles: str = "manual",
     mode: str = "full",
     ocr_cjk: bool = False,
+    speakers: bool = False,
+    num_speakers: int | None = None,
 ) -> Report:
     """Analyze a video URL or local file.
 
@@ -112,7 +114,16 @@ def analyze(
             recognizer pass (PP-OCRv5 ch, a 17 MB model downloaded on first
             use); OCR takes two to three times as long, and on videos without
             CJK text it can read icons and patterns as Chinese characters.
+        speakers: find who speaks when (S1, S2, ...): the ``speakers`` section
+            and a speaker on every speech segment. Two models (35 MB) are
+            downloaded on first use; it takes about 2 s per minute of audio
+            on a laptop CPU.
+        num_speakers: the number of speakers, when it is known (implies
+            ``speakers``); otherwise it is found from the voices.
     """
+    if num_speakers is not None and num_speakers < 1:
+        raise ValueError(f"num_speakers must be 1 or more, got {num_speakers}")
+    speakers = speakers or num_speakers is not None
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}, got {mode!r}")
     if subtitles not in subtitles_mod.SUBTITLES:
@@ -204,6 +215,22 @@ def analyze(
             "but the recognizer returned no text for it; the transcript is incomplete"
         )
 
+    # 3b. Speakers
+    speaker_list = None
+    if speakers:
+        speaker_list = []
+        if samples is not None and len(samples):
+            from . import speakers as speakers_mod
+
+            t = time.monotonic()
+            log.info("stage speakers: who speaks when")
+            turns = speakers_mod.diarize(samples, num_speakers)
+            speakers_mod.assign(transcript.segments, turns)
+            speaker_list = speakers_mod.summarize(turns)
+            timings["speakers"] = _since(t)
+        else:
+            warnings.append("no audio: speakers skipped")
+
     # 4. Frames and on-screen text
     frames_report, ocr_report = Frames(), Ocr()
     scenes: list[tuple[float, float]] = []
@@ -244,6 +271,7 @@ def analyze(
         audio=audio_report,
         frames=frames_report,
         ocr=ocr_report,
+        speakers=speaker_list,
         warnings=warnings,
     )
 

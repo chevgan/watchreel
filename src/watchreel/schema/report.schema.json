@@ -4,7 +4,7 @@
   "title": "watchreel report",
   "description": "Structured analysis of one video: metadata, honest transcript, audio classes, key frames and on-screen text. Times are seconds from the start of the video.",
   "type": "object",
-  "required": ["schema_version", "source", "metadata", "has_speech", "transcript", "audio", "frames", "ocr", "reel", "timings", "warnings", "tool", "generated_at"],
+  "required": ["schema_version", "source", "metadata", "has_speech", "transcript", "audio", "frames", "ocr", "reel", "speakers", "timings", "warnings", "tool", "generated_at"],
   "additionalProperties": false,
   "$defs": {
     "class": {"enum": ["speech", "music", "noise", "silence"]},
@@ -19,7 +19,7 @@
     },
     "segment": {
       "type": "object",
-      "required": ["start", "end", "text", "class", "confidence", "suspect", "suspect_reasons", "text_confidence"],
+      "required": ["start", "end", "text", "class", "confidence", "suspect", "suspect_reasons", "text_confidence", "speaker"],
       "additionalProperties": false,
       "properties": {
         "start": {"$ref": "#/$defs/seconds"},
@@ -32,7 +32,8 @@
           "type": "array",
           "items": {"enum": ["non_speech_audio", "compression_ratio", "repetition", "known_artifact", "empty", "sign_off_phrase", "no_speech_prob", "low_text_confidence"]}
         },
-        "text_confidence": {"anyOf": [{"$ref": "#/$defs/prob"}, {"type": "null"}], "description": "exp(avg_logprob) from the recognizer; null for subtitles."}
+        "text_confidence": {"anyOf": [{"$ref": "#/$defs/prob"}, {"type": "null"}], "description": "exp(avg_logprob) from the recognizer; null for subtitles."},
+        "speaker": {"type": ["string", "null"], "pattern": "^S[1-9][0-9]*$", "description": "With --speakers: the voice whose turns cover most of the segment (an id from `speakers`). Null without --speakers, for non-speech and suspect segments, and where no turn covers the segment. A segment that spans a change of speaker goes to the one who says more of it."}
       }
     },
     "said": {
@@ -171,6 +172,27 @@
           }
         }
       }
+    },
+    "speakers": {
+      "description": "Only with --speakers (null otherwise): the voices found by speaker diarization (pyannote segmentation 3.0 and 3D-Speaker CAM++ voice prints through sherpa-onnx), in the order they first speak. Voices, not names. Two similar voices can be merged into one, and one voice in very different conditions can be split in two.",
+      "anyOf": [
+        {"type": "null"},
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "talk_time", "share", "turns", "first"],
+            "additionalProperties": false,
+            "properties": {
+              "id": {"type": "string", "pattern": "^S[1-9][0-9]*$"},
+              "talk_time": {"$ref": "#/$defs/seconds", "description": "Seconds this voice speaks, time it overlaps with another voice included."},
+              "share": {"$ref": "#/$defs/prob", "description": "talk_time over the sum of all speakers' talk_time."},
+              "turns": {"type": "integer", "minimum": 1, "description": "Stretches of speech by this voice (stretches less than 0.5 s apart are one)."},
+              "first": {"$ref": "#/$defs/seconds", "description": "When this voice first speaks."}
+            }
+          }
+        }
+      ]
     },
     "reel": {
       "description": "Only with --mode reel (null otherwise). Deterministic facts about a short vertical video; no judgement.",

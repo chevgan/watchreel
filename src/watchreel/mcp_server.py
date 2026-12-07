@@ -51,7 +51,11 @@ INSTRUCTIONS = """\
 watchreel turns a video URL or file into a report: honest transcript (speech vs
 music/noise/silence, `suspect` marks text the recognizer probably invented),
 on-screen text, key frames, metadata, and with mode="reel" the hook, cuts,
-pace, captions, calls to action and loop of a short vertical video.
+pace, pauses, captions, calls to action, accounts and links, loudness and loop
+of a short vertical video. With speakers=true (podcasts, interviews) every line
+of speech is marked S1, S2, ...: these are voices, not names; name a speaker
+only when the video says who they are, and say the split can be wrong where
+two voices sound alike.
 For a profile, channel tab or playlist, analyze_batch breaks down its first
 videos side by side (age, views against the median, hook, cuts, pace, calls
 to action); compare the videos well above the median with the rest from those
@@ -208,6 +212,8 @@ async def analyze_video(
     device: Literal["auto", "cuda", "mps", "cpu"] = "auto",
     ocr: bool = True,
     ocr_cjk: bool = False,
+    speakers: bool = False,
+    num_speakers: int | None = None,
     subtitles: Literal["manual", "any", "off"] = "manual",
     max_frames: int = DEFAULT_MAX_FRAMES,
     timeout_s: float = DEFAULT_TIMEOUT_S,
@@ -226,9 +232,11 @@ async def analyze_video(
             in the client's roots (your project folders) when the client
             sends them; otherwise give an absolute path: the server may run
             in another working directory than yours.
-        mode: "reel" adds hook (first 3 s), cuts, words per minute, on-screen
-            text share, word-by-word captions, ending (last 5 s), calls to
-            action and loop facts. Use it for short vertical videos.
+        mode: "reel" adds hook (first 3 s: when speech starts, first cut,
+            text on the first frame), cuts, words per minute, pauses in the
+            voice, on-screen text share, word-by-word captions, ending (last
+            5 s), calls to action, @accounts, links and hashtags, loudness
+            (LUFS) and loop facts. Use it for short vertical videos.
         out_dir: where media, frames and the reports go. Leave it out
             unless the user names a folder: the default is where the user
             looks for it. A relative path is taken from the client's first
@@ -243,6 +251,12 @@ async def analyze_video(
         ocr_cjk: also read Chinese and Japanese on screen (a second OCR
             pass: OCR takes two to three times as long). Use it only when the
             video shows CJK text: elsewhere it can read icons as characters.
+        speakers: find who speaks when, for podcasts, interviews and
+            dialogues: speech lines are marked S1, S2, ... (voices, not
+            names). Downloads two models (35 MB) once; adds about 2 s per
+            minute of audio.
+        num_speakers: the number of speakers, when the user knows it
+            (implies speakers).
         subtitles: where the transcript of a URL comes from. "manual": the
             platform's manual subtitles in the original language, otherwise
             local recognition (both languages of a mixed video), and the
@@ -264,6 +278,12 @@ async def analyze_video(
         cmd.append("--no-ocr")
     if ocr_cjk:
         cmd.append("--ocr-cjk")
+    if num_speakers is not None:
+        if num_speakers < 1:
+            raise ToolError("num_speakers must be 1 or more")
+        cmd += ["--speakers", str(num_speakers)]
+    elif speakers:
+        cmd.append("--speakers")
     if cookies:
         cmd += ["--cookies", str(Path(cookies).expanduser())]
 
@@ -413,7 +433,8 @@ def get_frames(
 def get_transcript(report_path: str, start: float = 0.0, end: float | None = None) -> str:
     """Return the transcript between `start` and `end` seconds (default: to the end).
 
-    Each line is [start–end] text. Segments marked SUSPECT were probably
+    Each line is [start–end] text, or [start–end] S1: text when the video
+    was analyzed with speakers (S1, S2, ... are voices, not names). Segments marked SUSPECT were probably
     invented by the speech recognizer (over music, silence or noise): do not
     quote them as speech. Non-speech segments carry their audio class.
     "(speech, not transcribed)" is speech with no text: tell the user it is missing.
@@ -440,7 +461,8 @@ def get_transcript(report_path: str, start: float = 0.0, end: float | None = Non
         elif not s["text"]:
             lines.append(f"{when} (speech, not transcribed): the audio sounds like speech, but there is no text for it")
         else:
-            lines.append(f"{when} {s['text']}")
+            who = f"{s['speaker']}: " if s.get("speaker") else ""
+            lines.append(f"{when} {who}{s['text']}")
     if not picked:
         lines.append(f"No transcript segments between {ts(start)} and {ts(end) if end is not None else 'the end'}.")
     return "\n".join(lines)

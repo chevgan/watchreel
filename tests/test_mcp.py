@@ -81,6 +81,27 @@ async def test_initialize_reports_the_package_version():
     assert info.name == "watchreel" and info.version == version("watchreel")
 
 
+async def test_get_transcript_names_the_speaker(tmp_path):
+    report = Report(
+        source=SourceInfo(input="talk.mp4", kind="file"),
+        has_speech=True,
+        transcript=Transcript(source="whisper", language="en", segments=[Segment(0.0, 2.0, "How did you start?", speaker="S1"), Segment(2.0, 4.0, "By accident.", speaker="S2")]),
+    )
+    path = tmp_path / "report.json"
+    path.write_text(report.to_json(), encoding="utf-8")
+    async with Client(server) as client:
+        result = await client.call_tool("get_transcript", {"report_path": str(path)})
+    assert result.content[0].text.splitlines()[1:] == ["[0:00–0:02] S1: How did you start?", "[0:02–0:04] S2: By accident."]
+
+
+async def test_analyze_video_with_speakers_on_a_silent_video(tmp_path, video):
+    async with Client(server) as client:
+        result = await client.call_tool("analyze_video", {"source": str(video), "ocr": False, "out_dir": str(tmp_path / "out"), "num_speakers": 2})
+    assert not result.is_error, result.content
+    assert "**Speakers:** 0" in result.content[0].text and "no audio: speakers skipped" in result.content[0].text
+    assert json.loads((tmp_path / "out" / "report.json").read_text())["speakers"] == []
+
+
 async def test_lists_four_tools():
     async with Client(server) as client:
         tools = {t.name: t for t in (await client.list_tools()).tools}
