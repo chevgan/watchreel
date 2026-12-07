@@ -10,7 +10,7 @@ authors:
   - given-names: Danil
     family-names: Chevgan
     alias: chevgan
-version: 0.5.1
+version: 0.5.2
 license: MIT
 repository-code: "https://github.com/chevgan/watchreel"
 url: "https://github.com/chevgan/watchreel"

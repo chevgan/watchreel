@@ -2,7 +2,18 @@
 
 All notable changes to watchreel. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Before 1.0 a minor version can change the report format; the JSON schema carries its own `schema_version`.
 
-All versions up to 0.5.1 were made on 2026-12-06 and 2026-12-07. 0.4.3 is the first one published on PyPI.
+All versions up to 0.5.2 were made on 2026-12-06 and 2026-12-07. 0.4.3 is the first one published on PyPI.
+
+## 0.5.2
+
+### Fixed
+- The telemetry of ONNX Runtime is turned off. ONNX Runtime, which the voice detector and the OCR models run on, sends usage telemetry to Microsoft by default (its `Privacy.md` says so), and watchreel did not turn it off, while `SECURITY.md` said that watchreel sends no telemetry. watchreel now sets `ORT_DISABLE_TELEMETRY=1` when the package is imported, before ONNX Runtime loads; a value you set yourself is kept. In a traced run of one local clip on Linux, with the models already downloaded, 0.5.1 created ONNX Runtime's device-id folder (`~/.cache/Microsoft/DeveloperTools/.onnxruntime/`) and connected to an address that belongs to Microsoft; 0.5.2 did neither: it connected only to Hugging Face, and uv, which installed it, to PyPI.
+
+### Changed
+- `SECURITY.md` names everything watchreel reaches over the network and every program it runs: Hugging Face is asked about the speech model at each run and not only on first use, the OCR models come from `www.modelscope.cn`, and for YouTube yt-dlp runs Deno, Node or Bun on YouTube's player code.
+
+### Added
+- [integrations/hermes/](integrations/hermes/README.md): a package for the plugin catalog of Hermes Agent. It has the launch configuration of the MCP server, pinned to this version, and the skill in the form Hermes loads.
 
 ## 0.5.1
 

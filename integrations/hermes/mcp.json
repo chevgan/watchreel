@@ -4,7 +4,7 @@
     "watchreel": {
       "type": "stdio",
       "command": "uv",
-      "args": ["tool", "run", "--python", "3.12", "--from", "watchreel==0.5.1", "watchreel", "mcp"],
+      "args": ["tool", "run", "--python", "3.12", "--from", "watchreel==0.5.2", "watchreel", "mcp"],
       "env": {"ORT_DISABLE_TELEMETRY": "1"},
       "cwd": "${PLUGIN_DATA}"
     }

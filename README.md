@@ -113,7 +113,7 @@ Not every video needs frames and on-screen text. `--transcript-only` (MCP `trans
 
 ## Install
 
-Needs Python 3.11 to 3.14 and FFmpeg on `PATH`. Python 3.15 does not work yet: ONNX Runtime, which the speech and OCR models run on, has no build for it. `uv` picks a Python that works by itself.
+Needs Python 3.11 to 3.14 and FFmpeg on `PATH`. Python 3.15 does not work yet: ONNX Runtime, which the voice detector and the OCR models run on, has no build for it. `uv` picks a Python that works by itself.
 
 ```bash
 uvx watchreel <url-or-file>                       # run it once, no install step
@@ -346,7 +346,7 @@ Where watchreel loses, from [the same run](bench/README.md#where-watchreel-loses
 
 - **Your content, your responsibility.** You are responsible for having the right to download and analyze a video and for following the terms of the site it comes from.
 - **Cookies.** Pass only your own cookies (`--cookies FILE`), for posts you can see yourself. They are used for that download only and never written back.
-- **Local only.** No LLM and no cloud API is called. Speech recognition and OCR run on your machine; the network is used to download the video and, once, the models.
+- **Local only.** No LLM and no cloud API is called. Speech recognition and OCR run on your machine; the network is used to download the video and the models, and to ask Hugging Face about the speech model at each run. The telemetry of ONNX Runtime is turned off. [SECURITY.md](SECURITY.md) lists what watchreel touches.
 - **What it does not do.** It does not summarize or judge the video: it reports what is in it, and the agent draws the conclusions. A second language in a video with more than two minutes of speech is marked, not transcribed. A flash only one frame long is not found.
 
 ## More
