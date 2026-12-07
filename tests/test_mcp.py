@@ -215,6 +215,48 @@ async def test_relative_paths_resolve_against_client_roots(tmp_path, video, monk
     assert (project / "out" / "report.json").is_file() and not list(plugin_dir.iterdir())
 
 
+async def test_default_output_goes_to_the_project_root(tmp_path, video, monkeypatch):
+    # The user runs the agent in their project; the report should land there, as with the command line.
+    project, plugin_dir = tmp_path / "project", tmp_path / "plugin"
+    project.mkdir()
+    plugin_dir.mkdir()
+    monkeypatch.chdir(plugin_dir)
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    async with Client(server, list_roots_callback=roots_callback(project)) as client:
+        result = await client.call_tool("analyze_video", {"source": str(video), "ocr": False})
+    assert not result.is_error, result.content
+    (out,) = (project / "watchreel-out").glob("clip-*")
+    text = result.content[0].text
+    assert f"report.md: {out / 'report.md'}" in text and f"report.json: {out / 'report.json'}" in text
+    assert (out / "report.md").is_file() and (out / "frames").is_dir()
+    assert not (tmp_path / "cache").exists() and not list(plugin_dir.iterdir())
+    # The downloaded video must not show up in the user's git status.
+    assert (project / "watchreel-out" / ".gitignore").read_text().splitlines()[-1] == "*"
+
+
+async def test_default_output_without_roots_goes_to_the_cache(tmp_path, video, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    async with Client(server) as client:
+        result = await client.call_tool("analyze_video", {"source": str(video), "ocr": False})
+    assert not result.is_error, result.content
+    (out,) = (tmp_path / "cache" / "watchreel" / "runs").iterdir()
+    assert f"report.md: {out / 'report.md'}" in result.content[0].text
+    assert not (tmp_path / "watchreel-out").exists()
+
+
+async def test_default_output_falls_back_to_the_cache_when_the_root_is_not_a_folder(tmp_path, video, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    not_a_folder = tmp_path / "notes.txt"
+    not_a_folder.write_text("x")
+    async with Client(server, list_roots_callback=roots_callback(not_a_folder)) as client:
+        result = await client.call_tool("analyze_video", {"source": str(video), "ocr": False})
+    assert not result.is_error, result.content
+    (out,) = (tmp_path / "cache" / "watchreel" / "runs").iterdir()
+    assert f"report.md: {out / 'report.md'}" in result.content[0].text
+
+
 async def test_relative_source_is_looked_up_in_every_root(tmp_path, video, monkeypatch):
     project = tmp_path / "project"
     project.mkdir()

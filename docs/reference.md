@@ -67,11 +67,11 @@ The report is printed to stdout and written to `report.json` and `report.md` in 
 
 | Tool | Returns |
 |---|---|
-| `analyze_video(source, mode="full"\|"reel", out_dir?, cookies?, device?, ocr?, ocr_cjk?, subtitles="manual"\|"any"\|"off", max_frames?, timeout_s?)` | the Markdown summary and the path of `report.json`; `subtitles` as `--subtitles` above |
+| `analyze_video(source, mode="full"\|"reel", out_dir?, cookies?, device?, ocr?, ocr_cjk?, subtitles="manual"\|"any"\|"off", max_frames?, timeout_s?)` | the Markdown summary and the paths of `report.md`, `report.json` and `frames/`; `subtitles` as `--subtitles` above |
 | `get_frames(report_path, timestamps? \| start?, end?, count?, max_side?)` | frames as images (MCP image content), at exact times or spread over a range, up to 12 per call |
 | `get_transcript(report_path, start?, end?)` | a stretch of the transcript, suspect text marked |
 
-`analyze_video` runs the analysis in a child process. Each stage (download, audio, speech, frames, OCR, reel) is sent as a progress notification, with a heartbeat every 10 s while a stage runs. It stops with an explicit error after `timeout_s` (default 1800). Output goes to `~/.cache/watchreel/runs/<slug>-<hash>/` unless `out_dir` is given. GPU memory is released when the child process ends.
+`analyze_video` runs the analysis in a child process. Each stage (download, audio, speech, frames, OCR, reel) is sent as a progress notification, with a heartbeat every 10 s while a stage runs. It stops with an explicit error after `timeout_s` (default 1800). Without `out_dir`, output goes to `watchreel-out/<slug>-<hash>/` in the client's first root, the user's project folder, as the command line writes it in its working directory; a client that sends no roots, or a first root that is not a writable folder, gets `~/.cache/watchreel/runs/<slug>-<hash>/` instead. If the agent runs in your home folder, that is `~/watchreel-out/`. A default `watchreel-out/` gets a `.gitignore` with `*`, here and on the command line, so downloaded media stays out of git. The tool returns the paths of `report.md`, `report.json` and `frames/`. GPU memory is released when the child process ends.
 
 Relative paths (`source="clip.mp4"`, `out_dir="out"`) are resolved against the client's MCP roots when the client sends them: the source is looked up in every root, `out_dir` is taken from the first. Some hosts start the server in the plugin's folder rather than your project, so without roots a relative path that does not exist gives an error naming the server's working directory; pass an absolute path then.
 

@@ -14,7 +14,7 @@ Knowing this helps to judge a report:
 
 - **Network.** watchreel downloads media through yt-dlp from the URL you give it, and the speech and OCR models once, on first use (faster-whisper's from Hugging Face, RapidOCR's from the location RapidOCR is configured with). It sends nothing else anywhere: no telemetry, no LLM or cloud API calls.
 - **Cookies.** A cookies file is read only when you pass `--cookies` (or `cookies` in MCP), and it is never written back. yt-dlp is used through its Python API, which does not read yt-dlp config files.
-- **Files.** Output goes to `./watchreel-out/<slug>-<hash>/` or the folder you pass; the MCP server defaults to `~/.cache/watchreel/runs/`. When an output folder is reused, only watchreel's own `frame_*.jpg` files are deleted; with `--no-frames`, frames for OCR go to a temporary folder that is removed afterwards.
+- **Files.** Output goes to `./watchreel-out/<slug>-<hash>/` or the folder you pass; the MCP server uses `watchreel-out/` in the client's first root (your project folder), or `~/.cache/watchreel/runs/` when the client sends no roots or that folder is not writable. A default `watchreel-out/` gets a `.gitignore` with `*`, so downloaded media stays out of git. When an output folder is reused, only watchreel's own `frame_*.jpg` files are deleted; with `--no-frames`, frames for OCR go to a temporary folder that is removed afterwards.
 - **MCP server.** `watchreel mcp` speaks stdio only and opens no ports. Its tools read local files the client names and the reports watchreel wrote.
 
 Media files are decoded by FFmpeg, so a malicious file is as dangerous as FFmpeg on your system makes it: keep FFmpeg up to date.

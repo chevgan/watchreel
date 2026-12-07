@@ -37,7 +37,10 @@ Use the MCP tools if they are available, otherwise the command line.
 **MCP** (server `watchreel`):
 
 - `analyze_video(source, mode="full"|"reel")` returns the Markdown summary and the
-  `report.json` path. It takes from seconds to a few minutes; wait for it.
+  paths of `report.md`, `report.json` and `frames/`. It takes from seconds to a
+  few minutes; wait for it. Leave `out_dir` out: the report then goes to
+  `watchreel-out/<video>/` in the user's project folder (or the cache, if the
+  client sends no project folder). Pass `out_dir` only when the user names a folder.
 - `get_frames(report_path, timestamps=[...])` or `get_frames(report_path, start=, end=, count=)`
   returns frames as images you can see.
 - `get_transcript(report_path, start, end)` returns exact wording of a stretch.
@@ -64,6 +67,12 @@ into `--out`. If the command is missing, tell the user to install it
 (`uv tool install watchreel` or `pipx install watchreel`) instead of installing
 it yourself. If it exits with code 4 the post needs a login: ask the user for a
 cookies file; never look for one on disk.
+
+Your answer is a summary; the full transcript, on-screen text and frames stay in
+the files. End every answer that comes from a new analysis with the folder they
+are in (the folder of `report.md`), so the user can open the full report. If the
+user asks for the whole transcript, give it from `get_transcript` or `report.md`
+instead of retelling it.
 
 ## 2. Read the report
 

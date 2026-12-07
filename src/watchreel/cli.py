@@ -17,7 +17,14 @@ from pathlib import Path
 
 from .errors import AnalysisError
 from .frames import DEFAULT_MAX_FRAMES
-from .pipeline import MODES, PACKAGE, analyze, default_out_dir, package_version
+from .pipeline import (
+    MODES,
+    PACKAGE,
+    analyze,
+    default_out_dir,
+    keep_out_of_git,
+    package_version,
+)
 from .subtitles import SUBTITLES
 
 
@@ -73,6 +80,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     out_dir = Path(args.out) if args.out else default_out_dir(args.source)
+    if not args.out:
+        keep_out_of_git(out_dir.parent)
     try:
         report = analyze(
             args.source,

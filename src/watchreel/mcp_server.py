@@ -3,7 +3,7 @@
 Three tools for agents (Claude Code, Codex, Cursor, any MCP client):
 
 * ``analyze_video`` runs the full analysis and returns the Markdown summary
-  plus the path of ``report.json``;
+  plus the paths of ``report.md``, ``report.json`` and the frames;
 * ``get_frames`` returns frames as images, at given times or spread over a
   range, so the agent can look at them;
 * ``get_transcript`` returns a stretch of the transcript, suspect text marked.
@@ -36,7 +36,7 @@ from mcp.types import ListRootsResult, ToolAnnotations
 from . import media
 from .frames import DEFAULT_MAX_FRAMES
 from .markdown import ts
-from .pipeline import PACKAGE, package_version
+from .pipeline import PACKAGE, keep_out_of_git, package_version
 from .source import is_url, run_key
 
 DEFAULT_TIMEOUT_S = 1800.0
@@ -49,7 +49,9 @@ watchreel turns a video URL or file into a report: honest transcript (speech vs
 music/noise/silence, `suspect` marks text the recognizer probably invented),
 on-screen text, key frames, metadata, and with mode="reel" the hook, cuts,
 pace, captions, calls to action and loop of a short vertical video.
-Call analyze_video first; it returns a Markdown summary and the report.json path.
+Call analyze_video first; it returns a Markdown summary and the paths of
+report.md, report.json and frames. When you answer from it, end by telling the
+user the folder where the full report is saved.
 Then use get_frames to look at moments (questions about what is shown), and
 get_transcript for exact wording of a stretch. If the summary says NO SPEECH
 DETECTED, say so; never quote suspect text as something that was said. If it
@@ -73,19 +75,34 @@ def _is_relative(path: str | None) -> bool:
 
 
 def _roots_if_needed(source: str, out_dir: str | None, ctx: Context) -> ListRoots | None:
-    """Ask the client for its roots only when a relative path needs them and the client has roots.
+    """Ask the client for its roots when a path depends on them and the client has roots.
 
-    Some hosts start the server in the plugin's folder (Codex with the root
-    plugin.json), so the server's working directory is not the user's project.
+    A relative path and the default output folder (no out_dir) are taken from
+    the roots. Some hosts start the server in the plugin's folder (Codex with
+    the root plugin.json), so the server's working directory is not the
+    user's project.
     """
     caps = ctx.client_capabilities
-    if (_is_relative(source) or _is_relative(out_dir)) and caps is not None and caps.roots is not None:
+    if (_is_relative(source) or not out_dir or _is_relative(out_dir)) and caps is not None and caps.roots is not None:
         return ListRoots()
     return None
 
 
 def _root_dirs(roots: ListRootsResult | None) -> list[Path]:
     return [Path(unquote(urlparse(str(r.uri)).path)) for r in (roots.roots if roots else []) if str(r.uri).startswith("file:")]
+
+
+def _default_out(source: str, roots: list[Path]) -> Path:
+    """watchreel-out/<video> in the client's first root, as the command line does in its working directory.
+
+    watchreel-out gets a .gitignore, so the video stays out of the user's git.
+    Without roots, or when the first root is not a writable folder, a folder
+    per video in the cache.
+    """
+    if roots and roots[0].is_dir() and os.access(roots[0], os.W_OK):
+        keep_out_of_git(roots[0] / f"{PACKAGE}-out")
+        return roots[0] / f"{PACKAGE}-out" / run_key(source)
+    return _runs_dir() / run_key(source)
 
 
 def _find_local(source: str, roots: list[Path]) -> Path:
@@ -125,8 +142,10 @@ async def analyze_video(
 
     Returns the Markdown summary (transcript with speech/music labels and
     suspect flags, on-screen text, key frame list, and with mode="reel" the
-    reel facts) followed by the path of report.json for get_frames and
-    get_transcript. Takes from seconds to minutes; progress is reported.
+    reel facts) followed by the paths of report.md, report.json (for
+    get_frames and get_transcript) and the frames. Takes from seconds to
+    minutes; progress is reported. Your answer is a summary: end it with the
+    folder of report.md, where the full report is.
 
     Args:
         source: video URL or local file path. A relative path is looked up
@@ -136,9 +155,11 @@ async def analyze_video(
         mode: "reel" adds hook (first 3 s), cuts, words per minute, on-screen
             text share, word-by-word captions, ending (last 5 s), calls to
             action and loop facts. Use it for short vertical videos.
-        out_dir: where media, frames and report.json go; a relative path is
-            taken from the client's first root. Default: a folder per video
-            under ~/.cache/watchreel/runs.
+        out_dir: where media, frames and the reports go; a relative path is
+            taken from the client's first root. Default: watchreel-out/<video>
+            in the client's first root (the user's project folder), or a
+            folder per video under ~/.cache/watchreel/runs when the client
+            sends no roots or the first root is not a writable folder.
         cookies: Netscape cookies file for posts that need a login. Never
             read unless given.
         device: speech recognition and OCR device.
@@ -161,7 +182,7 @@ async def analyze_video(
         source = str(_find_local(source, dirs))
     if out_dir and _is_relative(out_dir) and dirs:
         out_dir = str(dirs[0] / out_dir)
-    out = Path(out_dir).expanduser() if out_dir else _runs_dir() / run_key(source)
+    out = Path(out_dir).expanduser() if out_dir else _default_out(source, dirs)
     cmd = [sys.executable, "-m", f"{PACKAGE}.cli", source, "--out", str(out), "--format", "md", "--mode", mode, "--device", device, "--max-frames", str(max_frames), "--subtitles", subtitles]
     if not ocr:
         cmd.append("--no-ocr")
@@ -212,7 +233,7 @@ async def analyze_video(
         meaning = EXIT_CODES.get(process.returncode, "unexpected error")
         raise ToolError(f"analysis failed ({meaning}, exit code {process.returncode}): " + " | ".join(errors))
     summary = (out / "report.md").read_text(encoding="utf-8")
-    return f"{summary}\nreport.json: {out / 'report.json'}\nframes: {out / 'frames'}\n"
+    return f"{summary}\nreport.md: {out / 'report.md'}\nreport.json: {out / 'report.json'}\nframes: {out / 'frames'}\n"
 
 
 def _load(report_path: str) -> dict:

@@ -126,6 +126,14 @@ def test_cli_writes_report_files(tmp_path, capsys):
     assert (out / "report.md").is_file()
 
 
+def test_cli_default_out_keeps_the_video_out_of_git(tmp_path, monkeypatch):
+    video = make_video(tmp_path / "mute.mp4", None, seconds=2)
+    monkeypatch.chdir(tmp_path)
+    assert main([str(video), "--no-frames", "--no-ocr", "-q"]) == 0
+    assert (tmp_path / "watchreel-out" / ".gitignore").read_text().splitlines()[-1] == "*"
+    assert len(list((tmp_path / "watchreel-out").glob("mute-*/report.json"))) == 1
+
+
 def test_cli_no_frames_still_reads_text(tmp_path, capsys):
     video = make_video(tmp_path / "mute.mp4", None, seconds=2)
     assert main([str(video), "--out", str(tmp_path / "o"), "--no-frames", "--no-ocr", "-q"]) == 0

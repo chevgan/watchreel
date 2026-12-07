@@ -47,6 +47,18 @@ def default_out_dir(source_ref: str) -> Path:
     return Path.cwd() / f"{PACKAGE}-out" / source.run_key(source_ref)
 
 
+def keep_out_of_git(folder: Path) -> None:
+    """Put a .gitignore with ``*`` into a default output folder, as .pytest_cache does.
+
+    The folder holds downloaded videos; without it they show up in the
+    user's git status and can be committed by accident.
+    """
+    folder.mkdir(parents=True, exist_ok=True)
+    ignore = folder / ".gitignore"
+    if not ignore.exists():
+        ignore.write_text("# Created by watchreel: downloaded media, frames and reports stay out of git.\n*\n", encoding="utf-8")
+
+
 def analyze(
     source_ref: str,
     *,
