@@ -7,9 +7,9 @@
 
 <p align="center"><b>Let your AI agent actually watch the video.</b></p>
 
-[![PyPI version](https://img.shields.io/pypi/v/watchreel)](https://pypi.org/project/watchreel/)
-[![Python versions](https://img.shields.io/pypi/pyversions/watchreel)](https://pypi.org/project/watchreel/)
-[![License: MIT](https://img.shields.io/pypi/l/watchreel)](LICENSE)
+[![PyPI version](https://img.shields.io/pypi/v/watchreel?style=flat)](https://pypi.org/project/watchreel/)
+[![Python versions](https://img.shields.io/pypi/pyversions/watchreel?style=flat)](https://pypi.org/project/watchreel/)
+[![License: MIT](https://img.shields.io/pypi/l/watchreel?style=flat)](LICENSE)
 [![Tests](https://github.com/chevgan/watchreel/actions/workflows/tests.yml/badge.svg)](https://github.com/chevgan/watchreel/actions/workflows/tests.yml)
 
 <!-- mcp-name: io.github.chevgan/watchreel -->
