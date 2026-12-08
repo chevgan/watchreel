@@ -12,6 +12,7 @@
 [![License: MIT](https://img.shields.io/pypi/l/watchreel?style=flat)](LICENSE)
 [![Tests](https://github.com/chevgan/watchreel/actions/workflows/tests.yml/badge.svg)](https://github.com/chevgan/watchreel/actions/workflows/tests.yml)
 [![watchreel MCP server](https://glama.ai/mcp/servers/chevgan/watchreel/badges/score.svg)](https://glama.ai/mcp/servers/chevgan/watchreel)
+[![OpenClaw plugin on ClawHub](https://img.shields.io/badge/ClawHub-OpenClaw%20plugin-blue?style=flat)](https://clawhub.ai/chevgan/plugins/watchreel)
 
 <!-- mcp-name: io.github.chevgan/watchreel -->
 
@@ -186,7 +187,7 @@ The command line, the MCP tools (`analyze_video`, `analyze_batch`, `get_frames`,
 Every integration runs the same local stdio server, `watchreel mcp`, or the skill in [`skills/watchreel/SKILL.md`](skills/watchreel/SKILL.md), which teaches an agent to run watchreel, read `report.md`, open frames when the question is about the picture, say "no speech" and never quote `suspect` text, tell the user about speech that was not transcribed, break down a reel from the facts, and make a skill from a tutorial video. Install the `watchreel` command first (`uv tool install --python 3.12 watchreel` or `pipx install --python python3.12 watchreel`). A long video takes minutes, so where a client cuts tool calls short, the snippets raise its limit to 30 minutes.
 
 <details>
-<summary><b>Plugins</b>: Claude Code, Codex, Gemini CLI, Devin (MCP server and skill together)</summary>
+<summary><b>Plugins</b>: Claude Code, Codex, Gemini CLI, Devin, OpenClaw (MCP server and skill together)</summary>
 
 **Claude Code**
 
@@ -216,6 +217,14 @@ gemini extensions install https://github.com/chevgan/watchreel
 devin plugins install chevgan/watchreel
 ```
 
+**OpenClaw** (from [ClawHub](https://clawhub.ai/chevgan/plugins/watchreel); the plugin gives a tool call 30 minutes instead of OpenClaw's default 60 s)
+
+```bash
+openclaw plugins install @chevgan/watchreel
+```
+
+OpenClaw asks twice before it installs: after its security summary of the plugin, and to accept the plugin's capabilities.
+
 </details>
 
 <details>
@@ -224,7 +233,7 @@ devin plugins install chevgan/watchreel
 ```bash
 npx skills add chevgan/watchreel                               # Claude Code, Codex, Cursor and other agents that read Agent Skills
 hermes skills install chevgan/watchreel/skills/watchreel       # Hermes Agent
-openclaw skills install skills-sh:chevgan/watchreel/watchreel  # OpenClaw, once the skill is listed on skills.sh
+openclaw skills install @chevgan/watchreel                     # OpenClaw, from ClawHub
 ```
 
 </details>

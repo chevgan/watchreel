@@ -9,6 +9,9 @@ All versions up to 0.5.2 were made on 2026-12-06 and 2026-12-07. 0.4.3 is the fi
 ### Fixed
 - In OpenClaw the plugin no longer stops an analysis after 60 seconds. OpenClaw installs the plugin as a Claude bundle and takes the MCP server from `.claude-plugin/plugin.json`. By default it stops a request to an MCP server after 60 seconds, so `analyze_video` ended with "Request timed out" on any video that takes longer to analyze. The server entry now also sets `requestTimeoutMs`, the key OpenClaw reads, to the same 30 minutes that `timeout` gives Claude Code. Checked in OpenClaw 2026.12.4 with a clip that takes about two minutes to analyze: without the key the call stopped at 60 seconds, with it the report came back.
 
+### Changed
+- README: OpenClaw now has its own line in the plugins list, `openclaw plugins install @chevgan/watchreel`, which installs the plugin (MCP server and skill) from ClawHub. The skill-only command for OpenClaw is now `openclaw skills install @chevgan/watchreel`. The old one, `skills-sh:chevgan/watchreel/watchreel`, does not find the skill. Both new commands were checked in OpenClaw 2026.12.5, the plugin command in a terminal, answering yes to its two questions.
+
 ## 0.6.0
 
 ### Added
