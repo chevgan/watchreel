@@ -247,16 +247,32 @@ def _is_cuda_failure(exc: Exception) -> bool:
     return any(k in text for k in ("cuda", "cublas", "cudnn", "out of memory"))
 
 
+def _is_mps_failure(exc: Exception) -> bool:
+    # CTranslate2's Metal errors name MPS or Metal; a model file that cannot be
+    # opened or a download that broke is not a reason to blame the GPU.
+    text = str(exc).lower()
+    return any(k in text for k in ("mps", "metal", "out of memory"))
+
+
+GPU_NAMES = {"cuda": "CUDA", "mps": "the Apple GPU (MPS)"}
+
+
 def transcribe(samples: np.ndarray, timeline: list[AudioRegion], model: str | None, device: str, warnings: list[str]) -> Result:
-    """Transcribe on `device`; on a CUDA failure retry once on CPU and say so."""
+    """Transcribe on `device`; when the GPU fails, retry once on the CPU and say so.
+
+    Only errors that name the GPU (CUDA, MPS, Metal) or memory count as a GPU failure.
+    On MPS a ValueError counts too: CTranslate2 raises some Metal errors as one.
+    The CPU gets the model asked for, or the CPU's default (WATCHREEL_MODEL included).
+    """
     try:
         return _transcribe(samples, timeline, model or default_model(device), device)
-    except RuntimeError as exc:
-        if device != "cuda" or not _is_cuda_failure(exc):
+    except (RuntimeError, ValueError) as exc:
+        gpu_failed = (device == "cuda" and isinstance(exc, RuntimeError) and _is_cuda_failure(exc)) or (device == "mps" and _is_mps_failure(exc))
+        if not gpu_failed:
             raise
         cpu_model = model or default_model("cpu")
-        warnings.append(f"CUDA failed ({str(exc).strip()[:160]}); fell back to CPU with model {cpu_model}")
-        log.warning("CUDA failed, retrying on CPU: %s", exc)
+        warnings.append(f"{GPU_NAMES[device]} failed ({str(exc).strip()[:160]}); fell back to CPU with model {cpu_model}; --device cpu skips the GPU")
+        log.warning("%s failed, retrying on CPU: %s", device, exc)
         gc.collect()
         return _transcribe(samples, timeline, cpu_model, "cpu")
 

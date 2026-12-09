@@ -123,6 +123,62 @@ def test_light_models():
     assert not is_light("large-v3-turbo") and not is_light("large-v3") and not is_light("medium")
 
 
+
+@pytest.mark.parametrize(
+    ("device", "error", "asked", "falls_back", "cpu_model"),
+    [
+        ("mps", "Metal command buffer failed", None, True, "small"),
+        ("mps", "MPS backend out of memory", "large-v3", True, "large-v3"),
+        # A broken model file is not the GPU's fault: no CPU retry, no second download.
+        ("mps", "Unable to open file 'model.bin' in model '/cache/large-v3-turbo'", None, False, None),
+        ("cuda", "CUDA failed with error out of memory", None, True, "small"),
+        # On CUDA an error that is not about the GPU is a real error, not a reason to retry.
+        ("cuda", "unsupported audio", None, False, None),
+        ("cpu", "anything", None, False, None),
+    ],
+)
+def test_a_gpu_failure_runs_speech_again_on_the_cpu(monkeypatch, device, error, asked, falls_back, cpu_model):
+    from watchreel import speech
+
+    monkeypatch.delenv("WATCHREEL_MODEL", raising=False)
+    calls = []
+
+    def fake(samples, timeline, model_name, dev):
+        calls.append((model_name, dev))
+        if dev != "cpu" or not falls_back:
+            raise RuntimeError(error)
+        return speech.Result(segments=[], language="ru", model=model_name, device=dev)
+
+    monkeypatch.setattr(speech, "_transcribe", fake)
+    warnings = []
+    if not falls_back:
+        with pytest.raises(RuntimeError):
+            speech.transcribe(None, [], asked, device, warnings)
+        assert len(calls) == 1 and warnings == []
+        return
+    result = speech.transcribe(None, [], asked, device, warnings)
+    assert calls[-1] == (cpu_model, "cpu") and result.device == "cpu" and result.model == cpu_model
+    assert len(warnings) == 1 and error in warnings[0]
+    assert warnings[0].startswith(speech.GPU_NAMES[device] + " failed") and warnings[0].endswith(f"fell back to CPU with model {cpu_model}; --device cpu skips the GPU")
+
+
+def test_an_mps_value_error_and_watchreel_model_on_the_fallback(monkeypatch):
+    from watchreel import speech
+
+    monkeypatch.setenv("WATCHREEL_MODEL", "medium")
+    calls = []
+
+    def fake(samples, timeline, model_name, dev):
+        calls.append((model_name, dev))
+        if dev == "mps":
+            raise ValueError("MPS gather received invalid indices")
+        return speech.Result(model=model_name, device=dev)
+
+    monkeypatch.setattr(speech, "_transcribe", fake)
+    warnings = []
+    assert speech.transcribe(None, [], None, "mps", warnings).device == "cpu"
+    assert calls == [("medium", "mps"), ("medium", "cpu")]
+
 def test_language_summary():
     langs, mixed = summarize_languages([("ru", 0.99), ("ru", 0.97), ("en", 0.9), ("ru", 0.98)])
     assert langs[0].code == "ru" and mixed is True

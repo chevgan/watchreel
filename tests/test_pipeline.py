@@ -123,6 +123,22 @@ def test_a_light_default_model_outside_english_suggests_a_larger_one(tmp_path, m
     if warned:
         assert hints[0].startswith("the speech was recognized with the light small model") and 'MCP: model="large-v3-turbo"' in hints[0]
         assert "for a more accurate ru transcript" in hints[0] and hints[0].endswith("on a CPU that took about twice the length of the audio in our test")
+        assert "--device cpu" not in hints[0]
+
+
+def test_after_a_gpu_failure_the_rerun_advice_skips_the_gpu(tmp_path, monkeypatch):
+    from watchreel import audio, speech
+    from watchreel.report import AudioRegion
+
+    monkeypatch.delenv("WATCHREEL_MODEL", raising=False)
+    monkeypatch.setattr(audio, "classify", lambda samples, **_: [AudioRegion(0.0, 4.0, "speech", 0.9)])
+    monkeypatch.setattr(speech, "resolve_device", lambda requested: "mps")
+    # The Apple GPU failed and speech.transcribe fell back to the CPU's light model.
+    monkeypatch.setattr(speech, "transcribe", lambda *a, **k: speech.Result(segments=[RawSegment(0.0, 4.0, "Привет всем.", -0.2, 0.05, 1.3)], language="ru", model="small", device="cpu"))
+    video = make_video(tmp_path / "talk.mp4", "sine=frequency=440:sample_rate=16000", seconds=4)
+    report = analyze(str(video), out_dir=tmp_path / "out", ocr=False, frames=False)
+    hint = next(w for w in report.warnings if "--model large-v3-turbo" in w)
+    assert "--model large-v3-turbo --device cpu" in hint and 'model="large-v3-turbo", device="cpu"' in hint
 
 
 def test_a_short_phrase_the_recognizer_left_out_is_reported(tmp_path, monkeypatch):
