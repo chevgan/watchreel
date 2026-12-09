@@ -10,11 +10,11 @@ from watchreel.errors import (
     NeedsCookies,
     SourceNotFound,
 )
-from watchreel.report import Cta, Hook, Metadata, Reel, Report, Said, SourceInfo
+from watchreel.report import Hook, Metadata, Reel, ReelWindow, Report, Said, SourceInfo
 
 
-def fake_report(url, views, *, cta=("follow",), loops=True):
-    reel = Reel(duration=30.0, hook=Hook(0.0, 3.0, speech=[Said(0.2, 2.5, "Stop scrolling!")], text=["3 tips"]), cuts_per_10s=2.5, words_per_minute=170.0, on_screen_text_share=0.8, word_captions=True, cta=[Cta(25.0, "speech", k, "follow me") for k in cta], loops=loops)
+def fake_report(url, views, *, loops=True):
+    reel = Reel(duration=30.0, hook=Hook(0.0, 3.0, speech=[Said(0.2, 2.5, "Stop scrolling!")], text=["3 tips"]), cuts_per_10s=2.5, words_per_minute=170.0, on_screen_text_share=0.8, word_captions=True, ending=ReelWindow(25.0, 30.0, speech=[Said(25.5, 28.0, "Забирай гайд, жми сюда")], text=["Забрать базу"]), loops=loops)
     return Report(source=SourceInfo(input=url, kind="url"), metadata=Metadata(url=url, title=f"Video {url[-1]}", upload_date="2026-12-01", duration=30.0, view_count=views, like_count=views // 10), has_speech=True, reel=reel)
 
 
@@ -41,11 +41,14 @@ def test_batch_rows_compare_views_with_the_median(tmp_path, three_videos):
     assert summary.median_views == 2000
     assert [r.views_vs_median for r in summary.rows] == [0.5, 2.5, 1.0]
     row = summary.rows[1]
-    assert row.hook_speech == "Stop scrolling!" and row.hook_text == "3 tips" and row.calls_to_action == ["follow"] and row.loops is True
+    assert row.hook_speech == "Stop scrolling!" and row.hook_text == "3 tips" and row.loops is True
+    # The ending, as said and shown, takes the place of a call-to-action column: the reader tells what is asked.
+    assert row.ending_speech == "Забирай гайд, жми сюда" and row.ending_text == "Забрать базу"
     # Each video gets the same files as a single run.
     assert (tmp_path / batch.source.run_key(three_videos[0]) / "report.md").is_file()
     md = summary.to_markdown()
     assert "| 2 | [Video 2](https://example.com/v/2) | 2026-12-01 | 6 | 0:30 | 5000 | 2.5 | 500 | Stop scrolling! |" in md
+    assert "| ending (speech) | ending (text) | loops |" in md and "| Забирай гайд, жми сюда | Забрать базу | yes |" in md
     assert json.loads(summary.to_json())["rows"][0]["url"] == three_videos[0]
     # The summary on disk is the same, and lists report.json paths the MCP tools accept.
     assert json.loads((tmp_path / "summary.json").read_text())["median_views"] == 2000

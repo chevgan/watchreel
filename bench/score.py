@@ -123,16 +123,6 @@ def match_cuts(truth: list[dict], detected: list[float], tolerance: float = 0.3)
     return out
 
 
-def cta_match(expected: dict, found: list[dict]) -> dict:
-    kinds = {f["kind"] for f in found}
-    words = {(f.get("code_word") or "").casefold() for f in found if f["kind"] == "code_word"}
-    want = expected.get("code_word")
-    return {
-        "expected": len(expected["kinds"]),
-        "found": sum(k in kinds for k in expected["kinds"]),
-        "code_word_ok": None if not want else want.casefold() in words,
-    }
-
 
 def language_ok(truth: dict, got: dict) -> bool:
     """Main language right; for a mixed clip also every language listed and the mix flagged."""

@@ -171,10 +171,8 @@ Facts in the report:
   many fall in each length band.
 - **On-screen text:** share of key frames with text; whether there are word-by-word captions.
 - **Ending (last 5 s):** speech and text.
-- **Calls to action:** comment / follow / subscribe / link in bio / save / share / DM,
-  in speech or on screen, with the code word if the viewer is asked to type one.
 - **Accounts, links, hashtags:** @accounts, links and #hashtags from the title,
-  description, speech and screen: where a call to action leads. Links are not opened.
+  description, speech and screen: where the video sends the viewer. Links are not opened.
 - **Loudness:** integrated loudness (LUFS), loudness range and true peak.
 - **Loop:** whether the last frame looks like the first.
 
@@ -189,9 +187,11 @@ Steps:
    usually means the pauses were cut out), whether captions are word-by-word.
 4. Follow the structure through the transcript: setup, payoff, where the promise is
    paid off (time).
-5. Read the ending and the calls to action: what the viewer is asked to do,
-   whether a code word is used (it drives comments), and where it leads (the
-   accounts and links).
+5. Find the calls to action yourself; watchreel does not list them. Read the
+   ending speech and text and the transcript before it: what the viewer is asked
+   to do, in their words and with the time, whether there is a code word to type
+   (it drives comments), and where it leads (the accounts and links). If you find
+   none, say none was found in the speech and text read, not that there is none.
 6. Note the loop: an ending that matches the opening invites rewatching.
    If the user asks about sound, quote the loudness: YouTube turns videos louder
    than about -14 LUFS down, and a true peak above -1 dBFS can clip when the
@@ -317,7 +317,7 @@ for the reel links instead.
    say the videos cannot be compared by views and do not pick hits by likes
    or by your own taste.
 2. Compare the hits with the rest, fact by fact: the hook's words and first
-   frame, cuts per 10 s, words per minute, captions, calls to action, length,
+   frame, cuts per 10 s, words per minute, captions, the ending, length,
    loop. Open the reports or frames of the hits when the difference is visual.
 3. Write **"What the hits share"** (each point with the videos and numbers it
    rests on) and **"What the rest do differently"**. Say plainly that a batch

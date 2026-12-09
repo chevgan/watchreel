@@ -7,7 +7,7 @@ Common shape (keys a tool cannot fill are left out, so the tables show "—"):
 * ``language``, ``languages``, ``mixed``;
 * ``frames``: ``[{"t", "path"}]`` images the tool hands to the agent;
 * ``ocr``: ``[(start, end, text)]``;
-* ``reel``: ``{"cuts", "cta", "loops"}``;
+* ``reel``: ``{"cuts", "loops"}``;
 * ``seconds``, ``vram_mb`` (peak over the tool's process tree, from nvidia-smi).
 """
 
@@ -133,7 +133,7 @@ class Watchreel(Tool):
             "has_speech": r["has_speech"],
             "frames": [{"t": f["t"], "path": f["path"]} for f in r["frames"]["items"]],
             "ocr": [(s["start"], s["end"], s["text"]) for s in r["ocr"]["items"]],
-            "reel": {"cuts": reel["cuts"], "cta": reel["cta"], "loops": reel["loops"]} if reel else None,
+            "reel": {"cuts": reel["cuts"], "loops": reel["loops"]} if reel else None,
         }
 
 

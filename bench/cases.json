@@ -94,18 +94,18 @@
      "shots": [{"src": "mandelbrot", "seconds": 3.0}, {"src": "life", "seconds": 2.5, "in": "cut"}, {"src": "smptehdbars", "seconds": 3.0, "in": "cut"}, {"src": "gradients", "seconds": 3.5, "in": "dissolve", "dur": 0.5},
                {"src": "cellauto", "seconds": 2.0, "in": "cut"}, {"src": "rgbtestsrc", "seconds": 3.0, "in": "dissolve", "dur": 1.0}, {"src": "orange", "seconds": 2.5, "in": "cut"}, {"src": "mandelbrot2", "seconds": 3.0, "in": "cut"},
                {"src": "teal", "seconds": 3.0, "in": "dissolve", "dur": 0.4}, {"src": "life", "seconds": 3.0, "in": "cut"}]},
-     "truth": {"loops": false, "cta": {"kinds": []}}},
+     "truth": {"loops": false}},
     {"id": "reel_cta_loop", "category": "reel", "license": "synthetic (espeak-ng voice)", "make": {"kind": "montage", "size": "720x1280",
      "shots": [{"src": "smptehdbars", "seconds": 3.0}, {"src": "mandelbrot", "seconds": 3.0, "in": "cut"}, {"src": "gradients", "seconds": 3.0, "in": "dissolve", "dur": 0.6}, {"src": "life", "seconds": 3.0, "in": "cut"},
                {"src": "orange", "seconds": 4.0, "in": "cut"}, {"src": "smptehdbars", "seconds": 4.0, "in": "cut"}],
      "text": [{"start": 15.6, "end": 18.8, "text": "Comment GUIDE below"}],
      "speech": [{"start": 15.6, "voice": "en-us", "text": "Follow for more tips like this"}]},
-     "truth": {"loops": true, "cta": {"kinds": ["code_word", "follow"], "code_word": "GUIDE"}}},
+     "truth": {"loops": true}},
     {"id": "reel_noloop", "category": "reel", "license": "synthetic (espeak-ng voice)", "make": {"kind": "montage", "size": "720x1280",
      "shots": [{"src": "gradients", "seconds": 3.0}, {"src": "cellauto", "seconds": 3.0, "in": "cut"}, {"src": "teal", "seconds": 3.0, "in": "dissolve", "dur": 0.8}, {"src": "mandelbrot", "seconds": 3.0, "in": "cut"},
                {"src": "smptehdbars", "seconds": 4.0, "in": "cut"}, {"src": "orange", "seconds": 4.0, "in": "cut"}],
      "text": [{"start": 15.4, "end": 19.2, "text": "Link in bio"}],
      "speech": [{"start": 15.4, "voice": "ru", "text": "Подписывайся, чтобы не пропустить вторую часть"}]},
-     "truth": {"loops": false, "cta": {"kinds": ["link", "subscribe"]}}}
+     "truth": {"loops": false}}
   ]
 }

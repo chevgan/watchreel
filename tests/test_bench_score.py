@@ -74,15 +74,6 @@ def test_match_cuts_with_tolerance_and_dissolve_windows():
     assert m["hard_found"] == 1
 
 
-def test_cta_kinds_match():
-    expected = {"kinds": ["code_word", "follow"], "code_word": "GUIDE"}
-    found = [{"kind": "code_word", "code_word": "GUIDE"}, {"kind": "follow"}, {"kind": "comment"}]
-    r = score.cta_match(expected, found)
-    assert r == {"expected": 2, "found": 2, "code_word_ok": True}
-    assert score.cta_match(expected, [{"kind": "code_word", "code_word": "guide"}])["code_word_ok"] is True
-    assert score.cta_match(expected, [])["found"] == 0
-
-
 def test_language_ok():
     assert score.language_ok({"language": "ru"}, {"language": "ru"})
     assert not score.language_ok({"language": "ru"}, {"language": "en"})

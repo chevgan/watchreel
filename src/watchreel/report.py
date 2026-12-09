@@ -6,7 +6,7 @@ import json
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-SCHEMA_VERSION = "0.3"
+SCHEMA_VERSION = "0.4"
 
 SPEECH_CLASSES = ("speech", "music", "noise", "silence")
 
@@ -164,16 +164,6 @@ class Mention:
 
 
 @dataclass
-class Cta:
-    t: float
-    source: str  # speech | text
-    kind: str  # comment | code_word | follow | subscribe | like | link | save | share | dm | channel
-    phrase: str
-    code_word: str | None = None
-    in_ending: bool = False
-
-
-@dataclass
 class Reel:
     """Deterministic facts about a short vertical video. No judgement of why it works."""
 
@@ -187,7 +177,6 @@ class Reel:
     on_screen_text_share: float | None = None
     caption_fragments: int = 0
     word_captions: bool = False
-    cta: list[Cta] = field(default_factory=list)
     loop_similarity: float | None = None
     loops: bool | None = None
     pauses: Pauses | None = None  # None: no audio, or no voice in it

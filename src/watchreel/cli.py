@@ -49,7 +49,7 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"the source is a profile, channel or playlist: analyze its first N videos (1 to {MAX_BATCH}; on a profile usually the newest), "
         "each into its own folder, and write summary.md and summary.json with one row per video. Mode defaults to reel",
     )
-    p.add_argument("--mode", choices=MODES, default=None, help="reel: add hook, cuts, pace, captions, CTA and loop facts for short vertical videos (default: full; reel with --batch)")
+    p.add_argument("--mode", choices=MODES, default=None, help="reel: add hook, cuts, pace, captions, ending and loop facts for short vertical videos (default: full; reel with --batch)")
     p.add_argument(
         "--transcript-only",
         action="store_true",

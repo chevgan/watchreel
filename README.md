@@ -16,7 +16,7 @@
 
 <!-- mcp-name: io.github.chevgan/watchreel -->
 
-watchreel is a local video analysis MCP server and command-line tool for AI agents: Claude Code, Codex, Gemini CLI and any MCP client. It turns a video link (YouTube, TikTok, Instagram and the other sites yt-dlp reads) or a file into a report the agent can read: what is said, what is written on screen, what the key frames show and, for reels and shorts, the hook, the cuts and the calls to action. Speech recognition (Whisper) and OCR run on your machine, with no API keys.
+watchreel is a local video analysis MCP server and command-line tool for AI agents: Claude Code, Codex, Gemini CLI and any MCP client. It turns a video link (YouTube, TikTok, Instagram and the other sites yt-dlp reads) or a file into a report the agent can read: what is said, what is written on screen, what the key frames show and, for reels and shorts, the hook, the cuts and the ending. Speech recognition (Whisper) and OCR run on your machine, with no API keys.
 
 <p align="center"><img alt="Demo. On the left, frames of a 56-second YouTube Short and a timeline with its 7 cuts. On the right, the request to watch the Short with watchreel and say why it works, and the answer, line by line: speech starts at 0.1 s with the title on the first frame, a question by 0:07, 7 cuts in 56 s (the first at 2.2 s), 135 words a minute, a short skit and then the meaning, the payoff at 0:32 to 0:43, no call to action and no loop." src="assets/demo/claude-code-short.gif" width="800"></p>
 
@@ -94,7 +94,6 @@ https://www.youtube.com/watch?v=V8bavr7_k8A
 - **Pauses in the voice:** 17 (11.5 s in all) · longest 33.9s–35.5s (1.5 s) · by length: 0.3-0.7 s: 9, 0.7-1.5 s: 7, 1.5-3 s: 1
 - **On-screen text:** on 100% of key frames · word-by-word captions: yes (5 word fragments joined)
 - **Ending (0:51–0:56):** speech: [0:50–0:54] lessons is not going to make him feel better. [0:54–0:56] And that's English in a minute. · on-screen text: … | And that's English in a Minute!
-- **Calls to action:** none found
 - **Accounts, links, hashtags:** #voalearningenglish (description) · #newswords (description) · #learnenglish (description) · … · #shorts (description)
 - **Loudness:** -23.5 LUFS integrated, range 4.5 LU, true peak -4.4 dBFS
 
@@ -126,7 +125,7 @@ Ask the agent "watch this tutorial and make a skill from it". With the watchreel
 
 ## Compare a whole account
 
-`watchreel <channel tab, TikTok profile or playlist> --batch 10` (MCP `analyze_batch`) breaks down the first 10 videos side by side: age, views against the batch median, and for reels the hook, cuts, pace, captions, calls to action and loop. Ask the agent "what do this creator's best reels have in common?" and it compares the hits with the rest from those facts, leaving out videos less than a week old. Instagram profiles do not work yet: yt-dlp cannot list them. Each video also gets its full report, and three YouTube Shorts took under a minute on a Mac.
+`watchreel <channel tab, TikTok profile or playlist> --batch 10` (MCP `analyze_batch`) breaks down the first 10 videos side by side: age, views against the batch median, and for reels the hook, cuts, pace, captions, what is said and shown in the ending (calls to action before 0.7.0), and loop. Ask the agent "what do this creator's best reels have in common?" and it compares the hits with the rest from those facts, leaving out videos less than a week old. Instagram profiles do not work yet: yt-dlp cannot list them. Each video also gets its full report, and three YouTube Shorts took under a minute on a Mac.
 
 ## Write a post from a video
 
@@ -172,7 +171,7 @@ Install watchreel for me: read https://raw.githubusercontent.com/chevgan/watchre
 | `transcript` | segments with times; where the text came from (original-language subtitles or local recognition); the language, or languages with `mixed_language` when a video switches between them; a `suspect` flag with reasons on text the recognizer probably made up; empty-text segments where speech was heard but not transcribed |
 | `ocr` | on-screen text merged into time spans, captions joined into lines |
 | `frames` | key frames saved as files, with the reason each was picked: start, scene change, brief flash, interval |
-| `reel` (`--mode reel`) | hook (when speech starts, the first cut, text on the first frame), cuts, speech pace, pauses in the voice, on-screen text share, word-by-word captions, ending, calls to action and the @accounts, links and hashtags they lead to, loudness in LUFS, loop |
+| `reel` (`--mode reel`) | hook (when speech starts, the first cut, text on the first frame), cuts, speech pace, pauses in the voice, on-screen text share, word-by-word captions, the ending (speech and text in the last 5 s), @accounts, links and hashtags, loudness in LUFS, loop. From 0.7.0 the agent reads the calls to action from the ending and the transcript; before, the report listed the ones it matched |
 | `speakers` (`--speakers`) | the voices S1, S2, ... with talk time, share and turns; each speech segment carries its voice |
 | `summary.md`, `summary.json` (`--batch`) | one row per video of a profile, channel or playlist: date, length, views and views against the median, and the reel facts |
 | `transcript.srt` | subtitles from the trusted speech, for CapCut, Premiere, DaVinci Resolve or a YouTube upload: no music, no `suspect` text, cues of up to two lines; written only when there is speech |

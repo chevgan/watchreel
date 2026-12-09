@@ -2,7 +2,7 @@
 
 A portable Hermes plugin for [watchreel](https://github.com/chevgan/watchreel). It gives the agent the watchreel MCP server and a skill that says how to use it.
 
-watchreel turns a video into a report the agent can read: the transcript, the text on screen (OCR) and key frames as image files. For reels, TikToks and Shorts it adds the hook, cuts, pace, captions and calls to action. The source is a link (YouTube, TikTok, Instagram, anything yt-dlp supports) or a local file. Speech recognition and OCR run on your machine, with no API keys.
+watchreel turns a video into a report the agent can read: the transcript, the text on screen (OCR) and key frames as image files. For reels, TikToks and Shorts it adds the hook, cuts, pace, captions and what is said and shown in the ending. The source is a link (YouTube, TikTok, Instagram, anything yt-dlp supports) or a local file. Speech recognition and OCR run on your machine, with no API keys.
 
 This folder has no code of its own, only `plugin.json`, `mcp.json` and `skills/watchreel/SKILL.md`. The server is the `watchreel` package from PyPI, pinned to 0.6.0.
 

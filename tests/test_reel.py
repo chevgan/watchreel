@@ -3,7 +3,7 @@ import subprocess
 
 import pytest
 
-from watchreel.reel import build, count_cuts, find_cta, find_mentions
+from watchreel.reel import build, count_cuts, find_mentions
 from watchreel.report import (
     Frame,
     Frames,
@@ -60,20 +60,6 @@ def test_no_speech_gives_no_pace():
     assert reel.speech_words == 0 and reel.words_per_minute is None
 
 
-def test_call_to_action_split_between_subtitle_cues_is_found():
-    # The auto-subtitle cues of a real YouTube short cut the sentence in two.
-    r = make_report(
-        duration=62.0,
-        segments=[seg(56.0, 58.0, ">> Good thing he doesn't have one. Want to"), seg(58.0, 60.0, "make videos like this? Everything I use"), seg(60.0, 64.0, "is on my Telegram. Link in bio.")],
-    )
-    cta = [(c.t, c.kind, c.phrase, c.in_ending) for c in build(r, scenes=[], loop_similarity=None).cta]
-    assert (58.0, "channel", "Everything I use is on my Telegram", True) in cta
-    assert (60.0, "link", "Link in bio", True) in cta
-    # Another real short: "залетай в" | "чёрный ящик" in two cues.
-    r = make_report(duration=113.0, segments=[seg(110.0, 112.0, "Хочешь делать такие ролики - залетай в"), seg(112.0, 115.0, "чёрный ящик.")])
-    assert [(c.kind, c.phrase) for c in build(r, scenes=[], loop_similarity=None).cta] == [("channel", "залетай в чёрный ящик")]
-
-
 def test_cuts_ignore_weak_scores_and_merge_close_ones():
     # 0.18 is a dissolve or a motion-graphics transition: still an edit.
     scenes = [(1.0, 0.9), (1.25, 0.5), (4.0, 0.12), (10.0, 0.45), (20.0, 0.18)]
@@ -102,105 +88,8 @@ def test_ending_window_and_loop():
     assert [s.text for s in reel.ending.speech] == ["Follow for part two!"]
     assert reel.ending.text == ["LINK IN BIO"]
     assert reel.loops is True and reel.loop_similarity == 0.95
-    kinds = {(c.kind, c.source) for c in reel.cta}
-    assert ("follow", "speech") in kinds and ("link", "text") in kinds
-    assert all(c.in_ending for c in reel.cta)
-
-
-@pytest.mark.parametrize(
-    ("text", "kind", "code_word"),
-    [
-        ("Comment GUIDE and I'll send it to you", "code_word", "GUIDE"),
-        ("Let me know in the comments", "comment", None),
-        ("Comment below what you think", "comment", None),
-        ("Leave a comment if this helped", "comment", None),
-        ("Drop a comment and tell me", "comment", None),
-        ("link in bio", "link", None),
-        ("Subscribe for more", "subscribe", None),
-        ("Пиши в комментариях, что думаешь", "comment", None),
-        ("Оставь коммент, если было полезно", "comment", None),
-        ("Жду вас в комментах", "comment", None),
-        ("Подписывайся!", "subscribe", None),
-        ("Напиши «ИИ» в комментариях", "code_word", "ИИ"),
-        ("Пиши кодовое слово БОТ в директ", "code_word", "БОТ"),
-        ("Пиши YouTube в комментариях, пришлю скилл", "code_word", "YouTube"),
-        ("Comment guide below and I'll DM you", "code_word", "guide"),
-        ("Ссылка в профиле", "link", None),
-        ("Сохрани, чтобы не потерять", "save", None),
-        # Endings of real reels that v0.3 missed.
-        ("Хочешь делать такие ролики - залетай в чёрный ящик.", "channel", None),
-        ("Want to make videos like this? Everything I use is on my Telegram. Link in bio.", "channel", None),
-        ("Want to make videos like this? Everything I use is on my Telegram. Link in bio.", "link", None),
-        ("Заходи в мой телеграм, там все промпты", "channel", None),
-        ("Переходи в телеграм-канал, ссылка в описании", "channel", None),
-        ("Все промпты лежат в моём телеграме", "channel", None),
-        ("Подробности в нашем закрытом канале", "channel", None),
-        ("Вступай в клуб, пока открыт набор", "channel", None),
-        ("Join my Discord for the templates", "channel", None),
-        ("Join us on Telegram", "channel", None),
-        ("All the prompts are in my newsletter", "channel", None),
-        ("Head over to my channel for part two", "channel", None),
-        ("Переходи по ссылке в профиле", "link", None),
-        ("For more information or to volunteer, please visit librivox dot org", "link", None),
-        ("Visit our website for the full recipe", "link", None),
-        ("Заходи на мой сайт", "link", None),
-        ("Подписывайся на мой канал", "subscribe", None),
-        # The ending of a real reel that 0.4.3 missed (YouTube dxyXE2eu-AA).
-        ("Because books don't teach you everything. So come and get StreetSmart.", "offer", None),
-        ("Check it out, link in bio", "offer", None),
-        ("Sign up today and get the first lesson free", "offer", None),
-        ("Записывайтесь на курс, пока есть места", "offer", None),
-        ("Забирай бесплатный гайд по нейросетям", "offer", None),
-    ],
-)
-def test_cta_phrases(text, kind, code_word):
-    found = find_cta(text)
-    assert any(k == kind and w == code_word for k, _, w in found), found
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        "We follow the data.",
-        "Это подписание договора было в 2019",
-        "The comet passed by",
-        # Instructions and plain speech that use the same verbs and nouns.
-        "Заходи в настройки телеграма и включи тёмную тему",
-        "Переходи к следующему шагу",
-        "Он вступил в партию в 1990 году",
-        "Потом заходи в браузер и открывай сайт",
-        "Я рассказывал об этом в канале на прошлой неделе",
-        "Все мы были в моём возрасте",
-        "I joined the army at eighteen",
-        "Welcome, join the club",
-        "We need to join the tables first",
-        "Everything is on the table",
-        "All the code is in my head",
-        "Go to settings and turn it off",
-        "The channel is two meters deep",
-        "We visited Paris last year and I want to visit Rome next",
-        "Visit the doctor if it hurts",
-        "I could not get it to work",
-        "Попробуй сделать то же самое в Excel",
-        "Забирай детей из школы в три",
-        "We checked the logs out of curiosity",
-        # The noun, not a request (TikTok 7714103616696667423).
-        "Who's most likely to respond to the comment section?",
-        "Hi, comment section.",
-        "I read every comment you leave",
-        "No comment on that one",
-        # Instagram's own comment screen, recorded in a reel (DfeCnF1O6U_).
-        "Комментарии",
-        "Комментариев пока нет",
-        "Он оставил комментарий под постом",
-    ],
-)
-def test_cta_ignores_plain_text(text):
-    assert find_cta(text) == []
-
-
-def test_pronoun_is_not_a_code_word():
-    assert [k for k, _, _ in find_cta("Напиши мне в директ")] == ["dm"]
+    # What the viewer is asked to do is left to the reader of the ending: no pattern list decides it.
+    assert not hasattr(reel, "cta")
 
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")

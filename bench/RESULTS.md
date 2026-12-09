@@ -85,13 +85,13 @@ Frames handed to the agent: watchreel: flashes_reel 40, flashes_long 40; mcp-vid
 
 ## Reel facts (watchreel only)
 
-Edits on a synthetic montage with known times: hard cuts matched within ±0.3 s, dissolves anywhere in their window ±0.3 s; each detected cut can explain one edit only. Calls to action and loop against the known montage. The competitors have no reel facts to compare.
+Edits on a synthetic montage with known times: hard cuts matched within ±0.3 s, dissolves anywhere in their window ±0.3 s; each detected cut can explain one edit only. Loop against the known montage. The competitors have no reel facts to compare.
 
-| clip | hard cuts found | dissolves found | false cuts | calls to action | loop |
-|---|---|---|---|---|---|
-| reel_montage | 6/6 | 1/3 | 0 | 0/0 (found: none) | ✓ (said False, truth False) |
-| reel_cta_loop | 4/4 | 1/1 | 0 | 2/2, code word ✓ (found: code_word, comment, follow) | ✓ (said True, truth True) |
-| reel_noloop | 4/4 | 0/1 | 0 | 2/2 (found: link, subscribe) | ✓ (said False, truth False) |
+| clip | hard cuts found | dissolves found | false cuts | loop |
+|---|---|---|---|---|
+| reel_montage | 6/6 | 1/3 | 0 | ✓ (said False, truth False) |
+| reel_cta_loop | 4/4 | 1/1 | 0 | ✓ (said True, truth True) |
+| reel_noloop | 4/4 | 0/1 | 0 | ✓ (said False, truth False) |
 
 ## Time and GPU memory
 

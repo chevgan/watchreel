@@ -125,11 +125,6 @@ def _reel_lines(reel: Reel) -> list[str]:
     captions = f"yes ({reel.caption_fragments} word fragments joined)" if reel.word_captions else "no"
     out.append(f"- **On-screen text:** {share} · word-by-word captions: {captions}")
     out.append(f"- **Ending ({ts(reel.ending.start)}–{ts(reel.ending.end)}):** {_window(reel.ending)}")
-    if reel.cta:
-        items = [f"[{ts(c.t)}] {c.source} {c.kind}{' ' + repr(c.code_word) if c.code_word else ''}: \"{c.phrase}\"" for c in reel.cta]
-        out.append("- **Calls to action:** " + " · ".join(items))
-    else:
-        out.append("- **Calls to action:** none found")
     if reel.mentions:
         items = [f"{m.value} ({m.source}{' ' + ts(m.t) if m.t is not None else ''})" for m in reel.mentions]
         out.append("- **Accounts, links, hashtags:** " + " · ".join(items))

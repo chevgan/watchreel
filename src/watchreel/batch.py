@@ -4,8 +4,8 @@
 site gives (on a profile, usually the newest), analyzes each one into its own
 folder, as a single run would, and writes ``summary.md`` and ``summary.json``
 with one row per video: age, views and how they compare with the median of the
-batch, and in reel mode the hook, cuts, pace, captions, calls to action and
-loop. The summary is rewritten after every video, so a run that is stopped
+batch, and in reel mode the hook, cuts, pace, captions, what is said and shown
+in the ending, and loop. The summary is rewritten after every video, so a run that is stopped
 keeps what it did. A video that fails is listed with its error; the others go on.
 """
 
@@ -51,7 +51,8 @@ class Row:
     words_per_minute: float | None = None
     on_screen_text_share: float | None = None
     word_captions: bool | None = None
-    calls_to_action: list[str] = field(default_factory=list)
+    ending_speech: str | None = None
+    ending_text: str | None = None
     loops: bool | None = None
     has_speech: bool | None = None
 
@@ -164,7 +165,8 @@ def _row(report: Report, url: str, folder: Path, today: date) -> Row:
         row.words_per_minute = reel.words_per_minute
         row.on_screen_text_share = reel.on_screen_text_share
         row.word_captions = reel.word_captions
-        row.calls_to_action = sorted({c.kind for c in reel.cta})
+        row.ending_speech = " ".join(s.text for s in reel.ending.speech) or None
+        row.ending_text = " / ".join(reel.ending.text) or None
         row.loops = reel.loops
     return row
 
@@ -245,12 +247,12 @@ def render(summary: Summary) -> str:
     reel = summary.mode == "reel"
     head = ["#", "video", "date", "age (days)", "length", "views", "x median", "likes"]
     if reel:
-        head += ["hook (speech)", "hook (text)", "cuts/10s", "wpm", "text share", "word captions", "CTA", "loops"]
+        head += ["hook (speech)", "hook (text)", "cuts/10s", "wpm", "text share", "word captions", "ending (speech)", "ending (text)", "loops"]
     lines += ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     for i, r in enumerate(summary.rows, 1):
         cells = [str(i), f"[{_cell(_short(r.title, 40))}]({r.url})", _cell(r.date), _cell(r.age_days), ts(r.duration), _cell(r.views), _cell(r.views_vs_median), _cell(r.likes)]
         if reel:
-            cells += [_cell(_short(r.hook_speech)), _cell(_short(r.hook_text)), _cell(r.cuts_per_10s), _cell(r.words_per_minute), _cell(r.on_screen_text_share), _cell(r.word_captions), _cell(r.calls_to_action), _cell(r.loops)]
+            cells += [_cell(_short(r.hook_speech)), _cell(_short(r.hook_text)), _cell(r.cuts_per_10s), _cell(r.words_per_minute), _cell(r.on_screen_text_share), _cell(r.word_captions), _cell(_short(r.ending_speech)), _cell(_short(r.ending_text)), _cell(r.loops)]
         lines.append("| " + " | ".join(cells) + " |")
     lines += ["", "## Reports", "", "Each folder also has report.md; pass report.json to get_frames and get_transcript.", ""]
     lines += [f"{i}. {r.folder}/report.json" for i, r in enumerate(summary.rows, 1)]

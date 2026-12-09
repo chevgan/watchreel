@@ -51,16 +51,18 @@ INSTRUCTIONS = """\
 watchreel turns a video URL or file into a report: honest transcript (speech vs
 music/noise/silence, `suspect` marks text the recognizer probably invented),
 on-screen text, key frames, metadata, and with mode="reel" the hook, cuts,
-pace, pauses, captions, calls to action, accounts and links, loudness and loop
-of a short vertical video. On-screen text is read on key frames only: its
+pace, pauses, captions, ending, accounts and links, loudness and loop of a
+short vertical video. watchreel does not list calls to action: read the ending
+and the transcript and say yourself what the viewer is asked to do; if you find
+nothing, say none was found, not that there is none. On-screen text is read on key frames only: its
 share is the share of key frames with text, so say how many key frames carry
 text, not that every spoken line is shown on screen. With speakers=true (podcasts, interviews) every line
 of speech is marked S1, S2, ...: these are voices, not names; name a speaker
 only when the video says who they are, and say the split can be wrong where
 two voices sound alike.
 For a profile, channel tab or playlist, analyze_batch breaks down its first
-videos side by side (age, views against the median, hook, cuts, pace, calls
-to action); compare the videos well above the median with the rest from those
+videos side by side (age, views against the median, hook, cuts, pace, what
+is said and shown in the ending); compare the videos well above the median with the rest from those
 facts, leave videos younger than 7 days out of hits and misses, say when there
 are no view counts to compare, say the batch is small, and do not claim causes.
 Call analyze_video first for one video; it returns a Markdown summary and the paths of
@@ -240,8 +242,8 @@ async def analyze_video(
             in another working directory than yours.
         mode: "reel" adds hook (first 3 s: when speech starts, first cut,
             text on the first frame), cuts, words per minute, pauses in the
-            voice, on-screen text share, word-by-word captions, ending (last
-            5 s), calls to action, @accounts, links and hashtags, loudness
+            voice, on-screen text share, word-by-word captions, ending (speech
+            and text in the last 5 s), @accounts, links and hashtags, loudness
             (LUFS) and loop facts. Use it for short vertical videos.
         out_dir: where media, frames and the reports go. Leave it out
             unless the user names a folder: the default is where the user
@@ -348,7 +350,7 @@ async def analyze_batch(
     Returns a Markdown table with one row per video: date, age in days,
     length, views and views divided by the batch median, and with mode="reel" the hook, cuts
     per 10 s, words per minute, on-screen text share, word-by-word captions,
-    calls to action and loop. Each video also gets a full report in its own
+    what is said and shown in the last 5 s, and loop. Each video also gets a full report in its own
     folder (report.json paths listed, for get_frames and get_transcript). Takes about as
     long as analyze_video on each video in turn; progress is reported.
 

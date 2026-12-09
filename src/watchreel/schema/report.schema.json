@@ -54,7 +54,7 @@
     }
   },
   "properties": {
-    "schema_version": {"const": "0.3"},
+    "schema_version": {"const": "0.4"},
     "source": {
       "type": "object",
       "required": ["input", "kind", "media_path"],
@@ -200,7 +200,7 @@
         {"type": "null"},
         {
           "type": "object",
-          "required": ["duration", "hook", "ending", "cuts", "cuts_per_10s", "speech_words", "words_per_minute", "on_screen_text_share", "caption_fragments", "word_captions", "cta", "loop_similarity", "loops", "pauses", "loudness", "mentions"],
+          "required": ["duration", "hook", "ending", "cuts", "cuts_per_10s", "speech_words", "words_per_minute", "on_screen_text_share", "caption_fragments", "word_captions", "loop_similarity", "loops", "pauses", "loudness", "mentions"],
           "additionalProperties": false,
           "properties": {
             "duration": {"type": ["number", "null"]},
@@ -224,22 +224,6 @@
             "on_screen_text_share": {"anyOf": [{"$ref": "#/$defs/prob"}, {"type": "null"}], "description": "Share of key frames that show on-screen text (null without OCR or frames)."},
             "caption_fragments": {"type": "integer", "minimum": 0, "description": "Word fragments joined into caption lines (sum of ocr.items[].parts above 1)."},
             "word_captions": {"type": "boolean", "description": "True if the video has animated word-by-word captions (5 or more joined fragments)."},
-            "cta": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "required": ["t", "source", "kind", "phrase", "code_word", "in_ending"],
-                "additionalProperties": false,
-                "properties": {
-                  "t": {"$ref": "#/$defs/seconds"},
-                  "source": {"enum": ["speech", "text"]},
-                  "kind": {"enum": ["comment", "code_word", "follow", "subscribe", "like", "link", "save", "share", "dm", "channel", "offer"]},
-                  "phrase": {"type": "string"},
-                  "code_word": {"type": ["string", "null"], "description": "The quoted or all-caps word the viewer is asked to type."},
-                  "in_ending": {"type": "boolean"}
-                }
-              }
-            },
             "loop_similarity": {"anyOf": [{"$ref": "#/$defs/prob"}, {"type": "null"}], "description": "How alike the first and last frame are (32x32 grayscale): the lower of 1 - mean absolute difference and the correlation of the two pictures."},
             "loops": {"type": ["boolean", "null"], "description": "loop_similarity >= 0.9: the last frame looks like the first."},
             "pauses": {"anyOf": [{"type": "null"}, {"type": "object", "required": ["count", "total", "longest", "by_length"], "additionalProperties": false, "properties": {"count": {"type": "integer", "minimum": 0}, "total": {"$ref": "#/$defs/seconds"}, "longest": {"anyOf": [{"$ref": "#/$defs/span"}, {"type": "null"}]}, "by_length": {"type": "object", "required": ["0.3-0.7", "0.7-1.5", "1.5-3", "3+"], "additionalProperties": false, "properties": {"0.3-0.7": {"type": "integer", "minimum": 0}, "0.7-1.5": {"type": "integer", "minimum": 0}, "1.5-3": {"type": "integer", "minimum": 0}, "3+": {"type": "integer", "minimum": 0}}, "description": "Number of pauses by length in seconds."}}}], "description": "Gaps of 0.3 s or longer in the voice (Silero VAD, 32 ms frames) between the first and the last voiced moment; music or noise under a gap does not fill it. Null without audio or without any voice in it (music only): that is not the same as no pauses."},

@@ -62,8 +62,6 @@ def score_case(case: dict, truth: dict, out: dict) -> dict:
     elif cat == "reel":
         reel = out.get("reel") or {}
         s |= score.match_cuts(truth["edits"], reel.get("cuts", []))
-        s["cta"] = score.cta_match(truth["cta"], reel.get("cta", []))
-        s["cta_found"] = sorted({c["kind"] for c in reel.get("cta", [])})
         s["loops"] = reel.get("loops")
         s["loops_ok"] = reel.get("loops") == truth["loops"]
     s["seconds"] = out.get("seconds")
@@ -222,19 +220,16 @@ def tables(scored: dict, runners) -> dict[str, list[str]]:
         for cid, c in cases:
             s = c["tools"].get("watchreel")
             if not s or s.get("error"):
-                rows.append([cid, "error", "", "", "", ""])
+                rows.append([cid, "error", "", "", ""])
                 continue
-            cta = s["cta"]
-            word = f", code word {_yn(cta['code_word_ok'])}" if cta["code_word_ok"] is not None else ""
             rows.append([
                 cid,
                 f"{s['hard_found']}/{s['hard_total']}",
                 f"{s['dissolve_found']}/{s['dissolve_total']}",
                 str(s["false"]),
-                f"{cta['found']}/{cta['expected']}{word} (found: {', '.join(s['cta_found']) or 'none'})",
                 f"{_yn(s['loops_ok'])} (said {s['loops']}, truth {c['truth']['loops']})",
             ])
-        out["reel"] = _table(["clip", "hard cuts found", "dissolves found", "false cuts", "calls to action", "loop"], rows)
+        out["reel"] = _table(["clip", "hard cuts found", "dissolves found", "false cuts", "loop"], rows)
 
     rows = []
     for r in runners:
@@ -252,7 +247,7 @@ TITLES = {
     "language": ("Non-English speech and language switches", "Character error rate of the text given as speech against the FLEURS reference (lower is better), and whether the language was right: the main language, and for mixed clips also both languages and a mixed flag. Tools that do not report a language show —."),
     "text": ("On-screen text", "Recall: share of reference lines found in the OCR output (normalized, up to 20 % of characters wrong). Garbage: share of OCR items that are neither a reference line nor a piece of one. With `--text-runs N` every tool reads each clip N times on the same files; a range is the lowest and highest of those runs."),
     "fast_events": ("Fast events", "A full-screen magenta card with text flashes for 0.08–0.5 s. *frame*: one of the images the tool hands to the agent shows it (checked on the image pixels, not on timestamps). *OCR*: the flashed text is in the tool's on-screen text at about that moment."),
-    "reel": ("Reel facts (watchreel only)", "Edits on a synthetic montage with known times: hard cuts matched within ±0.3 s, dissolves anywhere in their window ±0.3 s; each detected cut can explain one edit only. Calls to action and loop against the known montage. The competitors have no reel facts to compare."),
+    "reel": ("Reel facts (watchreel only)", "Edits on a synthetic montage with known times: hard cuts matched within ±0.3 s, dissolves anywhere in their window ±0.3 s; each detected cut can explain one edit only. Loop against the known montage. The competitors have no reel facts to compare."),
     "cost": ("Time and GPU memory", "Wall time per clip including model loading (each run is a fresh process), and the peak GPU memory of the tool's process tree from nvidia-smi."),
 }
 
