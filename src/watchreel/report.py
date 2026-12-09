@@ -115,20 +115,12 @@ class Said:
 
 
 @dataclass
-class ReelWindow:
-    """Trusted speech and on-screen text that overlap [start, end]."""
+class Hook:
+    """Facts about the opening. What is said and shown in it is in the transcript and the OCR, with times."""
 
-    start: float
-    end: float
-    speech: list[Said] = field(default_factory=list)
-    text: list[str] = field(default_factory=list)
-
-
-@dataclass
-class Hook(ReelWindow):
     first_frame: str | None = None
     first_frame_text: list[str] | None = None  # None: not measured (no OCR)
-    speech_starts: float | None = None  # start of the first trusted speech segment, inside the hook or not
+    speech_starts: float | None = None  # start of the first trusted speech segment, however late
     first_cut: float | None = None
 
 
@@ -168,8 +160,7 @@ class Reel:
     """Deterministic facts about a short vertical video. No judgement of why it works."""
 
     duration: float | None = None
-    hook: Hook = field(default_factory=lambda: Hook(0.0, 0.0))
-    ending: ReelWindow = field(default_factory=lambda: ReelWindow(0.0, 0.0))
+    hook: Hook = field(default_factory=Hook)
     cuts: list[float] = field(default_factory=list)
     cuts_per_10s: float | None = None
     speech_words: int = 0

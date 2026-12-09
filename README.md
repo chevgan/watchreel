@@ -87,13 +87,11 @@ https://www.youtube.com/watch?v=V8bavr7_k8A
 
 ## Reel
 - **Duration:** 0:56 · loops: no (first/last frame similarity 0.759)
-- **Hook (0:00–0:03):** speech: [0:00–0:02] Welcome to English in a Minute. [0:02–0:06] Dogs, like most animals, need sleep. · on-screen text: Welcome to English in a Minute! | VOA English in a Minute: | LET SLEEPING DOGS LIE · first frame: out/frames/frame_001_00000.100s.jpg
-- **Opening:** speech starts at 0.1s · first cut at 2.2s · text on the first frame: Welcome to English in a Minute! | VOA English in a Minute: | LET SLEEPING DOGS LIE
+- **Opening:** speech starts at 0.1s · first cut at 2.2s · text on the first frame: Welcome to English in a Minute! | VOA English in a Minute: | LET SLEEPING DOGS LIE · first frame: out/frames/frame_001_00000.100s.jpg
 - **Cuts:** 7 (1.25 per 10 s) at 2.2s, 11.5s, 15.8s, 18.0s, 34.8s, 47.8s, 53.2s
 - **Speech pace:** 134.6 words/min (125 words)
 - **Pauses in the voice:** 17 (11.5 s in all) · longest 33.9s–35.5s (1.5 s) · by length: 0.3-0.7 s: 9, 0.7-1.5 s: 7, 1.5-3 s: 1
 - **On-screen text:** on 100% of key frames · word-by-word captions: yes (5 word fragments joined)
-- **Ending (0:51–0:56):** speech: [0:50–0:54] lessons is not going to make him feel better. [0:54–0:56] And that's English in a minute. · on-screen text: … | And that's English in a Minute!
 - **Accounts, links, hashtags:** #voalearningenglish (description) · #newswords (description) · #learnenglish (description) · … · #shorts (description)
 - **Loudness:** -23.5 LUFS integrated, range 4.5 LU, true peak -4.4 dBFS
 
@@ -125,7 +123,7 @@ Ask the agent "watch this tutorial and make a skill from it". With the watchreel
 
 ## Compare a whole account
 
-`watchreel <channel tab, TikTok profile or playlist> --batch 10` (MCP `analyze_batch`) breaks down the first 10 videos side by side: age, views against the batch median, and for reels the hook, cuts, pace, captions, what is said and shown in the ending (calls to action before 0.7.0), and loop. Ask the agent "what do this creator's best reels have in common?" and it compares the hits with the rest from those facts, leaving out videos less than a week old. Instagram profiles do not work yet: yt-dlp cannot list them. Each video also gets its full report, and three YouTube Shorts took under a minute on a Mac.
+`watchreel <channel tab, TikTok profile or playlist> --batch 10` (MCP `analyze_batch`) breaks down the first 10 videos side by side: age, views against the batch median, and for reels what is said and shown in the first 3 s and the last 5 s, cuts, pace, captions and loop (from 0.7.0 the last 5 s replace the calls to action). Ask the agent "what do this creator's best reels have in common?" and it compares the hits with the rest from those facts, leaving out videos less than a week old. Instagram profiles do not work yet: yt-dlp cannot list them. Each video also gets its full report, and three YouTube Shorts took under a minute on a Mac.
 
 ## Write a post from a video
 
@@ -171,7 +169,7 @@ Install watchreel for me: read https://raw.githubusercontent.com/chevgan/watchre
 | `transcript` | segments with times; where the text came from (original-language subtitles or local recognition); the language, or languages with `mixed_language` when a video switches between them; a `suspect` flag with reasons on text the recognizer probably made up; empty-text segments where speech was heard but not transcribed |
 | `ocr` | on-screen text merged into time spans, captions joined into lines |
 | `frames` | key frames saved as files, with the reason each was picked: start, scene change, brief flash, interval |
-| `reel` (`--mode reel`) | hook (when speech starts, the first cut, text on the first frame), cuts, speech pace, pauses in the voice, on-screen text share, word-by-word captions, the ending (speech and text in the last 5 s), @accounts, links and hashtags, loudness in LUFS, loop. From 0.7.0 the agent reads the calls to action from the ending and the transcript; before, the report listed the ones it matched |
+| `reel` (`--mode reel`) | hook (when speech starts, the first cut, the first frame and its text), cuts, speech pace, pauses in the voice, on-screen text share, word-by-word captions, @accounts, links and hashtags, loudness in LUFS, loop. From 0.7.0 the agent reads the opening and ending words and the calls to action in the transcript and the on-screen text; before, the report quoted the first 3 s and the last 5 s and listed the calls to action it matched |
 | `speakers` (`--speakers`) | the voices S1, S2, ... with talk time, share and turns; each speech segment carries its voice |
 | `summary.md`, `summary.json` (`--batch`) | one row per video of a profile, channel or playlist: date, length, views and views against the median, and the reel facts |
 | `transcript.srt` | subtitles from the trusted speech, for CapCut, Premiere, DaVinci Resolve or a YouTube upload: no music, no `suspect` text, cues of up to two lines; written only when there is speech |

@@ -110,7 +110,7 @@ def analyze(
             language too, before local recognition. ``off``: always local
             recognition.
         mode: ``full``, or ``reel`` to add the ``reel`` section (hook, cuts,
-            pace, captions, ending, loop) for short vertical videos.
+            pace, captions, loop) for short vertical videos.
         ocr_cjk: also read Chinese and Japanese on screen, with a second
             recognizer pass (PP-OCRv5 ch, a 17 MB model downloaded on first
             use); OCR takes two to three times as long, and on videos without
@@ -290,7 +290,7 @@ def analyze(
         from . import reel as reel_mod
 
         t = time.monotonic()
-        log.info("stage reel: hook, cuts, pace, pauses, captions, ending, loop, loudness")
+        log.info("stage reel: hook, cuts, pace, pauses, captions, loop, loudness")
         # The site's duration is rounded (56 s for a 55.7 s file): the last frame is looked for in the file itself.
         end = probe["duration"] or duration
         loop = media.frame_similarity(media_path, 0.1, end - 0.25) if probe["has_video"] and end > 0.5 else None

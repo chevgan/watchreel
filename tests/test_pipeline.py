@@ -357,9 +357,9 @@ def test_cli_reel_mode(tmp_path, capsys):
     out = tmp_path / "out"
     assert main([str(video), "--out", str(out), "--mode", "reel", "--no-ocr", "--format", "md", "-q"]) == 0
     md = capsys.readouterr().out
-    assert "## Reel" in md and "Cuts:" in md and "Ending (" in md
-    # Calls to action are the reader's to find in the ending and the transcript.
-    assert "Calls to action" not in md
+    assert "## Reel" in md and "Cuts:" in md and "first frame: " in md
+    # The ending and the calls to action are the reader's to find in the transcript and the OCR.
+    assert "Calls to action" not in md and "Ending (" not in md and "Hook (" not in md
     data = json.loads((out / "report.json").read_text(encoding="utf-8"))
     jsonschema.validate(data, SCHEMA)
     reel = data["reel"]

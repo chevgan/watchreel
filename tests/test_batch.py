@@ -1,5 +1,6 @@
 import json
 from datetime import date
+from pathlib import Path
 
 import pytest
 
@@ -10,12 +11,30 @@ from watchreel.errors import (
     NeedsCookies,
     SourceNotFound,
 )
-from watchreel.report import Hook, Metadata, Reel, ReelWindow, Report, Said, SourceInfo
+from watchreel.report import (
+    Metadata,
+    Ocr,
+    OcrSpan,
+    Reel,
+    Report,
+    Segment,
+    SourceInfo,
+    Transcript,
+)
 
 
 def fake_report(url, views, *, loops=True):
-    reel = Reel(duration=30.0, hook=Hook(0.0, 3.0, speech=[Said(0.2, 2.5, "Stop scrolling!")], text=["3 tips"]), cuts_per_10s=2.5, words_per_minute=170.0, on_screen_text_share=0.8, word_captions=True, ending=ReelWindow(25.0, 30.0, speech=[Said(25.5, 28.0, "Забирай гайд, жми сюда")], text=["Забрать базу"]), loops=loops)
-    return Report(source=SourceInfo(input=url, kind="url"), metadata=Metadata(url=url, title=f"Video {url[-1]}", upload_date="2026-12-01", duration=30.0, view_count=views, like_count=views // 10), has_speech=True, reel=reel)
+    reel = Reel(duration=30.0, cuts_per_10s=2.5, words_per_minute=170.0, on_screen_text_share=0.8, word_captions=True, loops=loops)
+    segments = [Segment(0.2, 2.5, "Stop scrolling!"), Segment(3.5, 20.0, "The middle."), Segment(25.5, 28.0, "Забирай гайд, жми сюда"), Segment(28.0, 29.0, "made up", suspect=True)]
+    spans = [OcrSpan(0.0, 2.0, "3 tips", 0.9, 1), OcrSpan(10.0, 12.0, "middle text", 0.9, 1), OcrSpan(27.0, 30.0, "Забрать базу", 0.9, 1)]
+    return Report(
+        source=SourceInfo(input=url, kind="url"),
+        metadata=Metadata(url=url, title=f"Video {url[-1]}", upload_date="2026-12-01", duration=30.0, view_count=views, like_count=views // 10),
+        has_speech=True,
+        transcript=Transcript(source="whisper", segments=segments),
+        ocr=Ocr(engine="rapidocr", device="cpu", items=spans),
+        reel=reel,
+    )
 
 
 @pytest.fixture
@@ -42,7 +61,8 @@ def test_batch_rows_compare_views_with_the_median(tmp_path, three_videos):
     assert [r.views_vs_median for r in summary.rows] == [0.5, 2.5, 1.0]
     row = summary.rows[1]
     assert row.hook_speech == "Stop scrolling!" and row.hook_text == "3 tips" and row.loops is True
-    # The ending, as said and shown, takes the place of a call-to-action column: the reader tells what is asked.
+    # The opening and the ending are quoted from the transcript and the OCR (suspect speech left out),
+    # in place of a call-to-action column: the reader tells what is asked.
     assert row.ending_speech == "Забирай гайд, жми сюда" and row.ending_text == "Забрать базу"
     # Each video gets the same files as a single run.
     assert (tmp_path / batch.source.run_key(three_videos[0]) / "report.md").is_file()
@@ -213,3 +233,14 @@ def test_cli_batch_writes_the_summary(tmp_path, three_videos, capsys):
     data = json.loads((tmp_path / "o" / "summary.json").read_text())
     assert data["mode"] == "reel" and len(data["rows"]) == 2
     assert main(["https://example.com/@someone", "--batch", "0"]) == 2
+
+
+def test_quoted_seconds_take_trusted_speech_only_and_need_a_duration():
+    r = fake_report("https://example.com/v/1", 100)
+    r.transcript.segments = [Segment(0.5, 2.0, "la la", cls="music"), Segment(3.0, 4.0, "starts at the edge"), Segment(1.0, 2.5, "Hi.")]
+    r.ocr.items = [OcrSpan(3.0, 4.0, "touches the edge", 0.9, 1)]
+    row = batch._row(r, "https://example.com/v/1", Path("f"), date(2026, 12, 7))
+    assert row.hook_speech == "Hi." and row.hook_text == "touches the edge"
+    r.metadata.duration = None
+    row = batch._row(r, "https://example.com/v/1", Path("f"), date(2026, 12, 7))
+    assert row.hook_speech == "Hi." and row.ending_speech is None and row.ending_text is None

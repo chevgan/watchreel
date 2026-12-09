@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from .audio import PAUSE_MIN_S
 
 if TYPE_CHECKING:
-    from .report import Reel, ReelWindow, Report, Segment
+    from .report import Reel, Report, Segment
 
 CHUNK_S = 30.0  # merge trusted speech into lines of up to this long
 GAP_S = 2.0
@@ -92,12 +92,6 @@ def render(r: Report) -> str:
     return "\n".join(out).rstrip() + "\n"
 
 
-def _window(w: ReelWindow) -> str:
-    speech = " ".join(f"[{ts(s.start)}–{ts(s.end)}] {s.text}" for s in w.speech) or "no trusted speech"
-    text = " | ".join(w.text) or "none"
-    return f"speech: {speech} · on-screen text: {text}"
-
-
 def _reel_lines(reel: Reel) -> list[str]:
     out = []
     if reel.loops is None:
@@ -105,7 +99,6 @@ def _reel_lines(reel: Reel) -> list[str]:
     else:
         loop = f"{'yes' if reel.loops else 'no'} (first/last frame similarity {reel.loop_similarity})"
     out.append(f"- **Duration:** {ts(reel.duration)} · loops: {loop}")
-    out.append(f"- **Hook ({ts(reel.hook.start)}–{ts(reel.hook.end)}):** {_window(reel.hook)} · first frame: {reel.hook.first_frame or 'none'}")
     h = reel.hook
     starts = f"speech starts at {_sec(h.speech_starts)}" if h.speech_starts is not None else "no trusted speech"
     cut = f"first cut at {_sec(h.first_cut)}" if h.first_cut is not None else "no cuts"
@@ -113,7 +106,7 @@ def _reel_lines(reel: Reel) -> list[str]:
         first_text = "not measured (no OCR or no frames)"
     else:
         first_text = " | ".join(h.first_frame_text) or "none"
-    out.append(f"- **Opening:** {starts} · {cut} · text on the first frame: {first_text}")
+    out.append(f"- **Opening:** {starts} · {cut} · text on the first frame: {first_text} · first frame: {h.first_frame or 'none'}")
     cuts = f"{len(reel.cuts)}" + (f" ({reel.cuts_per_10s} per 10 s)" if reel.cuts_per_10s is not None else "")
     if reel.cuts:
         cuts += " at " + ", ".join(f"{c:.1f}s" for c in reel.cuts)
@@ -124,7 +117,6 @@ def _reel_lines(reel: Reel) -> list[str]:
     share = "not measured (no OCR or frames)" if reel.on_screen_text_share is None else f"on {round(reel.on_screen_text_share * 100)}% of key frames"
     captions = f"yes ({reel.caption_fragments} word fragments joined)" if reel.word_captions else "no"
     out.append(f"- **On-screen text:** {share} · word-by-word captions: {captions}")
-    out.append(f"- **Ending ({ts(reel.ending.start)}–{ts(reel.ending.end)}):** {_window(reel.ending)}")
     if reel.mentions:
         items = [f"{m.value} ({m.source}{' ' + ts(m.t) if m.t is not None else ''})" for m in reel.mentions]
         out.append("- **Accounts, links, hashtags:** " + " · ".join(items))

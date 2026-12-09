@@ -4,8 +4,8 @@
 site gives (on a profile, usually the newest), analyzes each one into its own
 folder, as a single run would, and writes ``summary.md`` and ``summary.json``
 with one row per video: age, views and how they compare with the median of the
-batch, and in reel mode the hook, cuts, pace, captions, what is said and shown
-in the ending, and loop. The summary is rewritten after every video, so a run that is stopped
+batch, and in reel mode what is said and shown in the first 3 s and the last
+5 s, cuts, pace, captions and loop. The summary is rewritten after every video, so a run that is stopped
 keeps what it did. A video that fails is listed with its error; the others go on.
 """
 
@@ -30,6 +30,10 @@ DEFAULT_BATCH = 10
 MAX_BATCH = 50
 # Views of a video younger than this are still growing; it is neither a hit nor a miss yet.
 FRESH_DAYS = 7
+# The table quotes what is said and shown in the first and last seconds of each reel,
+# so videos can be compared without opening every report; the reports keep the whole transcript.
+OPENING_S = 3.0
+ENDING_S = 5.0
 _BY_EXIT_CODE = {cls.exit_code: cls for cls in (errors.SourceNotFound, errors.NeedsCookies, errors.DownloadFailed, errors.MissingDependency, errors.ProcessingFailed)}
 
 
@@ -159,16 +163,22 @@ def _row(report: Report, url: str, folder: Path, today: date) -> Row:
         has_speech=report.has_speech,
     )
     if reel is not None:
-        row.hook_speech = " ".join(s.text for s in reel.hook.speech) or None
-        row.hook_text = " / ".join(reel.hook.text) or None
+        row.hook_speech, row.hook_text = _said_and_shown(report, 0.0, min(OPENING_S, m.duration) if m.duration else OPENING_S)
         row.cuts_per_10s = reel.cuts_per_10s
         row.words_per_minute = reel.words_per_minute
         row.on_screen_text_share = reel.on_screen_text_share
         row.word_captions = reel.word_captions
-        row.ending_speech = " ".join(s.text for s in reel.ending.speech) or None
-        row.ending_text = " / ".join(reel.ending.text) or None
+        if m.duration:
+            row.ending_speech, row.ending_text = _said_and_shown(report, max(0.0, m.duration - ENDING_S), m.duration)
         row.loops = reel.loops
     return row
+
+
+def _said_and_shown(report: Report, start: float, end: float) -> tuple[str | None, str | None]:
+    """Trusted speech and on-screen text that overlap [start, end], as table cells."""
+    said = [s.text for s in report.transcript.segments if s.cls == "speech" and not s.suspect and s.text and s.start < end and s.end > start]
+    shown = [s.text for s in report.ocr.items if s.start <= end and s.end >= start]
+    return " ".join(said) or None, " / ".join(shown) or None
 
 
 def _update_median(summary: Summary) -> None:

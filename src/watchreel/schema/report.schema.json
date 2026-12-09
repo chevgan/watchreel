@@ -35,22 +35,6 @@
         "text_confidence": {"anyOf": [{"$ref": "#/$defs/prob"}, {"type": "null"}], "description": "exp(avg_logprob) from the recognizer; null for subtitles."},
         "speaker": {"type": ["string", "null"], "pattern": "^S[1-9][0-9]*$", "description": "With --speakers: the voice whose turns cover most of the segment (an id from `speakers`). Null without --speakers, for non-speech and suspect segments, and where no turn covers the segment. A segment that spans a change of speaker goes to the one who says more of it."}
       }
-    },
-    "said": {
-      "type": "object",
-      "required": ["start", "end", "text"],
-      "additionalProperties": false,
-      "properties": {"start": {"$ref": "#/$defs/seconds"}, "end": {"$ref": "#/$defs/seconds"}, "text": {"type": "string"}}
-    },
-    "window": {
-      "type": "object",
-      "required": ["start", "end", "speech", "text"],
-      "properties": {
-        "start": {"$ref": "#/$defs/seconds"},
-        "end": {"$ref": "#/$defs/seconds"},
-        "speech": {"type": "array", "items": {"$ref": "#/$defs/said"}, "description": "Trusted (non-suspect) speech segments that overlap the window, whole segments with their own times."},
-        "text": {"type": "array", "items": {"type": "string"}, "description": "On-screen text spans that overlap the window."}
-      }
     }
   },
   "properties": {
@@ -200,23 +184,22 @@
         {"type": "null"},
         {
           "type": "object",
-          "required": ["duration", "hook", "ending", "cuts", "cuts_per_10s", "speech_words", "words_per_minute", "on_screen_text_share", "caption_fragments", "word_captions", "loop_similarity", "loops", "pauses", "loudness", "mentions"],
+          "required": ["duration", "hook", "cuts", "cuts_per_10s", "speech_words", "words_per_minute", "on_screen_text_share", "caption_fragments", "word_captions", "loop_similarity", "loops", "pauses", "loudness", "mentions"],
           "additionalProperties": false,
           "properties": {
             "duration": {"type": ["number", "null"]},
             "hook": {
-              "description": "The first 3 seconds.",
-              "allOf": [{"$ref": "#/$defs/window"}],
+              "description": "Facts about the opening. What is said and shown in the first seconds is in transcript.segments and ocr.items, with times.",
+              "type": "object",
               "required": ["first_frame", "first_frame_text", "speech_starts", "first_cut"],
               "properties": {
                 "first_frame": {"type": ["string", "null"], "description": "Path of the opening key frame."},
                 "first_frame_text": {"type": ["array", "null"], "items": {"type": "string"}, "description": "On-screen text spans visible on the opening key frame; null without OCR."},
-                "speech_starts": {"anyOf": [{"$ref": "#/$defs/seconds"}, {"type": "null"}], "description": "Start of the first trusted speech segment, inside the hook or later; null without trusted speech."},
+                "speech_starts": {"anyOf": [{"$ref": "#/$defs/seconds"}, {"type": "null"}], "description": "Start of the first trusted speech segment, however late; null without trusted speech."},
                 "first_cut": {"anyOf": [{"$ref": "#/$defs/seconds"}, {"type": "null"}], "description": "Time of the first cut (cuts[0]); null without cuts."}
               },
-              "unevaluatedProperties": false
+              "additionalProperties": false
             },
-            "ending": {"description": "The last 5 seconds.", "allOf": [{"$ref": "#/$defs/window"}], "unevaluatedProperties": false},
             "cuts": {"type": "array", "items": {"$ref": "#/$defs/seconds"}, "description": "Times of edits (hard cuts and short dissolves): ffmpeg scene score >= 0.15 on frames compared at 4 fps, scores within 0.5 s merged. Slow dissolves can be missed."},
             "cuts_per_10s": {"type": ["number", "null"]},
             "speech_words": {"type": "integer", "minimum": 0, "description": "Words in trusted speech segments."},

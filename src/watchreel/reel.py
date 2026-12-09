@@ -1,11 +1,12 @@
 """Reel mode: deterministic facts about a short vertical video.
 
-Only measurements and pattern matches: the hook window, cuts, speech pace,
-how much of the time there is text on screen, word-by-word captions, the
-ending, the @accounts, links and hashtags, and whether the video loops. What
-the viewer is asked to do, and why a reel works, is for the reader (an agent
-with the watchreel skill) to tell from the ending and the transcript; nothing
-here calls a model.
+Only measurements and pattern matches: how the video opens (when speech
+starts, the first cut, text on the first frame), cuts, speech pace, how much
+of the time there is text on screen, word-by-word captions, the @accounts,
+links and hashtags, pauses, loudness and whether the video loops. What is said
+and shown at any moment is in the transcript and the OCR; what the viewer is
+asked to do, and why a reel works, is for the reader (an agent with the
+watchreel skill) to tell from them. Nothing here calls a model.
 """
 
 from __future__ import annotations
@@ -18,14 +19,11 @@ from .report import (
     Mention,
     Pauses,
     Reel,
-    ReelWindow,
     Report,
     Said,
     Span,
 )
 
-HOOK_S = 3.0
-ENDING_S = 5.0
 CUT_MIN_SCORE = 0.15  # ffmpeg scene score (frames compared at 4 fps) that counts as an edit; dissolves score 0.15-0.25
 CUT_MERGE_S = 0.5  # scores this close together are one cut (a fast pan scores on several frames)
 WORD_CAPTION_MIN_FRAGMENTS = 5
@@ -116,31 +114,18 @@ def build(
     said = [Said(s.start, s.end, s.text) for s in report.transcript.segments if s.cls == "speech" and not s.suspect and s.text]
     spans = report.ocr.items
 
-    def window(cls, start: float, end: float, **kw):
-        return cls(
-            start=round(start, 2),
-            end=round(end, 2),
-            speech=[s for s in said if s.start < end and s.end > start],
-            text=[s.text for s in spans if s.start <= end and s.end >= start],
-            **kw,
-        )
-
     frames = report.frames.items
     first = next((f for f in frames if f.reason == "start"), frames[0] if frames else None)
     cuts = count_cuts(scenes)
     first_text = None
     if first and report.ocr.engine:
         first_text = [s.text for s in spans if s.start <= first.t + 0.01 <= s.end + 0.02]
-    hook = window(
-        Hook,
-        0.0,
-        min(HOOK_S, duration) if duration else HOOK_S,
+    hook = Hook(
         first_frame=first.path if first else None,
         first_frame_text=first_text,
         speech_starts=said[0].start if said else None,
         first_cut=cuts[0] if cuts else None,
     )
-    ending = window(ReelWindow, max(0.0, duration - ENDING_S), duration)
 
     words = sum(len(s.text.split()) for s in said)
     talk_s = said[-1].end - said[0].start if said else 0.0
@@ -154,7 +139,6 @@ def build(
     return Reel(
         duration=report.metadata.duration,
         hook=hook,
-        ending=ending,
         cuts=cuts,
         cuts_per_10s=round(len(cuts) / duration * 10, 2) if duration else None,
         speech_words=words,

@@ -149,14 +149,14 @@ explanation is yours, and every point in it must rest on a fact with a time.
 
 Facts in the report:
 
-- **Hook (0-3 s):** speech and on-screen text in the first 3 seconds, and the first frame.
-- **Opening:** when speech starts, when the first cut comes, the text on the first frame.
+- **Opening:** when speech starts, when the first cut comes, the first frame and its text.
+  What is said and shown in the first seconds is in the transcript and the
+  on-screen text, which have times; the report does not copy it out.
 - **Cuts:** times of hard cuts and cuts per 10 s.
 - **Speech pace:** words per minute over the talking time.
 - **Pauses in the voice:** how many gaps of 0.3 s or more, the longest, and how
   many fall in each length band.
 - **On-screen text:** share of key frames with text; whether there are word-by-word captions.
-- **Ending (last 5 s):** speech and text.
 - **Accounts, links, hashtags:** @accounts, links and #hashtags from the title,
   description, speech and screen: where the video sends the viewer. Links are not opened.
 - **Loudness:** integrated loudness (LUFS), loudness range and true peak.
@@ -167,14 +167,16 @@ Steps:
 1. Open the first frame (and one or two frames in the first 3 s). Describe what
    a viewer sees and hears in the first second: a face, text, motion, a question,
    a bold claim. That is the hook.
-2. Read the hook speech and text word for word. Note the promise or tension it sets up.
+2. Read what is said and shown in the first 3 s word for word, from the transcript
+   and the on-screen text. Note the promise or tension it sets up.
 3. Read pace: cuts per 10 s (above ~2 is fast for a talking video), words per minute
    (about 150 is conversational, 180+ is fast), pauses (none of 0.3 s or more
    usually means the pauses were cut out), whether captions are word-by-word.
 4. Follow the structure through the transcript: setup, payoff, where the promise is
    paid off (time).
 5. Find the calls to action yourself; watchreel does not list them. Read the
-   ending speech and text and the transcript before it: what the viewer is asked
+   last seconds of the transcript and the on-screen text, and what comes before
+   them: what the viewer is asked
    to do, in their words and with the time, whether there is a code word to type
    (it drives comments), and where it leads (the accounts and links). If you find
    none, say none was found in the speech and text read, not that there is none.

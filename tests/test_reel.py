@@ -35,22 +35,22 @@ def span(start, end, text, parts=1):
     return OcrSpan(start=start, end=end, text=text, confidence=0.9, frames=1, parts=parts)
 
 
-def test_hook_window_has_opening_speech_text_and_first_frame():
+def test_hook_has_the_first_frame_and_no_copy_of_the_transcript():
     r = make_report(
-        segments=[seg(0.2, 2.5, "Stop scrolling."), seg(2.8, 6.0, "Here is why."), seg(7.0, 9.0, "Later.")],
-        spans=[span(0.1, 2.0, "3 MISTAKES"), span(5.0, 6.0, "later text")],
+        segments=[seg(0.2, 2.5, "Stop scrolling."), seg(2.8, 6.0, "Here is why.")],
+        spans=[span(0.1, 2.0, "3 MISTAKES")],
         frame_times=[0.1, 1.0, 5.0],
     )
     reel = build(r, scenes=[], loop_similarity=None)
-    assert [s.text for s in reel.hook.speech] == ["Stop scrolling.", "Here is why."]
-    assert reel.hook.text == ["3 MISTAKES"]
     assert reel.hook.first_frame == "f/frame_000.jpg"
+    # What is said and shown in the first and last seconds is read from the transcript and the OCR.
+    assert set(vars(reel.hook)) == {"first_frame", "first_frame_text", "speech_starts", "first_cut"}
 
 
-def test_suspect_speech_is_left_out_of_windows_and_pace():
+def test_suspect_speech_is_left_out_of_speech_start_and_pace():
     r = make_report(segments=[seg(0.0, 2.0, "Thank you.", suspect=True, suspect_reasons=["non_speech_audio"]), seg(10.0, 40.0, " ".join(["word"] * 75))], duration=40.0)
     reel = build(r, scenes=[], loop_similarity=None)
-    assert reel.hook.speech == []
+    assert reel.hook.speech_starts == 10.0
     assert reel.speech_words == 75
     assert reel.words_per_minute == 150.0
 
@@ -81,15 +81,12 @@ def test_text_share_and_word_captions():
     assert reel.word_captions is True
 
 
-def test_ending_window_and_loop():
+def test_loop_and_no_ending_or_calls_to_action():
     r = make_report(duration=30.0, segments=[seg(20.0, 24.0, "middle"), seg(26.0, 29.5, "Follow for part two!")], spans=[span(27.0, 29.0, "LINK IN BIO")])
     reel = build(r, scenes=[], loop_similarity=0.95)
-    assert (reel.ending.start, reel.ending.end) == (25.0, 30.0)
-    assert [s.text for s in reel.ending.speech] == ["Follow for part two!"]
-    assert reel.ending.text == ["LINK IN BIO"]
     assert reel.loops is True and reel.loop_similarity == 0.95
-    # What the viewer is asked to do is left to the reader of the ending: no pattern list decides it.
-    assert not hasattr(reel, "cta")
+    # The ending and what the viewer is asked to do are the reader's to find in the transcript and the OCR.
+    assert not hasattr(reel, "ending") and not hasattr(reel, "cta")
 
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
