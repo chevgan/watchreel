@@ -6,6 +6,13 @@ All versions up to 0.5.2 were made on 2026-12-06 and 2026-12-07. 0.4.3 is the fi
 
 ## Unreleased
 
+### Added
+- The speech model can be chosen through the MCP server: `analyze_video` and `analyze_batch` take `model`, as the command line takes `--model`. The `WATCHREEL_MODEL` environment variable sets the model for every run, the MCP server's included, so it can go into the `env` of a client's server config. Before, an agent had no way to ask for a larger model, and on an Apple GPU every video without suitable platform subtitles was transcribed with `small`.
+- A warning when a light model (`tiny`, `base`, `small`) was picked for you and the speech is not English. It names the larger model and how to run it (`--model large-v3-turbo`, MCP `model="large-v3-turbo"`). It is not given when you chose the model yourself. The server instructions and the skill tell the agent to run again with that model when the user needs exact words.
+
+### Changed
+- On an Apple GPU (Apple Silicon with CTranslate2's Metal backend) the default speech model is `large-v3-turbo` instead of `small`. On a 1:51 Russian voiceover on an M5 Pro it took 41 s on the GPU against 16 s for `small` (model loading not counted) and got far more words right: `small` wrote «питью» for «пятью», «гадятся» for «годятся» and «под ними выше» for «подними выше». The first run downloads 1.6 GB instead of 0.5 GB. The CPU keeps `small`: there `large-v3-turbo` took 236 s on the same clip, twice its length. A CUDA GPU keeps `large-v3`.
+
 ### Fixed
 - In OpenClaw the plugin no longer stops an analysis after 60 seconds. OpenClaw installs the plugin as a Claude bundle and takes the MCP server from `.claude-plugin/plugin.json`. By default it stops a request to an MCP server after 60 seconds, so `analyze_video` ended with "Request timed out" on any video that takes longer to analyze. The server entry now also sets `requestTimeoutMs`, the key OpenClaw reads, to the same 30 minutes that `timeout` gives Claude Code. Checked in OpenClaw 2026.12.4 with a clip that takes about two minutes to analyze: without the key the call stopped at 60 seconds, with it the report came back.
 

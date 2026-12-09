@@ -328,6 +328,29 @@ async def test_stdio_subprocess_serves_frames_as_images(report_path):
     assert any(isinstance(c, ImageContent) for c in result.content)
 
 
+@pytest.mark.parametrize(("tool", "report"), [("analyze_video", "report.md"), ("analyze_batch", "summary.md")])
+@pytest.mark.parametrize("model", ["large-v3-turbo", None])
+async def test_analysis_tools_pass_the_model_on(tmp_path, monkeypatch, tool, report, model):
+    from watchreel import mcp_server
+
+    seen = []
+
+    async def run_cli(cmd, ctx, timeout_s, hint=""):
+        seen.append(cmd)
+        (tmp_path / report).write_text("# report\n", encoding="utf-8")
+
+    monkeypatch.setattr(mcp_server, "_run_cli", run_cli)
+    args = {"source": "https://example.com/v", "out_dir": str(tmp_path)} | ({"model": model} if model else {})
+    async with Client(server) as client:
+        result = await client.call_tool(tool, args)
+    assert not result.is_error
+    (cmd,) = seen
+    if model:
+        assert cmd[cmd.index("--model") + 1] == model
+    else:
+        assert "--model" not in cmd
+
+
 async def test_analyze_batch_rejects_a_limit_out_of_range(tmp_path):
     async with Client(server) as client:
         result = await client.call_tool("analyze_batch", {"source": "https://example.com/list", "limit": 0, "out_dir": str(tmp_path)})

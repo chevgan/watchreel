@@ -53,6 +53,13 @@ automatic captions before local recognition: faster, but their quality is not
 checked and they assume one language. `off` (or `--no-subtitles`) always
 transcribes locally. Keep the default unless the user asks otherwise.
 
+The speech model (`--model`, MCP `model`, watchreel 0.7.0 or newer): leave it
+out; the default depends on the device (large-v3 on a CUDA GPU, large-v3-turbo
+on an Apple GPU, small on the CPU). If the report warns that a light model was used outside English and
+the user needs exact words (quotes, subtitles, a post, a skill from the video),
+run again with the model the warning names and say it takes longer. Pass
+`small` only when the user wants speed more than exact words.
+
 It prints the Markdown report and writes `report.md`, `report.json`, `frames/`
 and, when there is speech, `transcript.srt` (subtitles) into `--out`. If the
 user wants subtitles, give them that file's path; do not write subtitles yourself. If the command is missing, tell the user to install it

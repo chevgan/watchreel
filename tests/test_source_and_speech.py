@@ -21,7 +21,10 @@ from watchreel.source import (
     slug_for,
 )
 from watchreel.speech import (
+    DEFAULT_MODELS,
+    default_model,
     fill_holes,
+    is_light,
     language_runs,
     phrase_pieces,
     resolve_device,
@@ -104,6 +107,20 @@ def test_device_choice():
         resolve_device("mps", cuda_count=0, mps=False)
     with pytest.raises(MissingDependency):
         resolve_device("cuda", cuda_count=0)
+
+
+def test_watchreel_model_overrides_the_default_model(monkeypatch):
+    monkeypatch.delenv("WATCHREEL_MODEL", raising=False)
+    assert [default_model(d) for d in ("cuda", "mps", "cpu")] == ["large-v3", "large-v3-turbo", "small"]
+    monkeypatch.setenv("WATCHREEL_MODEL", "medium")
+    assert [default_model(d) for d in DEFAULT_MODELS] == ["medium"] * len(DEFAULT_MODELS)
+    monkeypatch.setenv("WATCHREEL_MODEL", "  ")
+    assert default_model("cuda") == "large-v3"
+
+
+def test_light_models():
+    assert is_light("small") and is_light("base.en") and is_light("tiny")
+    assert not is_light("large-v3-turbo") and not is_light("large-v3") and not is_light("medium")
 
 
 def test_language_summary():

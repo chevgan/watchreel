@@ -184,3 +184,12 @@ def test_doctor_does_not_open_a_network_connection(monkeypatch):
     assert calls == []
     assert {c.name for c in checks} >= {"ffmpeg", "ffprobe", "yt-dlp", "disk", "watchreel command"}
     assert all(c.status in (OK, NOTE, WARN, FAIL) for c in checks)
+
+
+def test_speech_device_names_the_model_set_in_the_environment(monkeypatch):
+    monkeypatch.setenv("WATCHREEL_MODEL", "medium")
+    check, model = doctor.check_speech_device()
+    assert model == "medium" and check.detail.endswith("model medium (from WATCHREEL_MODEL)")
+    monkeypatch.delenv("WATCHREEL_MODEL")
+    check, model = doctor.check_speech_device()
+    assert "WATCHREEL_MODEL" not in check.detail

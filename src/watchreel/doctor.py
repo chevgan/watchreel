@@ -41,7 +41,7 @@ LIBRARIES = (
     ("yt-dlp", "yt_dlp", "downloads"),
     ("mcp", "mcp", "the MCP server"),
 )
-MODEL_SIZES = {"small": "0.5 GB", "large-v3": "3 GB"}
+MODEL_SIZES = {"small": "0.5 GB", "large-v3-turbo": "1.6 GB", "large-v3": "3 GB"}
 YT_DLP_OLD_DAYS = 120  # sites change their pages: an old yt-dlp stops downloading from them
 LOW_DISK_GB = 4.0  # the largest speech model is about 3 GB
 OCR_MODELS = 3  # text detection, text direction and one recognition model
@@ -121,12 +121,13 @@ def check_library(dist: str, module: str, used_for: str, load: Callable = import
 
 def check_speech_device() -> tuple[Check, str | None]:
     """The device and model a run with ``--device auto`` picks. Returns the model name too."""
-    from .speech import default_model, resolve_device
+    from .speech import MODEL_ENV, default_model, env_model, resolve_device
 
     device = resolve_device("auto")
     model = default_model(device)
     names = {"cuda": "a CUDA GPU", "mps": "the Apple GPU (mps)", "cpu": "the CPU"}
-    return Check("speech device", OK, f"{names[device]}, model {model}"), model
+    source = f" (from {MODEL_ENV})" if env_model() else ""
+    return Check("speech device", OK, f"{names[device]}, model {model}{source}"), model
 
 
 def speech_model_cached(model: str) -> bool:

@@ -98,7 +98,8 @@ def analyze(
             MPS, else the CPU), ``cuda``, ``mps`` or ``cpu``. Speech
             recognition fails on ``cuda`` without a GPU; OCR then quietly
             uses the CPU.
-        model: faster-whisper model name or path. Default depends on device.
+        model: faster-whisper model name or path. Default: the
+            ``WATCHREEL_MODEL`` environment variable, else one per device.
         ocr: read on-screen text from key frames.
         frames: keep key frames as files in the report.
         max_frames: frame budget.
@@ -205,6 +206,15 @@ def analyze(
                 segments=assess_all(result.segments, timeline, from_asr=True),
             )
             phrases = result.phrases
+            # A light model picked for the user, not by them: say what a larger one would give.
+            other = [x.code for x in result.languages if x.code != "en"] or [x for x in (result.language,) if x not in (None, "en")]
+            if not model and speech.env_model() is None and speech.is_light(result.model) and other:
+                cost = "on a CPU that took about twice the length of the audio in our test" if result.device == "cpu" else "that takes longer"
+                warnings.append(
+                    f"the speech was recognized with the light {result.model} model, which gets more words wrong than larger models outside English; "
+                    f"for a more accurate {', '.join(other)} transcript run again with --model {speech.QUALITY_MODEL} "
+                    f"(MCP: model=\"{speech.QUALITY_MODEL}\"); {cost}"
+                )
     timings["speech"] = _since(t)
     # Speech nobody transcribed is said out loud, never left as a silent hole.
     transcript.segments, lost = mark_untranscribed(transcript.segments, timeline, phrases)

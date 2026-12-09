@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import gc
 import logging
+import os
 import platform
 import sys
 from collections.abc import Callable
@@ -33,7 +34,14 @@ from .segments import UNTRANSCRIBED_PHRASE_MIN_S, RawSegment, untranscribed_phra
 
 log = logging.getLogger(__name__)
 
-DEFAULT_MODELS = {"cuda": "large-v3", "mps": "small", "cpu": "small"}
+# The default model of each device. On a 1:51 Russian
+# voiceover on an M5 Pro, large-v3-turbo took 41 s on the Apple GPU (small: 16 s,
+# with many more wrong words) and 236 s on the CPU, twice the length of the audio,
+# so the CPU keeps small and the report suggests the larger model outside English.
+DEFAULT_MODELS = {"cuda": "large-v3", "mps": "large-v3-turbo", "cpu": "small"}
+MODEL_ENV = "WATCHREEL_MODEL"
+LIGHT_MODELS = ("tiny", "base", "small")
+QUALITY_MODEL = "large-v3-turbo"  # what to suggest when a light model was used outside English
 # On Apple GPUs (MPS) CTranslate2 turns int8 requests into float16 anyway.
 COMPUTE_TYPES = {"cuda": "float16", "mps": "float16", "cpu": "int8"}
 DETECT_WINDOW_S = 30.0
@@ -93,8 +101,19 @@ def resolve_device(requested: str = "auto", cuda_count: int | None = None, mps: 
     return "mps" if (mps_available() if mps is None else mps) else "cpu"
 
 
+def env_model() -> str | None:
+    """The model named in WATCHREEL_MODEL, if any. A child process (the MCP server's analysis) inherits it."""
+    return os.environ.get(MODEL_ENV, "").strip() or None
+
+
 def default_model(device: str) -> str:
-    return DEFAULT_MODELS[device]
+    """The model a run uses when none is passed: WATCHREEL_MODEL, else the device's default."""
+    return env_model() or DEFAULT_MODELS[device]
+
+
+def is_light(model: str) -> bool:
+    """True for the light models (tiny, base, small), which make many more mistakes outside English."""
+    return model.removesuffix(".en") in LIGHT_MODELS
 
 
 def summarize_languages(detections: list[tuple[str, float]]) -> tuple[list[Language], bool]:

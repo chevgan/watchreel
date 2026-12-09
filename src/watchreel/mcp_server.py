@@ -67,8 +67,10 @@ Call analyze_video first for one video; it returns a Markdown summary and the pa
 report.md, report.json and frames, and of transcript.srt (subtitles) when there
 is speech. When you answer from it, end by telling the user the folder where
 the full report is saved; if they want subtitles, give them the .srt path.
-Then use get_frames to look at moments (questions about what is shown), and
-get_transcript for exact wording of a stretch. If the summary says NO SPEECH
+If a warning says a light speech model was used outside English and the user
+needs exact words (quotes, subtitles, a post), run analyze_video again with the
+model the warning names. Then use get_frames to look at moments (questions
+about what is shown), and get_transcript for exact wording of a stretch. If the summary says NO SPEECH
 DETECTED, say so; never quote suspect text as something that was said. If it
 marks speech as "(speech, not transcribed)", tell the user that part was not
 transcribed, with the times; do not guess what was said there. If a warning
@@ -212,6 +214,7 @@ async def analyze_video(
     out_dir: str | None = None,
     cookies: str | None = None,
     device: Literal["auto", "cuda", "mps", "cpu"] = "auto",
+    model: str | None = None,
     ocr: bool = True,
     ocr_cjk: bool = False,
     transcript_only: bool = False,
@@ -250,6 +253,15 @@ async def analyze_video(
         cookies: Netscape cookies file for posts that need a login. Never
             read unless given.
         device: speech recognition and OCR device.
+        model: the faster-whisper speech model, such as "small",
+            "large-v3-turbo" or "large-v3". Leave it out: the default is the
+            server's WATCHREEL_MODEL environment variable when it is set,
+            else large-v3 on a CUDA GPU, large-v3-turbo on an Apple GPU and
+            small on the CPU. Pass a larger model when a warning in the
+            report suggests one or the user finds the transcript wrong; pass
+            "small" when speed matters more than exact words. A model is
+            downloaded on first use (small 0.5 GB, large-v3-turbo 1.6 GB,
+            large-v3 3 GB).
         ocr: read on-screen text.
         ocr_cjk: also read Chinese and Japanese on screen (a second OCR
             pass: OCR takes two to three times as long). Use it only when the
@@ -296,6 +308,8 @@ async def analyze_video(
         cmd += ["--num-speakers", str(num_speakers)]
     elif speakers:
         cmd.append("--speakers")
+    if model and model.strip():
+        cmd += ["--model", model.strip()]
     if cookies:
         cmd += ["--cookies", str(Path(cookies).expanduser())]
 
@@ -325,6 +339,7 @@ async def analyze_batch(
     out_dir: str | None = None,
     cookies: str | None = None,
     device: Literal["auto", "cuda", "mps", "cpu"] = "auto",
+    model: str | None = None,
     subtitles: Literal["manual", "any", "off"] = "manual",
     timeout_s: float = DEFAULT_TIMEOUT_S,
 ) -> str:
@@ -349,6 +364,7 @@ async def analyze_batch(
             analyze_video.
         cookies: Netscape cookies file, for lists that need a login.
         device: speech recognition and OCR device.
+        model: as for analyze_video.
         subtitles: as for analyze_video.
         timeout_s: stop after this many seconds for the whole batch; the
             videos done by then stay in summary.md.
@@ -360,6 +376,8 @@ async def analyze_batch(
         out_dir = str(dirs[0] / out_dir)
     out = Path(out_dir).expanduser() if out_dir else _default_out(source, dirs)
     cmd = [sys.executable, "-m", f"{PACKAGE}.cli", source, "--batch", str(limit), "--out", str(out), "--format", "md", "--mode", mode, "--device", device, "--subtitles", subtitles]
+    if model and model.strip():
+        cmd += ["--model", model.strip()]
     if cookies:
         cmd += ["--cookies", str(Path(cookies).expanduser())]
     hint = f"The videos done so far are in {out / 'summary.md'}. Pass a larger timeout_s or a smaller limit."
