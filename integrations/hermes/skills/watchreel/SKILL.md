@@ -164,6 +164,9 @@ Facts in the report:
 - **Pauses in the voice:** how many gaps of 0.3 s or more, the longest, and how
   many fall in each length band.
 - **On-screen text:** share of key frames with text; whether there are word-by-word captions.
+  "Not measured" (from 0.7.0) means the key frames could not tell, often because
+  they are more than 2 s apart: look at a few frames during speech with
+  `get_frames` before you say anything about captions.
 - **Accounts, links, hashtags:** @accounts, links and #hashtags from the title,
   description, speech and screen: where the video sends the viewer. Links are not opened.
 - **Loudness:** integrated loudness (LUFS), loudness range and true peak.

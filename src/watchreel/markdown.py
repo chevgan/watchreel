@@ -71,7 +71,7 @@ def render(r: Report) -> str:
 
     lines = _transcript_lines(r)
     if r.reel:
-        out += ["", "## Reel"] + _reel_lines(r.reel, tr.language)
+        out += ["", "## Reel"] + _reel_lines(r, r.reel)
     if lines:
         out += ["", "## Transcript"] + lines
 
@@ -92,9 +92,10 @@ def render(r: Report) -> str:
     return "\n".join(out).rstrip() + "\n"
 
 
-def _reel_lines(reel: Reel, language: str | None = None) -> list[str]:
+def _reel_lines(r: Report, reel: Reel) -> list[str]:
     from .reel import written_without_spaces
 
+    language = r.transcript.language
     out = []
     if reel.loops is None:
         loop = "unknown"
@@ -124,7 +125,12 @@ def _reel_lines(reel: Reel, language: str | None = None) -> list[str]:
     out.append(f"- **Speech pace:** {pace}")
     out.append(f"- **Pauses in the voice:** {_pauses(reel)}")
     share = "not measured (no OCR or frames)" if reel.on_screen_text_share is None else f"on {round(reel.on_screen_text_share * 100)}% of key frames"
-    captions = f"yes ({reel.caption_fragments} word fragments joined)" if reel.word_captions else "no"
+    if reel.word_captions:
+        captions = f"yes ({reel.caption_fragments} word fragments joined)"
+    elif reel.word_captions is False:
+        captions = "no"
+    else:
+        captions = f"not measured ({_why_captions_unmeasured(r)})"
     out.append(f"- **On-screen text:** {share} · word-by-word captions: {captions}")
     if reel.mentions:
         items = [f"{m.value} ({m.source}{' ' + ts(m.t) if m.t is not None else ''})" for m in reel.mentions]
@@ -133,6 +139,20 @@ def _reel_lines(reel: Reel, language: str | None = None) -> list[str]:
         out.append("- **Accounts, links, hashtags:** none found")
     out.append(f"- **Loudness:** {_loudness(reel)}")
     return out
+
+
+def _why_captions_unmeasured(r: Report) -> str:
+    from .ocr import CAPTION_GAP_S
+    from .reel import frame_gap_in_speech
+
+    if not r.ocr.engine or not r.frames.items:
+        return "no OCR or no frames"
+    if r.reel and r.reel.hook.speech_starts is None:
+        return "no trusted speech to match captions with"
+    gap = frame_gap_in_speech(r)
+    if gap is None:
+        return "fewer than two key frames during speech"
+    return f"key frames about {gap:g} s apart during speech; fragments are joined only {CAPTION_GAP_S:g} s apart or closer"
 
 
 def _sec(t: float) -> str:

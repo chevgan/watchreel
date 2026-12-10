@@ -160,7 +160,7 @@ class Reel:
     words_per_minute: float | None = None
     on_screen_text_share: float | None = None
     caption_fragments: int = 0
-    word_captions: bool = False
+    word_captions: bool | None = None  # None: not measured (no OCR, no trusted speech, key frames too far apart)
     loop_similarity: float | None = None
     loops: bool | None = None
     pauses: Pauses | None = None  # None: no audio, or no voice in it

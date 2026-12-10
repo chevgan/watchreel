@@ -80,6 +80,33 @@ def test_pace_is_not_measured_for_languages_written_without_spaces():
     assert build(r, scenes=[], loop_similarity=None).words_per_minute == 15.0
 
 
+def test_word_captions_are_not_measured_when_key_frames_are_too_far_apart():
+    # Fragments are joined only within ocr.CAPTION_GAP_S (2 s). With the default 40 key frames a 100 s
+    # reel has one every 2.5 s, so captions are read as single lines: that is no evidence of "no".
+    speech = [seg(t, t + 2.4, f"word{t} word{t + 1}") for t in range(0, 100, 3)]
+    sparse = [i * 2.5 for i in range(40)]
+    r = make_report(duration=100.0, segments=speech, spans=[span(t, t, f"word{round(t)}") for t in sparse], frame_times=sparse)
+    r.reel = build(r, scenes=[], loop_similarity=None)
+    assert r.reel.caption_fragments == 0 and r.reel.word_captions is None
+    assert "word-by-word captions: not measured (key frames about 2.5 s apart during speech" in r.to_markdown()
+    # Frames 1 s apart could have joined fragments: none joined is a real "no".
+    dense = [i * 1.0 for i in range(100)]
+    r = make_report(duration=100.0, segments=speech, spans=[span(t, t, "logo") for t in dense], frame_times=dense)
+    r.reel = build(r, scenes=[], loop_similarity=None)
+    assert r.reel.word_captions is False and "word-by-word captions: no" in r.to_markdown()
+    # Joined fragments are evidence whatever the gap.
+    r = make_report(duration=100.0, segments=speech, spans=[span(0.0, 5.0, "word0 word1 word3 word4", parts=5)], frame_times=sparse)
+    assert build(r, scenes=[], loop_similarity=None).word_captions is True
+    # No OCR, or no trusted speech to match captions with: not measured either.
+    r = make_report(duration=100.0, segments=speech, frame_times=dense)
+    r.ocr = Ocr()
+    r.reel = build(r, scenes=[], loop_similarity=None)
+    assert r.reel.word_captions is None and "word-by-word captions: not measured (no OCR or no frames)" in r.to_markdown()
+    r = make_report(duration=100.0, frame_times=dense)
+    r.reel = build(r, scenes=[], loop_similarity=None)
+    assert r.reel.word_captions is None and "not measured (no trusted speech to match captions with)" in r.to_markdown()
+
+
 def test_cuts_ignore_weak_scores_and_merge_close_ones():
     # 0.18 is a dissolve or a motion-graphics transition: still an edit.
     scenes = [(1.0, 0.9), (1.25, 0.5), (4.0, 0.12), (10.0, 0.45), (20.0, 0.18)]

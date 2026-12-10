@@ -12,7 +12,10 @@ watchreel skill) to tell from them. Nothing here calls a model.
 from __future__ import annotations
 
 import re
+from itertools import pairwise
+from statistics import median
 
+from .ocr import CAPTION_GAP_S
 from .report import (
     Hook,
     Loudness,
@@ -108,6 +111,19 @@ def count_cuts(scenes: list[tuple[float, float]], min_score: float = CUT_MIN_SCO
     return cuts
 
 
+def trusted_speech(report: Report) -> list[Segment]:
+    return [s for s in report.transcript.segments if s.cls == "speech" and not s.suspect and s.text]
+
+
+def frame_gap_in_speech(report: Report) -> float | None:
+    """Median gap between key frames from the first to the last trusted speech; None with fewer than two frames there."""
+    said = trusted_speech(report)
+    if not said:
+        return None
+    times = sorted(f.t for f in report.frames.items if said[0].start <= f.t <= said[-1].end)
+    return round(median(b - a for a, b in pairwise(times)), 2) if len(times) > 1 else None
+
+
 def build(
     report: Report,
     scenes: list[tuple[float, float]],
@@ -117,7 +133,7 @@ def build(
 ) -> Reel:
     """The reel section. `pauses` come from audio.voice_pauses (None: no audio or no voice) and `loudness` from media.loudness."""
     duration = report.metadata.duration or 0.0
-    said = [s for s in report.transcript.segments if s.cls == "speech" and not s.suspect and s.text]
+    said = trusted_speech(report)
     spans = report.ocr.items
 
     frames = report.frames.items
@@ -142,6 +158,13 @@ def build(
         with_text = sum(1 for f in frames if any(s.start - 0.01 <= f.t <= s.end + 0.01 for s in spans))
         text_share = round(with_text / len(frames), 2)
     fragments = sum(s.parts for s in spans if s.parts > 1)
+    # Fragments are joined only when they come within CAPTION_GAP_S of each other and match the speech,
+    # so "no" needs OCR, trusted speech and key frames that close together; else it is not measured.
+    if fragments >= WORD_CAPTION_MIN_FRAGMENTS:
+        word_captions: bool | None = True
+    else:
+        gap = frame_gap_in_speech(report) if report.ocr.engine else None
+        word_captions = None if gap is None or gap > CAPTION_GAP_S else False
 
     return Reel(
         duration=report.metadata.duration,
@@ -152,7 +175,7 @@ def build(
         words_per_minute=round(words / talk_s * 60, 1) if pace_measured else None,
         on_screen_text_share=text_share,
         caption_fragments=fragments,
-        word_captions=fragments >= WORD_CAPTION_MIN_FRAGMENTS,
+        word_captions=word_captions,
         loop_similarity=loop_similarity,
         loops=None if loop_similarity is None else loop_similarity >= LOOP_SIMILARITY,
         pauses=None if pauses is None else pause_stats(pauses),
