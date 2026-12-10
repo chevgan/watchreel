@@ -53,7 +53,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--transcript-only",
         action="store_true",
-        help="the light run: transcript, audio classes and subtitles only, no key frames and no on-screen text (same as --no-ocr --no-frames; about twice as fast)",
+        help="the light run: transcript, audio classes and subtitles only, no key frames and no on-screen text (same as --no-ocr --no-frames; faster)",
     )
     p.add_argument("--no-ocr", action="store_true", help="skip on-screen text recognition")
     p.add_argument("--ocr-cjk", action="store_true", help="also read Chinese and Japanese on screen (a second OCR pass: two to three times the OCR time)")

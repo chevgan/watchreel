@@ -59,7 +59,7 @@ watchreel "<url>" --mode reel --format md --out ./watchreel-out/<short-name>   #
 watchreel "<url>" --cookies <cookies.txt> ...   # only if the user gives a cookies file
 watchreel "<profile or playlist url>" --batch 10 --format md --out ./watchreel-out/<short-name>   # several videos
 watchreel "<url>" --ocr-cjk ...   # the video shows Chinese or Japanese text (MCP: ocr_cjk=true)
-watchreel "<url>" --transcript-only ...   # the user only wants what is said: no frames, no on-screen text, about twice as fast (MCP: transcript_only=true)
+watchreel "<url>" --transcript-only ...   # the user only wants what is said: no frames, no on-screen text, faster (MCP: transcript_only=true)
 watchreel "<url>" --speakers ...  # podcast, interview, dialogue: who speaks when (MCP: speakers=true; --num-speakers 2 / num_speakers=2 if the user knows how many)
 ```
 

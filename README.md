@@ -69,7 +69,7 @@ Numbers from [the open benchmark](bench/README.md): one command, synthetic and o
 
 ## What an agent gets
 
-A 56-second short from VOA Learning English, with `--mode reel`. Real output of watchreel 0.5.0 (0.5.1 gives the same on this video), shortened where marked `…`:
+A 56-second short from VOA Learning English, with `--mode reel`. Real output of watchreel 0.7.0 on a Mac, shortened where marked `…`:
 
 ```console
 $ watchreel https://www.youtube.com/shorts/V8bavr7_k8A --mode reel --format md --out out
@@ -79,25 +79,30 @@ $ watchreel https://www.youtube.com/shorts/V8bavr7_k8A --mode reel --format md -
 
 ```markdown
 # English in a Minute: Let Sleeping Dogs Lie
-youtube · VOA Learning English · 0:56 · 2024-06-09 · 101.8K views · 3.0K likes
+youtube · VOA Learning English · 0:56 · 2024-06-09 · 102.1K views · 3.0K likes
 https://www.youtube.com/watch?v=V8bavr7_k8A
 
-**Speech:** yes · source: local recognition (large-v3 on cuda) · language: en
+**Speech:** yes · source: local recognition (large-v3-turbo on mps) · language: en
 **Audio:** speech 91% · music 2% · silence 7%
 
 ## Reel
-- **Duration:** 0:56 · loops: no (first/last frame similarity 0.759)
-- **Opening:** speech starts at 0.1s · first cut at 2.2s · text on the first frame: Welcome to English in a Minute! | VOA English in a Minute: | LET SLEEPING DOGS LIE · first frame: out/frames/frame_001_00000.100s.jpg
+- **Duration:** 0:56 · loops: no (first/last frame similarity 0.765)
+- **Opening:** trusted speech starts at 0.1s · first cut at 2.2s · text on the first frame: Welcome to English in a Minute! | VOA English in a Minute: | LET SLEEPING DOGS LIE · first frame: out/frames/frame_001_00000.100s.jpg
 - **Cuts:** 7 (1.25 per 10 s) at 2.2s, 11.5s, 15.8s, 18.0s, 34.8s, 47.8s, 53.2s
-- **Speech pace:** 134.6 words/min (125 words)
+- **Speech pace:** 135.5 words/min (125 words)
 - **Pauses in the voice:** 17 (11.5 s in all) · longest 33.9s–35.5s (1.5 s) · by length: 0.3-0.7 s: 9, 0.7-1.5 s: 7, 1.5-3 s: 1
 - **On-screen text:** on 100% of key frames · word-by-word captions: yes (5 word fragments joined)
 - **Accounts, links, hashtags:** #voalearningenglish (description) · #newswords (description) · #learnenglish (description) · … · #shorts (description)
 - **Loudness:** -23.5 LUFS integrated, range 4.5 LU, true peak -4.4 dBFS
 
 ## Transcript
-[0:00–0:30] Welcome to English in a Minute. Dogs, like most animals, need sleep. So what could it mean to let sleeping dogs lie? Oh, Dan, my friend Rick is so upset with me. Why? What did you do? I beat him in a game of pool. By a lot. …
-[0:30–0:56] That's not going to help. Just let sleeping dogs lie. When we let sleeping dogs lie, we try to avoid making a problem any worse. …
+[0:00–0:02] Welcome to English in a Minute.
+[0:03–0:06] Dogs, like most animals, need sleep.
+[0:06–0:11] So, what could it mean to let sleeping dogs lie?
+[0:12–0:15] Oh, Dan, my friend Rick is so upset with me.
+[0:16–0:17] Why? What did you do?
+…
+[0:53–0:55] And that's English in a Minute.
 
 ## On-screen text (rapidocr/PP-OCRv5 eslav (Latin+Cyrillic), on cpu)
 [0:00–0:02] Welcome to English in a Minute!
@@ -110,7 +115,7 @@ https://www.youtube.com/watch?v=V8bavr7_k8A
 …
 
 ## Key frames (40, in out/frames)
-0:00 frame_001_00000.100s.jpg · 0:02 frame_002_00002.250s.jpg · 0:05 frame_003_00004.562s.jpg · …
+0:00 frame_001_00000.100s.jpg · 0:02 frame_002_00002.000s.jpg · 0:02 frame_003_00002.250s.jpg · …
 ```
 
 The agent reads this, opens frames when the question is about the picture, and gets the same facts as JSON in `report.json`.
@@ -123,7 +128,7 @@ Ask the agent "watch this tutorial and make a skill from it". With the watchreel
 
 ## Compare a whole account
 
-`watchreel <channel tab, TikTok profile or playlist> --batch 10` (MCP `analyze_batch`) breaks down the first 10 videos side by side: age, views against the batch median, and for reels what is said and shown in the first 3 s and the last 5 s, cuts, pace, captions and loop (the last 5 s from 0.7.0; calls to action before). Ask the agent "what do this creator's best reels have in common?" and it compares the hits with the rest from those facts, leaving out videos less than a week old. Instagram profiles do not work yet: yt-dlp cannot list them. Each video also gets its full report, and three YouTube Shorts took under a minute on a Mac.
+`watchreel <channel tab, TikTok profile or playlist> --batch 10` (MCP `analyze_batch`) breaks down the first 10 videos side by side: age, views against the batch median, and for reels what is said and shown in the first 3 s and the last 5 s, cuts, pace, captions and loop (the last 5 s from 0.7.0; calls to action before). Ask the agent "what do this creator's best reels have in common?" and it compares the hits with the rest from those facts, leaving out videos less than a week old. Instagram profiles do not work yet: yt-dlp cannot list them. Each video also gets its full report, and three YouTube Shorts took about a minute on a Mac.
 
 ## Write a post from a video
 
@@ -131,7 +136,7 @@ Ask the agent "watch this tutorial and make a skill from it". With the watchreel
 
 ## Only the transcript
 
-Not every video needs frames and on-screen text. `--transcript-only` (MCP `transcript_only=true`) gives the transcript with its speech and music labels, the report and `transcript.srt`, and skips the rest: about twice as fast. Add `--speakers` for a podcast.
+Not every video needs frames and on-screen text. `--transcript-only` (MCP `transcript_only=true`) gives the transcript with its speech and music labels, the report and `transcript.srt`, and skips the rest, so it takes less time: 14 s instead of 23 s for a reel-mode run of the same 56-second Short on a Mac. Add `--speakers` for a podcast.
 
 ## Who speaks when
 

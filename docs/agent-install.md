@@ -86,13 +86,13 @@ Any other MCP client (Cursor, VS Code with Copilot, Cline, Roo Code, Windsurf, Z
 
 ## 4. Check that it works
 
-The first run downloads the speech model into `~/.cache/huggingface/hub`: about 0.5 GB on a Mac or a machine without an NVIDIA GPU, about 3 GB on a machine with one. Tell the user the size and ask before you run this:
+The first run downloads the speech models into `~/.cache/huggingface/hub`: about 2.1 GB (two models) on a Mac or a machine without an NVIDIA GPU, about 3 GB on a machine with one. Tell the user the size and ask before you run this:
 
 ```bash
 watchreel https://www.youtube.com/shorts/V8bavr7_k8A --transcript-only --format md --out "$(mktemp -d)"
 ```
 
-It should print the transcript of a 56-second English lesson that starts with "Welcome to English in a minute".
+It should print the transcript of a 56-second English lesson that starts with "Welcome to English in a Minute".
 
 If the video cannot be downloaded (exit code 4 or 5), watchreel itself is installed: the site refused this network. Say so and do not ask the user for cookies. A full run, without `--transcript-only`, also downloads the models that read the text on screen the first time, 13 MB.
 

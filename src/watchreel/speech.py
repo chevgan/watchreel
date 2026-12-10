@@ -38,11 +38,11 @@ from .segments import UNTRANSCRIBED_PHRASE_MIN_S, RawSegment, untranscribed_phra
 log = logging.getLogger(__name__)
 
 # The default model of each device. On a 1:51 Russian voiceover on an M5 Pro the
-# speech stage took about 19 s on the Apple GPU with large-v3-turbo and small
-# telling the language (0.6.0 with small alone: 17 s, with many more wrong words);
-# on that Mac's CPU large-v3-turbo took 236 s while it told the language itself,
-# 67 s with small telling it, against 58 s for small alone, so the CPU gets
-# large-v3-turbo too.
+# speech stage took about 21 s on the Apple GPU with large-v3-turbo and small
+# telling the language, word times on (0.6.0 with small alone: 17 s, with more
+# mistakes); on that Mac's CPU large-v3-turbo took 236 s while it told the
+# language itself, 68 s with small telling it, against 58 s for small alone, so
+# the CPU gets large-v3-turbo too.
 DEFAULT_MODELS = {"cuda": "large-v3", "mps": "large-v3-turbo", "cpu": "large-v3-turbo"}
 MODEL_ENV = "WATCHREEL_MODEL"
 # What the first run downloads for a model (the faster-whisper files on Hugging Face).

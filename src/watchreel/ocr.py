@@ -2,7 +2,7 @@
 
 Engine: RapidOCR (ONNX Runtime) with the PP-OCRv5 detector and the PP-OCRv5
 "eslav" recognizer, which reads Latin and Cyrillic in one pass. It installs
-from PyPI with no system packages and no API keys; models (~20 MB) are
+from PyPI with no system packages and no API keys; models (about 13 MB) are
 downloaded once into the user cache. It runs on CUDA when the installed
 ONNX Runtime has the CUDA provider (``onnxruntime-gpu``), otherwise on CPU.
 

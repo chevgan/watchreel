@@ -267,12 +267,12 @@ async def analyze_video(
             downloaded on first use (small 0.5 GB, large-v3-turbo 1.6 GB,
             large-v3 3 GB); on an Apple GPU or the CPU a larger model also
             uses small to tell the language, so the default there downloads
-            2.1 GB the first time.
+            up to 2.1 GB the first time.
         ocr: read on-screen text.
         ocr_cjk: also read Chinese and Japanese on screen (a second OCR
             pass: OCR takes two to three times as long). Use it only when the
             video shows CJK text: elsewhere it can read icons as characters.
-        transcript_only: the light run, about twice as fast: transcript,
+        transcript_only: the light run, faster: transcript,
             audio classes and subtitles only, no key frames and no on-screen
             text. Use it when the user only wants what is said (a transcript,
             a summary of a talk or podcast). Not with mode="reel". get_frames
