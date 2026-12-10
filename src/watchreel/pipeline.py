@@ -206,17 +206,6 @@ def analyze(
                 segments=assess_all(result.segments, timeline, from_asr=True),
             )
             phrases = result.phrases
-            # A light model picked for the user, not by them: say what a larger one would give.
-            other = [x.code for x in result.languages if x.code != "en"] or [x for x in (result.language,) if x not in (None, "en")]
-            if not model and speech.env_model() is None and speech.is_light(result.model) and other:
-                # After a GPU failure the rerun should not try the GPU again first.
-                cpu = dev != "cpu" and result.device == "cpu"
-                cli_cpu, mcp_cpu = (" --device cpu", ', device="cpu"') if cpu else ("", "")
-                warnings.append(
-                    f"the speech was recognized with the light {result.model} model, which gets more words wrong than larger models outside English; "
-                    f"for a more accurate {', '.join(other)} transcript run again with --model {speech.QUALITY_MODEL}{cli_cpu} "
-                    f"(MCP: model=\"{speech.QUALITY_MODEL}\"{mcp_cpu}); that takes longer"
-                )
     timings["speech"] = _since(t)
     # Speech nobody transcribed is said out loud, never left as a silent hole.
     transcript.segments, lost = mark_untranscribed(transcript.segments, timeline, phrases)

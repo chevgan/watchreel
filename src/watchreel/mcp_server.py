@@ -70,9 +70,7 @@ Call analyze_video first for one video; it returns a Markdown summary and the pa
 report.md, report.json and frames, and of transcript.srt (subtitles) when there
 is speech. When you answer from it, end by telling the user the folder where
 the full report is saved; if they want subtitles, give them the .srt path.
-If a warning says a light speech model was used outside English and the user
-needs exact words (quotes, subtitles, a post), run analyze_video again with the
-model the warning names. Then use get_frames to look at moments (questions
+Then use get_frames to look at moments (questions
 about what is shown), and get_transcript for exact wording of a stretch. If the summary says NO SPEECH
 DETECTED, say so; never quote suspect text as something that was said. If it
 marks speech as "(speech, not transcribed)", tell the user that part was not
@@ -258,14 +256,14 @@ async def analyze_video(
         model: the faster-whisper speech model, such as "small",
             "large-v3-turbo" or "large-v3". Leave it out: the default is the
             server's WATCHREEL_MODEL environment variable when it is set,
-            else large-v3 on a CUDA GPU, large-v3-turbo on an Apple GPU and
-            small on the CPU. Pass a larger model when a warning in the
-            report suggests one or the user finds the transcript wrong; pass
+            else large-v3 on a CUDA GPU and large-v3-turbo on an Apple GPU
+            or the CPU. Pass large-v3 when the user finds the transcript
+            wrong; pass
             "small" when speed matters more than exact words. A model is
             downloaded on first use (small 0.5 GB, large-v3-turbo 1.6 GB,
             large-v3 3 GB); on an Apple GPU or the CPU a larger model also
-            uses small to tell the language, so the default on an Apple GPU
-            downloads 2.1 GB the first time.
+            uses small to tell the language, so the default there downloads
+            2.1 GB the first time.
         ocr: read on-screen text.
         ocr_cjk: also read Chinese and Japanese on screen (a second OCR
             pass: OCR takes two to three times as long). Use it only when the

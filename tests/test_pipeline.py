@@ -92,55 +92,6 @@ def test_speech_the_recognizer_left_out_is_reported(tmp_path, monkeypatch):
     assert "[0:04–0:12] (speech, not transcribed)" in report.to_markdown()
 
 
-@pytest.mark.parametrize(
-    ("language", "mixed", "used", "given", "env", "warned"),
-    [
-        ("ru", None, "small", None, None, True),  # the default on this machine was light
-        ("en", None, "small", None, None, False),  # light models do well in English
-        ("en", "ru", "small", None, None, True),  # mostly English, some Russian
-        ("ru", None, "large-v3-turbo", None, None, False),
-        ("ru", None, "small", "small", None, False),  # the user chose it
-        ("ru", None, "small", None, "small", False),  # chosen through WATCHREEL_MODEL
-    ],
-)
-def test_a_light_default_model_outside_english_suggests_a_larger_one(tmp_path, monkeypatch, language, mixed, used, given, env, warned):
-    from watchreel import audio, speech
-    from watchreel.report import AudioRegion, Language
-
-    languages = [Language(code=language, share=0.7), Language(code=mixed, share=0.3)] if mixed else []
-
-    if env:
-        monkeypatch.setenv("WATCHREEL_MODEL", env)
-    else:
-        monkeypatch.delenv("WATCHREEL_MODEL", raising=False)
-    monkeypatch.setattr(audio, "classify", lambda samples, **_: [AudioRegion(0.0, 4.0, "speech", 0.9)])
-    monkeypatch.setattr(speech, "transcribe", lambda *a, **k: speech.Result(segments=[RawSegment(0.0, 4.0, "Привет всем.", -0.2, 0.05, 1.3)], language=language, languages=languages, model=used, device="cpu"))
-    video = make_video(tmp_path / "talk.mp4", "sine=frequency=440:sample_rate=16000", seconds=4)
-    report = analyze(str(video), out_dir=tmp_path / "out", device="cpu", model=given, ocr=False, frames=False)
-
-    hints = [w for w in report.warnings if "--model large-v3-turbo" in w]
-    assert len(hints) == warned
-    if warned:
-        assert hints[0].startswith("the speech was recognized with the light small model") and 'MCP: model="large-v3-turbo"' in hints[0]
-        assert "for a more accurate ru transcript" in hints[0] and hints[0].endswith("; that takes longer")
-        assert "--device cpu" not in hints[0]
-
-
-def test_after_a_gpu_failure_the_rerun_advice_skips_the_gpu(tmp_path, monkeypatch):
-    from watchreel import audio, speech
-    from watchreel.report import AudioRegion
-
-    monkeypatch.delenv("WATCHREEL_MODEL", raising=False)
-    monkeypatch.setattr(audio, "classify", lambda samples, **_: [AudioRegion(0.0, 4.0, "speech", 0.9)])
-    monkeypatch.setattr(speech, "resolve_device", lambda requested: "mps")
-    # The Apple GPU failed and speech.transcribe fell back to the CPU's light model.
-    monkeypatch.setattr(speech, "transcribe", lambda *a, **k: speech.Result(segments=[RawSegment(0.0, 4.0, "Привет всем.", -0.2, 0.05, 1.3)], language="ru", model="small", device="cpu"))
-    video = make_video(tmp_path / "talk.mp4", "sine=frequency=440:sample_rate=16000", seconds=4)
-    report = analyze(str(video), out_dir=tmp_path / "out", ocr=False, frames=False)
-    hint = next(w for w in report.warnings if "--model large-v3-turbo" in w)
-    assert "--model large-v3-turbo --device cpu" in hint and 'model="large-v3-turbo", device="cpu"' in hint
-
-
 def test_a_short_phrase_the_recognizer_left_out_is_reported(tmp_path, monkeypatch):
     # Speech all through by the classifier; the voice detector hears a phrase at 5.0-6.2 s with no text over it.
     from watchreel import audio, speech

@@ -39,13 +39,12 @@ log = logging.getLogger(__name__)
 # The default model of each device. On a 1:51 Russian voiceover on an M5 Pro the
 # speech stage took about 19 s on the Apple GPU with large-v3-turbo and small
 # telling the language (0.6.0 with small alone: 17 s, with many more wrong words);
-# on the CPU large-v3-turbo took 236 s telling the language itself, 67 s with
-# small telling it, against 58 s for small. The CPU keeps small, and the report
-# suggests the larger model outside English.
-DEFAULT_MODELS = {"cuda": "large-v3", "mps": "large-v3-turbo", "cpu": "small"}
+# on that Mac's CPU large-v3-turbo took 236 s while it told the language itself,
+# 67 s with small telling it, against 58 s for small alone, so the CPU gets
+# large-v3-turbo too.
+DEFAULT_MODELS = {"cuda": "large-v3", "mps": "large-v3-turbo", "cpu": "large-v3-turbo"}
 MODEL_ENV = "WATCHREEL_MODEL"
 LIGHT_MODELS = ("tiny", "base", "small")
-QUALITY_MODEL = "large-v3-turbo"  # what to suggest when a light model was used outside English
 # On Apple GPUs (MPS) CTranslate2 turns int8 requests into float16 anyway.
 COMPUTE_TYPES = {"cuda": "float16", "mps": "float16", "cpu": "int8"}
 DETECT_WINDOW_S = 30.0

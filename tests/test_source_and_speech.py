@@ -112,7 +112,7 @@ def test_device_choice():
 
 def test_watchreel_model_overrides_the_default_model(monkeypatch):
     monkeypatch.delenv("WATCHREEL_MODEL", raising=False)
-    assert [default_model(d) for d in ("cuda", "mps", "cpu")] == ["large-v3", "large-v3-turbo", "small"]
+    assert [default_model(d) for d in ("cuda", "mps", "cpu")] == ["large-v3", "large-v3-turbo", "large-v3-turbo"]
     monkeypatch.setenv("WATCHREEL_MODEL", "medium")
     assert [default_model(d) for d in DEFAULT_MODELS] == ["medium"] * len(DEFAULT_MODELS)
     monkeypatch.setenv("WATCHREEL_MODEL", "  ")
@@ -128,11 +128,11 @@ def test_light_models():
 @pytest.mark.parametrize(
     ("device", "error", "asked", "falls_back", "cpu_model"),
     [
-        ("mps", "Metal command buffer failed", None, True, "small"),
+        ("mps", "Metal command buffer failed", None, True, "large-v3-turbo"),
         ("mps", "MPS backend out of memory", "large-v3", True, "large-v3"),
         # A broken model file is not the GPU's fault: no CPU retry, no second download.
         ("mps", "Unable to open file 'model.bin' in model '/cache/large-v3-turbo'", None, False, None),
-        ("cuda", "CUDA failed with error out of memory", None, True, "small"),
+        ("cuda", "CUDA failed with error out of memory", None, True, "large-v3-turbo"),
         # On CUDA an error that is not about the GPU is a real error, not a reason to retry.
         ("cuda", "unsupported audio", None, False, None),
         ("cpu", "anything", None, False, None),
