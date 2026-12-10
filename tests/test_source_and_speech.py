@@ -438,6 +438,30 @@ def test_small_tells_the_pieces_and_the_decoding_model_confirms_the_island_and_p
     assert [lang for _, _, lang in decoder.decoded] == ["ru", "en", "ru"]
 
 
+def test_stderr_gets_a_short_language_line_and_the_pieces_go_to_the_debug_log(monkeypatch, caplog):
+    import logging
+
+    caplog.set_level(logging.DEBUG, logger="watchreel")
+    _transcribe_with(monkeypatch, lambda s: ("en", 0.99) if 8 <= s < 10 else ("ru", 0.98))
+    info = [r.getMessage() for r in caplog.records if r.levelno == logging.INFO and r.getMessage().startswith("language:")]
+    assert info == ["language: ru 93%, en 7% (15 pieces, 0 unsure); runs in en, ru"]
+    assert not any("pieces: [" in r.getMessage() for r in caplog.records if r.levelno >= logging.INFO)
+    debug = [r.getMessage() for r in caplog.records if r.levelno == logging.DEBUG]
+    assert any(m.startswith("language pieces: [(0.0, 'ru', 0.98)") for m in debug)
+
+
+def test_the_language_line_stays_short_on_two_minutes_of_speech():
+    from watchreel.report import Language
+    from watchreel.speech import language_summary
+
+    # 60 pieces of 2 s: the raw list was about 1.1 KB on one line.
+    pieces = [(i, i + 1, "ru" if i % 3 else "en", 0.9 if i % 7 else 0.4) for i in range(60)]
+    langs = [Language(code=c, share=x) for c, x in (("ru", 0.6), ("en", 0.3), ("uk", 0.05), ("de", 0.03), ("pl", 0.02))]
+    line = language_summary(langs, True, pieces, 0, {"ru", "en"})
+    assert line == "language: ru 60%, en 30%, uk 5%, de 3%, ... (60 pieces, 9 unsure); mixed" and len(line) < 120
+    assert language_summary(langs[:1], False, [], 6, {"ru"}) == "language: ru 60% (6 windows)"
+
+
 def test_an_island_the_decoding_model_does_not_hear_is_dropped(monkeypatch):
     # small heard English (0.84) in a Russian sentence full of English terms; turbo hears Russian there.
     # Cut into runs, the Russian run spelled the terms in Cyrillic.

@@ -374,12 +374,12 @@ def _transcribe(samples: np.ndarray, timeline: list[AudioRegion], model_name: st
         for a, b, lang, prob in phrases:
             if lang and lang not in run_langs and prob >= ISLAND_MIN_PROB and (told_by_model or _language(model, samples, a, b) == lang):
                 run_langs.add(lang)
+        log.info("%s", language_summary(languages, mixed, phrases, len(detections), run_langs))
         if phrases:
             seen = [(round(a / SAMPLE_RATE, 1), lang if prob >= PHRASE_MIN_PROB else None, round(prob, 2)) for a, _, lang, prob in phrases]
         else:
             seen = [(lang, round(prob, 2)) for lang, prob, _ in detections]
-        runs_note = " (mixed)" if mixed else f" (runs in {', '.join(sorted(run_langs))})" if phrases and len(run_langs) >= 2 else ""
-        log.info("language %s: %s -> %s%s", "pieces" if phrases else "windows", seen, primary, runs_note)
+        log.debug("language %s: %s", "pieces" if phrases else "windows", seen)
 
         if phrases and len(run_langs) >= 2:
             # Each run of phrases in one language is transcribed in that language:
@@ -419,6 +419,22 @@ def _transcribe(samples: np.ndarray, timeline: list[AudioRegion], model_name: st
         # The GPU is shared: give the memory back as soon as we are done.
         del model
         gc.collect()
+
+
+def language_summary(languages: list[Language], mixed: bool, phrases: list, windows: int, run_langs: set[str]) -> str:
+    """One short line for stderr: the languages with their shares, how many pieces or windows, how many unsure.
+
+    The full per-piece list goes to the debug log; at about 60 pieces it is
+    over 1 KB, and a command-line agent reads stderr into its context.
+    """
+    shares = ", ".join(f"{x.code} {x.share:.0%}" for x in languages[:4]) + (", ..." if len(languages) > 4 else "") or "unknown"
+    if phrases:
+        unsure = sum(1 for _, _, lang, prob in phrases if not lang or prob < PHRASE_MIN_PROB)
+        counted = f"{len(phrases)} pieces, {unsure} unsure"
+    else:
+        counted = f"{windows} windows"
+    note = "; mixed" if mixed else f"; runs in {', '.join(sorted(run_langs))}" if phrases and len(run_langs) >= 2 else ""
+    return f"language: {shares} ({counted}){note}"
 
 
 def detect_model(model_name: str, device: str) -> str | None:
