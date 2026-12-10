@@ -263,7 +263,9 @@ async def analyze_video(
             report suggests one or the user finds the transcript wrong; pass
             "small" when speed matters more than exact words. A model is
             downloaded on first use (small 0.5 GB, large-v3-turbo 1.6 GB,
-            large-v3 3 GB).
+            large-v3 3 GB); on an Apple GPU or the CPU a larger model also
+            uses small to tell the language, so the default on an Apple GPU
+            downloads 2.1 GB the first time.
         ocr: read on-screen text.
         ocr_cjk: also read Chinese and Japanese on screen (a second OCR
             pass: OCR takes two to three times as long). Use it only when the

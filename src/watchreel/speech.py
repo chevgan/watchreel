@@ -4,7 +4,9 @@ The language is never forced from outside. With up to two minutes of speech
 (reels, shorts, clips) it is detected on every two seconds or so of speech, so
 a clip that switches between Russian and English every sentence, with or
 without a pause between them, is seen as mixed, and each run of speech in one
-language is transcribed in that language. Speech that a run leaves without
+language is transcribed in that language. A language with little of the
+speech (one English sentence in a Russian reel) gets runs of its own too when
+a piece names it with confidence. Speech that a run leaves without
 text (a short phrase in the other language near a switch) is transcribed on
 its own. Longer
 videos are checked on several 30-second windows of speech spread over the
@@ -34,10 +36,12 @@ from .segments import UNTRANSCRIBED_PHRASE_MIN_S, RawSegment, untranscribed_phra
 
 log = logging.getLogger(__name__)
 
-# The default model of each device. On a 1:51 Russian
-# voiceover on an M5 Pro, large-v3-turbo took 41 s on the Apple GPU (small: 16 s,
-# with many more wrong words) and 236 s on the CPU, twice the length of the audio,
-# so the CPU keeps small and the report suggests the larger model outside English.
+# The default model of each device. On a 1:51 Russian voiceover on an M5 Pro the
+# speech stage took about 19 s on the Apple GPU with large-v3-turbo and small
+# telling the language (0.6.0 with small alone: 17 s, with many more wrong words);
+# on the CPU large-v3-turbo took 236 s telling the language itself, 67 s with
+# small telling it, against 58 s for small. The CPU keeps small, and the report
+# suggests the larger model outside English.
 DEFAULT_MODELS = {"cuda": "large-v3", "mps": "large-v3-turbo", "cpu": "small"}
 MODEL_ENV = "WATCHREEL_MODEL"
 LIGHT_MODELS = ("tiny", "base", "small")
@@ -58,6 +62,26 @@ PHRASE_PAUSE_MS = 150  # a pause this long ends a phrase
 PHRASE_PIECE_S = 2.0
 PHRASE_MIN_S = 1.0  # shorter phrases are too short to tell the language reliably
 PHRASE_MIN_PROB = 0.5  # a phrase counts for its language only above this probability
+# A language under MIXED_SHARE still gets runs of its own when a piece names it
+# with at least this probability: decoded in the main language, a short English
+# sentence in Russian speech came back translated into Russian, or was dropped
+# with no gap left to show it. Its other pieces then count from PHRASE_MIN_PROB,
+# as for a major language. When DETECT_MODEL named it, the decoding model must
+# name it on that piece too: small once heard English (0.84) in a Russian
+# sentence full of English terms, and the Russian run decoded alone then spelled
+# the terms in Cyrillic.
+ISLAND_MIN_PROB = 0.8
+# Telling the language runs the whole encoder on every piece, and the large
+# models' encoder is slow on the Apple GPU and the CPU: on a 1:51 reel on an
+# M5 Pro, large-v3-turbo spent 40-55 s on 53 pieces, small about 8 s. On CUDA
+# the decoding model tells it (on a server GPU large-v3 told the same 53 pieces
+# in about 8 s). DETECT_MODEL only names the language of the 2 s pieces; the
+# decoding model still tells it on the 30 s windows of longer videos (a few
+# calls), confirms an island (ISLAND_MIN_PROB), places each switch
+# (split_at_switches) and checks the stretches left without text (fill_holes):
+# when small did those too, a switch moved and the benchmark's mixed_ru_en
+# lost «в июле».
+DETECT_MODEL = "small"
 # Speech left without text in a mixed clip is checked for the other language from this
 # length (see fill_holes). Shorter stretches are mostly timestamp drift, and too short
 # to tell a language on.
@@ -290,12 +314,17 @@ def _transcribe(samples: np.ndarray, timeline: list[AudioRegion], model_name: st
         speech_s = sum(r.end - r.start for r in timeline if r.cls == "speech")
         vad = speech_phrases(samples) if speech_s > 0 else []
         phrases: list[tuple[int, int, str | None, float]] = []
+        told_by_model = True
         if 0 < speech_s <= PHRASE_SPEECH_S:
+            detector = _detector(model, model_name, device)
             for a, b in phrase_pieces(vad):
                 lang, prob = None, 0.0
                 if b - a >= PHRASE_MIN_S * SAMPLE_RATE:
-                    lang, prob, _ = model.detect_language(audio=samples[a:b])
+                    lang, prob, _ = detector.detect_language(audio=samples[a:b])
                 phrases.append((a, b, lang, prob))
+            told_by_model = detector is model
+            del detector  # the GPU is shared: free it before decoding
+            gc.collect()
             # (language, probability, weight): a phrase weighs its probability times its length.
             detections = [(lang, prob, prob * (b - a) / SAMPLE_RATE) for a, b, lang, prob in phrases if lang and prob >= PHRASE_MIN_PROB]
         else:
@@ -305,24 +334,32 @@ def _transcribe(samples: np.ndarray, timeline: list[AudioRegion], model_name: st
                 detections.append((lang, prob, prob))
         languages, mixed = summarize_languages([(lang, weight) for lang, _, weight in detections])
         primary = languages[0].code if languages else None
+        # The languages the clip is cut into runs by (see ISLAND_MIN_PROB).
+        run_langs = {x.code for x in languages if x.share >= MIXED_SHARE}
+        for a, b, lang, prob in phrases:
+            if lang and lang not in run_langs and prob >= ISLAND_MIN_PROB and (told_by_model or _language(model, samples, a, b) == lang):
+                run_langs.add(lang)
         if phrases:
             seen = [(round(a / SAMPLE_RATE, 1), lang if prob >= PHRASE_MIN_PROB else None, round(prob, 2)) for a, _, lang, prob in phrases]
         else:
             seen = [(lang, round(prob, 2)) for lang, prob, _ in detections]
-        log.info("language %s: %s -> %s%s", "pieces" if phrases else "windows", seen, primary, " (mixed)" if mixed else "")
+        runs_note = " (mixed)" if mixed else f" (runs in {', '.join(sorted(run_langs))})" if phrases and len(run_langs) >= 2 else ""
+        log.info("language %s: %s -> %s%s", "pieces" if phrases else "windows", seen, primary, runs_note)
 
-        if mixed and phrases:
+        if phrases and len(run_langs) >= 2:
             # Each run of phrases in one language is transcribed in that language:
             # multilingual mode picks one language per 30 s, which is the whole clip.
-            major = {x.code for x in languages if x.share >= MIXED_SHARE}
-            usable = [(a, b, lang if prob >= PHRASE_MIN_PROB and lang in major else None) for a, b, lang, prob in phrases]
+            usable = [(a, b, lang if prob >= PHRASE_MIN_PROB and lang in run_langs else None) for a, b, lang, prob in phrases]
             raw, info = [], None
-            runs = language_runs(split_at_switches(usable, partial(_language, model, samples)), len(samples), major)
+            runs = language_runs(split_at_switches(usable, partial(_language, model, samples)), len(samples), run_langs)
             for a, b, lang in runs:
                 segments, info = _run(model, samples[a:b], language=lang)
                 raw += [_raw(s, a / SAMPLE_RATE) for s in segments]
             # A phrase in the wrong run's language often comes back with no text at all.
-            raw = fill_holes(model, samples, raw, [(a / SAMPLE_RATE, b / SAMPLE_RATE) for a, b in vad], timeline, [(a / SAMPLE_RATE, b / SAMPLE_RATE, x) for a, b, x in runs])
+            raw = fill_holes(
+                model, samples, raw, [(a / SAMPLE_RATE, b / SAMPLE_RATE) for a, b in vad], timeline,
+                [(a / SAMPLE_RATE, b / SAMPLE_RATE, x) for a, b, x in runs],
+            )
         else:
             segments, info = _run(model, samples, language=None if mixed else primary, multilingual=mixed)
             raw = [_raw(s) for s in segments]
@@ -347,6 +384,36 @@ def _transcribe(samples: np.ndarray, timeline: list[AudioRegion], model_name: st
         # The GPU is shared: give the memory back as soon as we are done.
         del model
         gc.collect()
+
+
+def detect_model(model_name: str, device: str) -> str | None:
+    """DETECT_MODEL when it, not `model_name`, tells the language on `device`; None when `model_name` does.
+
+    The decoding model tells it on CUDA, when it is light already, and when it
+    is an English-only model (``.en``).
+    """
+    if device == "cuda" or is_light(model_name) or model_name.endswith(".en"):
+        return None
+    return DETECT_MODEL
+
+
+def _detector(model, model_name: str, device: str):
+    """The model that tells the language of the pieces (see detect_model and DETECT_MODEL).
+
+    If DETECT_MODEL cannot be loaded (not downloaded, and no network to get
+    it), `model` tells it, as before 0.7.0.
+    """
+    if detect_model(model_name, device) is None:
+        return model
+    from faster_whisper import WhisperModel
+
+    try:
+        detector = WhisperModel(DETECT_MODEL, device=device, compute_type=COMPUTE_TYPES[device])
+    except Exception as exc:  # noqa: BLE001 - any failure here only costs time
+        log.warning("could not load %s to tell the language (%s); %s tells it", DETECT_MODEL, exc, model_name)
+        return model
+    log.info("language told by %s on %s", DETECT_MODEL, device)
+    return detector
 
 
 def fill_holes(

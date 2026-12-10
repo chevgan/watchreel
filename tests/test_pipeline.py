@@ -122,7 +122,7 @@ def test_a_light_default_model_outside_english_suggests_a_larger_one(tmp_path, m
     assert len(hints) == warned
     if warned:
         assert hints[0].startswith("the speech was recognized with the light small model") and 'MCP: model="large-v3-turbo"' in hints[0]
-        assert "for a more accurate ru transcript" in hints[0] and hints[0].endswith("on a CPU that took about twice the length of the audio in our test")
+        assert "for a more accurate ru transcript" in hints[0] and hints[0].endswith("; that takes longer")
         assert "--device cpu" not in hints[0]
 
 

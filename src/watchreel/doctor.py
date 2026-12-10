@@ -119,15 +119,26 @@ def check_library(dist: str, module: str, used_for: str, load: Callable = import
     return Check(dist, OK, ver)
 
 
-def check_speech_device() -> tuple[Check, str | None]:
-    """The device and model a run with ``--device auto`` picks. Returns the model name too."""
-    from .speech import MODEL_ENV, default_model, env_model, resolve_device
+def check_speech_device() -> tuple[Check, str | None, str | None]:
+    """The device and model a run with ``--device auto`` picks.
+
+    Returns the model name too, and the model that tells the language when it is another one.
+    """
+    from .speech import (
+        MODEL_ENV,
+        default_model,
+        detect_model,
+        env_model,
+        resolve_device,
+    )
 
     device = resolve_device("auto")
     model = default_model(device)
+    detector = detect_model(model, device)
     names = {"cuda": "a CUDA GPU", "mps": "the Apple GPU (mps)", "cpu": "the CPU"}
     source = f" (from {MODEL_ENV})" if env_model() else ""
-    return Check("speech device", OK, f"{names[device]}, model {model}{source}"), model
+    told = f"; {detector} tells the language" if detector else ""
+    return Check("speech device", OK, f"{names[device]}, model {model}{source}{told}"), model, detector
 
 
 def speech_model_cached(model: str) -> bool:
@@ -140,16 +151,18 @@ def speech_model_cached(model: str) -> bool:
     return True
 
 
-def check_models(model: str | None, cached: Callable = speech_model_cached) -> list[Check]:
+def check_models(model: str | None, cached: Callable = speech_model_cached, detector: str | None = None) -> list[Check]:
     from . import ocr, speakers
 
     checks = []
-    if model is not None:
-        if cached(model):
-            checks.append(Check("speech model", OK, f"{model} is downloaded"))
+    for name, which in ((model, "speech model"), (detector, "language check")):
+        if name is None:
+            continue
+        if cached(name):
+            checks.append(Check(which, OK, f"{name} is downloaded"))
         else:
-            size = MODEL_SIZES.get(model, "some")
-            checks.append(Check("speech model", NOTE, f"{model} is not downloaded yet: the first run with speech downloads about {size}"))
+            size = MODEL_SIZES.get(name, "some")
+            checks.append(Check(which, NOTE, f"{name} is not downloaded yet: the first run with speech downloads about {size}"))
     ocr_dir = ocr._cache_dir()
     checks.append(
         _cached_models(
@@ -252,12 +265,12 @@ def run_checks() -> list[Check]:
     checks = [check_tool("ffmpeg"), check_tool("ffprobe")]
     libraries = [check_library(*lib) for lib in LIBRARIES]
     checks += libraries
-    model = None
+    model = detector = None
     if all(c.status != FAIL for c in libraries[:3]):  # the device is asked of CTranslate2
-        device, model = check_speech_device()
+        device, model, detector = check_speech_device()
         checks.append(device)
     if all(c.status != FAIL for c in libraries):
-        checks += check_models(model)
+        checks += check_models(model, detector=detector)
     checks += [check_disk(), check_command()]
     for check in checks:
         check.detail = _home_as_tilde(check.detail)

@@ -1,4 +1,5 @@
 from itertools import pairwise
+from typing import ClassVar
 
 import pytest
 
@@ -299,6 +300,110 @@ def test_a_short_hole_in_the_run_s_own_language_is_left_alone():
     model = FakeModel(" Telegram needs...")
     out = fill_holes(model, samples, raw, [(2.2, 4.4), (5.21, 9.6)], timeline, [(0.0, 5.0, "ru"), (5.0, 10.0, "en")])
     assert [s.text for s in out] == [" Рождается мальчик.", " whole keynote.", " Telegram needs..."] and model.calls == [(0.93, "en")]
+
+
+class FakeWhisper:
+    """WhisperModel stand-in for _transcribe. Sample values carry the second they are at (a 1/100 per second),
+    so a detection or a decode knows where its audio starts. `langs(second)` gives (language, probability)."""
+
+    loaded: ClassVar[list] = []
+
+    def __init__(self, name, device, compute_type, langs=None, fail=False):
+        if fail:
+            raise OSError(f"{name} is not downloaded")
+        self.name, self.langs, self.detected, self.decoded = name, langs, [], []
+        FakeWhisper.loaded.append(self)
+
+    def detect_language(self, audio):
+        second = round(float(audio[0]) * 100)
+        lang, prob = self.langs(second)
+        self.detected.append(second)
+        return lang, prob, [(lang, prob), ("ru" if lang != "ru" else "en", 1 - prob)]
+
+    def transcribe(self, audio, **kw):
+        from types import SimpleNamespace
+
+        start = round(float(audio[0]) * 100)
+        self.decoded.append((start, round(len(audio) / 16000), kw["language"]))
+        seg = SimpleNamespace(start=0.0, end=len(audio) / 16000, text=f" [{kw['language']}]", avg_logprob=-0.3, no_speech_prob=0.05, compression_ratio=1.2)
+        return iter([seg]), SimpleNamespace(language=kw["language"] or "ru", language_probability=0.9)
+
+
+def _transcribe_with(monkeypatch, langs, model="large-v3-turbo", device="mps", detector_fails=False, model_langs=None):
+    import faster_whisper
+    import numpy as np
+
+    from watchreel import speech
+
+    FakeWhisper.loaded = []
+
+    def make(name, device, compute_type):
+        heard = model_langs if model_langs and name == model else langs
+        return FakeWhisper(name, device, compute_type, heard, fail=detector_fails and name == speech.DETECT_MODEL)
+
+    monkeypatch.setattr(faster_whisper, "WhisperModel", make)
+    # 30 s of speech in phrases of 2 s, as the voice detector would cut them.
+    monkeypatch.setattr(speech, "speech_phrases", lambda samples: [(s * 16000, (s + 2) * 16000) for s in range(0, 30, 2)])
+    samples = (np.repeat(np.arange(30), 16000) / 100).astype(np.float32)
+    return speech._transcribe(samples, [AudioRegion(0, 30, "speech", 0.9)], model, device)
+
+
+def test_a_confident_piece_in_a_minor_language_is_decoded_in_that_language(monkeypatch):
+    # One English sentence (8-10 s) in 30 s of Russian: 7 % of the speech, under MIXED_SHARE.
+    # Decoded in Russian as one clip, it came back translated into Russian.
+    result = _transcribe_with(monkeypatch, lambda s: ("en", 0.99) if 8 <= s < 10 else ("ru", 0.98), model="small")
+    decoder = FakeWhisper.loaded[0]
+    assert result.mixed is False and result.language == "ru" and [x.code for x in result.languages] == ["ru", "en"]
+    assert [lang for _, _, lang in decoder.decoded] == ["ru", "en", "ru"]
+    en = next((start, length) for start, length, lang in decoder.decoded if lang == "en")
+    assert en[0] <= 8 and en[0] + en[1] >= 10
+    assert [s.text for s in result.segments] == [" [ru]", " [en]", " [ru]"]
+
+
+def test_an_unsure_piece_in_a_minor_language_does_not_split_the_clip(monkeypatch):
+    result = _transcribe_with(monkeypatch, lambda s: ("en", 0.7) if 8 <= s < 10 else ("ru", 0.98), model="small")
+    assert FakeWhisper.loaded[0].decoded == [(0, 30, "ru")] and result.mixed is False
+
+
+@pytest.mark.parametrize(
+    ("model", "device", "detector"),
+    [
+        ("large-v3-turbo", "mps", "small"),
+        ("large-v3-turbo", "cpu", "small"),
+        ("medium", "mps", "small"),
+        ("large-v3", "cuda", "large-v3"),  # the decoding model is cheap to tell the language with on CUDA
+        ("small", "mps", "small"),  # already light: no second model
+        ("medium.en", "mps", "medium.en"),  # English only: as before
+    ],
+)
+def test_the_language_is_told_by_small_on_the_apple_gpu_and_the_cpu(monkeypatch, model, device, detector):
+    _transcribe_with(monkeypatch, lambda s: ("ru", 0.98), model=model, device=device)
+    teller = [m for m in FakeWhisper.loaded if m.detected]
+    assert [m.name for m in FakeWhisper.loaded] == ([model, detector] if detector != model else [model])
+    assert [m.name for m in teller] == [detector] and FakeWhisper.loaded[0].decoded == [(0, 30, "ru")]
+
+
+def test_small_tells_the_pieces_and_the_decoding_model_confirms_the_island_and_places_the_switches(monkeypatch):
+    _transcribe_with(monkeypatch, lambda s: ("en", 0.99) if 8 <= s < 10 else ("ru", 0.98))
+    decoder, small = FakeWhisper.loaded
+    assert small.name == "small" and small.detected == list(range(0, 30, 2))
+    # 8: the island checked again; 7-10: the halves around the two switches.
+    assert sorted(decoder.detected) == [7, 8, 8, 9, 10]
+    assert [lang for _, _, lang in decoder.decoded] == ["ru", "en", "ru"]
+
+
+def test_an_island_the_decoding_model_does_not_hear_is_dropped(monkeypatch):
+    # small heard English (0.84) in a Russian sentence full of English terms; turbo hears Russian there.
+    # Cut into runs, the Russian run spelled the terms in Cyrillic.
+    result = _transcribe_with(monkeypatch, lambda s: ("en", 0.84) if 8 <= s < 10 else ("ru", 0.98), model_langs=lambda s: ("ru", 0.65))
+    assert FakeWhisper.loaded[0].decoded == [(0, 30, "ru")] and FakeWhisper.loaded[0].detected == [8]
+    assert [x.code for x in result.languages] == ["ru", "en"] and result.mixed is False
+
+
+def test_when_small_cannot_be_loaded_the_decoding_model_tells_the_language(monkeypatch):
+    result = _transcribe_with(monkeypatch, lambda s: ("ru", 0.98), detector_fails=True)
+    assert [m.name for m in FakeWhisper.loaded] == ["large-v3-turbo"] and FakeWhisper.loaded[0].detected
+    assert result.model == "large-v3-turbo" and result.language == "ru"
 
 
 def _pick_format(formats):

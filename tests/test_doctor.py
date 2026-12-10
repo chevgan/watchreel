@@ -187,9 +187,26 @@ def test_doctor_does_not_open_a_network_connection(monkeypatch):
 
 
 def test_speech_device_names_the_model_set_in_the_environment(monkeypatch):
+    from watchreel import speech
+
+    monkeypatch.setattr(speech, "resolve_device", lambda requested: "cuda")
     monkeypatch.setenv("WATCHREEL_MODEL", "medium")
-    check, model = doctor.check_speech_device()
-    assert model == "medium" and check.detail.endswith("model medium (from WATCHREEL_MODEL)")
+    check, model, detector = doctor.check_speech_device()
+    assert model == "medium" and detector is None and check.detail.endswith("model medium (from WATCHREEL_MODEL)")
     monkeypatch.delenv("WATCHREEL_MODEL")
-    check, model = doctor.check_speech_device()
-    assert "WATCHREEL_MODEL" not in check.detail
+    check, model, detector = doctor.check_speech_device()
+    assert "WATCHREEL_MODEL" not in check.detail and model == "large-v3"
+
+
+def test_on_the_apple_gpu_doctor_names_and_checks_the_model_that_tells_the_language(monkeypatch, tmp_path):
+    from watchreel import speech
+
+    monkeypatch.setattr(speech, "resolve_device", lambda requested: "mps")
+    monkeypatch.delenv("WATCHREEL_MODEL", raising=False)
+    check, model, detector = doctor.check_speech_device()
+    assert (model, detector) == ("large-v3-turbo", "small")
+    assert check.detail == "the Apple GPU (mps), model large-v3-turbo; small tells the language"
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    checks = doctor.check_models(model, cached=lambda name: name == "large-v3-turbo", detector=detector)
+    assert [(c.name, c.status) for c in checks[:2]] == [("speech model", OK), ("language check", NOTE)]
+    assert checks[1].detail == "small is not downloaded yet: the first run with speech downloads about 0.5 GB"
