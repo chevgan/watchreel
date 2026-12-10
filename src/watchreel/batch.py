@@ -265,7 +265,7 @@ def render(summary: Summary) -> str:
     reel = summary.mode == "reel"
     head = ["#", "video", "date", "age (days)", "length", "views", "x median", "likes"]
     if reel:
-        head += ["hook (speech)", "hook (text)", "cuts/10s", "wpm", "text share", "word captions", "ending (speech)", "ending (text)", "loops"]
+        head += ["first 3 s (speech)", "first 3 s (text)", "cuts/10s", "wpm", "text share", "word captions", "last 5 s (speech)", "last 5 s (text)", "loops"]
     lines += ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     for i, r in enumerate(summary.rows, 1):
         cells = [str(i), f"[{_cell(_short(r.title, 40))}]({r.url})", _cell(r.date), _cell(r.age_days), ts(r.duration), _cell(r.views), _cell(r.views_vs_median), _cell(r.likes)]
@@ -273,7 +273,8 @@ def render(summary: Summary) -> str:
             cells += [_cell(_short(r.hook_speech)), _cell(_short(r.hook_text)), _cell(r.cuts_per_10s), _cell(r.words_per_minute), _cell(r.on_screen_text_share), _cell(r.word_captions), _cell(_short(r.ending_speech, tail=True)), _cell(_short(r.ending_text, tail=True)), _cell(r.loops)]
         lines.append("| " + " | ".join(cells) + " |")
     if reel:
-        lines += ["", f"Long cells are cut to {CELL_CHARS} characters (…): the hook keeps its start, the ending its end. summary.json has the full text."]
+        cut = f"Long cells are cut to {CELL_CHARS} characters (…): the first 3 s keep their start, the last 5 s their end."
+        lines += ["", cut + " summary.json has the full text (hook_speech, hook_text, ending_speech, ending_text)."]
     lines += ["", "## Reports", "", "Each folder also has report.md; pass report.json to get_frames and get_transcript.", ""]
     lines += [f"{i}. {r.folder}/report.json" for i, r in enumerate(summary.rows, 1)]
     if summary.failed:

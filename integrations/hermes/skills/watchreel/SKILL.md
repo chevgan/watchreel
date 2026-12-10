@@ -320,11 +320,14 @@ for the reel links instead.
    so leave it out of the comparison and say so. If there are no view counts,
    say the videos cannot be compared by views and do not pick hits by likes
    or by your own taste.
-2. Compare the hits with the rest, fact by fact: the hook's words, cuts per
-   10 s, words per minute, captions, the ending (from 0.7.0; an older table
-   has calls to action), length, loop. Open the reports or frames of the hits when the difference is visual.
-   A hook or ending cell with "…" is cut (the hook keeps its start, the ending
-   its end): read the whole text in summary.json, or with `get_transcript` on
+2. Compare the hits with the rest, fact by fact: what is said and shown in the
+   first 3 s, cuts per 10 s, words per minute, captions, the last 5 s, length,
+   loop. Open the reports or frames of the hits when the difference is visual.
+   From 0.7.0 these columns are `first 3 s` and `last 5 s`; a 0.6.0 table
+   names the first 3 s `hook` and has calls to action (`CTA`) instead of the
+   last 5 s. A cell with "…" is cut (the first 3 s keep their start, the last
+   5 s their end): read the whole text in summary.json (`hook_speech`,
+   `hook_text`, `ending_speech`, `ending_text`), or with `get_transcript` on
    that video's report.json.
 3. Write **"What the hits share"** (each point with the videos and numbers it
    rests on) and **"What the rest do differently"**. Say plainly that a batch

@@ -68,7 +68,9 @@ def test_batch_rows_compare_views_with_the_median(tmp_path, three_videos):
     assert (tmp_path / batch.source.run_key(three_videos[0]) / "report.md").is_file()
     md = summary.to_markdown()
     assert "| 2 | [Video 2](https://example.com/v/2) | 2026-12-01 | 6 | 0:30 | 5000 | 2.5 | 500 | Stop scrolling! |" in md
-    assert "| ending (speech) | ending (text) | loops |" in md and "| Забирай гайд, жми сюда | Забрать базу | yes |" in md
+    # The columns say which seconds they quote: "hook" in a report means the measured opening, not words.
+    assert "| likes | first 3 s (speech) | first 3 s (text) | cuts/10s |" in md
+    assert "| last 5 s (speech) | last 5 s (text) | loops |" in md and "| Забирай гайд, жми сюда | Забрать базу | yes |" in md
     assert json.loads(summary.to_json())["rows"][0]["url"] == three_videos[0]
     # The summary on disk is the same, and lists report.json paths the MCP tools accept.
     assert json.loads((tmp_path / "summary.json").read_text())["median_views"] == 2000
@@ -267,4 +269,4 @@ def test_long_cells_keep_the_start_of_the_hook_and_the_end_of_the_ending():
     md = batch.Summary(source="s", mode="reel", requested=1, found=1, rows=[row]).to_markdown()
     assert "| " + hook[:59] + "… |" in md
     assert "| …" + ending[-59:] + " |" in md and ending[-59:].endswith("жми сюда, сюда и сюда.")
-    assert "the ending its end. summary.json has the full text." in md
+    assert "the last 5 s their end. summary.json has the full text (hook_speech, hook_text, ending_speech, ending_text)." in md
