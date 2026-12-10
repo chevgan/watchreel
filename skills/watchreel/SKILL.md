@@ -108,7 +108,10 @@ instead of retelling it.
   speech. `⚠ suspect (...)` marks text the recognizer probably invented.
   `(speech, not transcribed)` marks speech the recognizer returned no text for.
 - **On-screen text:** time-stamped text read from the frames; `(caption)` marks a
-  line joined from animated word-by-word subtitles.
+  line joined from animated word-by-word subtitles. It is read by OCR, so take it
+  as a draft: OCR can mix up look-alike characters (0 and O) and join two lines
+  into one. When the answer depends on the exact text (a price, a name, a handle,
+  a link, a quote), open the frame at that time (section 3) and read it there.
 - **Key frames:** file names with times, in `frames/`.
 - **Reel** (with `--mode reel`): the facts listed in section 5.
 
