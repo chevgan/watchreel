@@ -236,6 +236,10 @@ def test_loudness_lands_in_the_reel():
         ("Follow.me and Ok.so, Stand.by, Go.live", False, []),
         ("Use the pink dot app icon", True, []),
         ("join t.me/my_channel or www.example.co", False, [("url", "t.me/my_channel"), ("url", "www.example.co")]),
+        # A log line cut off at the edge of the frame is not a link.
+        ('GET /index.html HTTP/1.1" 200 15234 "http://www.e', False, []),
+        ("see http://www.example.c and https://", False, []),
+        ("https://regex101.com/r/abc, https://кто.рф/x, http://xn--80ak6aa92e.com", False, [("url", "https://regex101.com/r/abc"), ("url", "https://кто.рф/x"), ("url", "http://xn--80ak6aa92e.com")]),
     ],
 )
 def test_find_mentions(text, spoken, found):

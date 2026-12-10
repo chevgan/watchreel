@@ -14,6 +14,7 @@ from __future__ import annotations
 import re
 from itertools import pairwise
 from statistics import median
+from urllib.parse import urlsplit
 
 from .ocr import CAPTION_GAP_S
 from .report import (
@@ -58,12 +59,26 @@ _HASHTAG = re.compile(r"(?<![\w&#/])#(\w*[^\W\d_]\w*)")
 _SPOKEN_DOT = re.compile(rf"(?i)\b(?!(?:the|a|an|this|that|my|your|our|his|her|its|their|red|blue|green|black|white|pink|little)\b)([a-z0-9-]+)\s+(?:dot|точка)\s+({_BARE_TLD}|ру|ком|орг|кз)\b")
 _SPOKEN_TLD = {"ру": "ru", "ком": "com", "орг": "org", "кз": "kz"}
 
+def _has_domain(url: str) -> bool:
+    """A full URL whose host ends in a top-level domain: "http://www.e", cut off at the edge of the frame, has none."""
+    if not url.lower().startswith(("http://", "https://")):
+        return True  # the other patterns already end in a known top-level domain
+    try:
+        host = urlsplit(url).hostname or ""
+    except ValueError:
+        return False
+    labels = host.rstrip(".").split(".")
+    tld = labels[-1]
+    return len(labels) > 1 and all(labels[:-1]) and (tld.startswith("xn--") or (len(tld) >= 2 and tld.isalpha()))
+
+
 def find_mentions(text: str, spoken: bool = False) -> list[tuple[str, str]]:
     """(kind, value) of every @account, link and #hashtag in `text`; `spoken` also reads "name dot com"."""
     if spoken:
         text = _SPOKEN_DOT.sub(lambda m: f"{m.group(1)}.{_SPOKEN_TLD.get(m.group(2).lower(), m.group(2))}", text)
     found = [(m.start(), "account", "@" + m.group(1)) for m in _ACCOUNT.finditer(text)]
-    found += [(m.start(), "url", m.group(0).rstrip(".,;:!?)]}")) for m in _URL.finditer(text)]
+    urls = ((m.start(), m.group(0).rstrip(".,;:!?)]}")) for m in _URL.finditer(text))
+    found += [(start, "url", url) for start, url in urls if _has_domain(url)]
     found += [(m.start(), "hashtag", "#" + m.group(1)) for m in _HASHTAG.finditer(text)]
     return [(kind, value) for _, kind, value in sorted(found)]
 
