@@ -450,6 +450,32 @@ def test_stderr_gets_a_short_language_line_and_the_pieces_go_to_the_debug_log(mo
     assert any(m.startswith("language pieces: [(0.0, 'ru', 0.98)") for m in debug)
 
 
+@pytest.mark.parametrize(
+    ("cached", "stages"),
+    [
+        ({"large-v3-turbo", "small"}, []),
+        ({"large-v3-turbo"}, ["downloading small (about 0.5 GB, once)", "transcribing locally"]),
+        (set(), ["downloading large-v3-turbo (about 1.6 GB, once)", "transcribing locally", "downloading small (about 0.5 GB, once)", "transcribing locally"]),
+    ],
+)
+def test_a_model_download_is_a_stage_of_its_own(monkeypatch, caplog, cached, stages):
+    # The MCP server shows stage lines as progress; a first download used to show as "transcribing".
+    import logging
+
+    from watchreel import speech
+
+    monkeypatch.setattr(speech, "model_cached", lambda name: name in cached)
+    caplog.set_level(logging.INFO, logger="watchreel")
+    _transcribe_with(monkeypatch, lambda s: ("ru", 0.98))
+    assert [r.getMessage().removeprefix("stage speech: ") for r in caplog.records if r.getMessage().startswith("stage ")] == stages
+
+
+def test_a_model_in_a_folder_is_never_downloaded(tmp_path):
+    from watchreel.speech import model_cached
+
+    assert model_cached(str(tmp_path))
+
+
 def test_the_language_line_stays_short_on_two_minutes_of_speech():
     from watchreel.report import Language
     from watchreel.speech import language_summary

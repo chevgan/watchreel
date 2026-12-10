@@ -33,6 +33,7 @@ The report format changes: the reel report moves to schema 0.4 and drops `cta`, 
 
 ### Changed
 - The progress on stderr gives the language check as one short line, such as `language: ru 93%, en 7% (15 pieces, 0 unsure); runs in en, ru`, instead of the language of every 2 s piece. On two minutes of speech that list was over 1 KB on one line, and an agent that runs the command line reads stderr into its context. The per-piece list is still written at the debug log level. MCP clients never saw the line: the server passes on only the stage lines.
+- The first download of a speech model is a stage of its own on stderr and in MCP progress: `stage speech: downloading large-v3-turbo (about 1.6 GB, once)`, and the same for `small` when it tells the language. Before, the progress said "transcribing" for the whole download, and a timeout during the download named that stage.
 - README: OpenClaw now has its own line in the plugins list, `openclaw plugins install @chevgan/watchreel`, which installs the plugin (MCP server and skill) from ClawHub. The skill-only command for OpenClaw is now `openclaw skills install @chevgan/watchreel`. The old one, `skills-sh:chevgan/watchreel/watchreel`, does not find the skill. Both new commands were checked in OpenClaw 2026.12.5, the plugin command in a terminal, answering yes to its two questions.
 
 ## 0.6.0

@@ -41,7 +41,6 @@ LIBRARIES = (
     ("yt-dlp", "yt_dlp", "downloads"),
     ("mcp", "mcp", "the MCP server"),
 )
-MODEL_SIZES = {"small": "0.5 GB", "large-v3-turbo": "1.6 GB", "large-v3": "3 GB"}
 YT_DLP_OLD_DAYS = 120  # sites change their pages: an old yt-dlp stops downloading from them
 LOW_DISK_GB = 4.0  # the largest speech model is about 3 GB
 OCR_MODELS = 3  # text detection, text direction and one recognition model
@@ -146,19 +145,11 @@ def check_speech_device() -> tuple[Check, str | None, str | None]:
     return Check("speech device", OK, f"{names[device]}, model {model}{source}{told}"), model, detector
 
 
-def speech_model_cached(model: str) -> bool:
-    from faster_whisper.utils import download_model
-
-    try:
-        download_model(model, local_files_only=True)
-    except Exception:  # noqa: BLE001 - not in the cache, in any of the ways huggingface_hub says it
-        return False
-    return True
-
-
-def check_models(model: str | None, cached: Callable = speech_model_cached, detector: str | None = None) -> list[Check]:
+def check_models(model: str | None, cached: Callable | None = None, detector: str | None = None) -> list[Check]:
     from . import ocr, speakers
+    from .speech import MODEL_SIZES, model_cached
 
+    cached = cached or model_cached
     checks = []
     for name, which in ((model, "speech model"), (detector, "language check")):
         if name is None:

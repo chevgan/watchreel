@@ -45,6 +45,8 @@ log = logging.getLogger(__name__)
 # large-v3-turbo too.
 DEFAULT_MODELS = {"cuda": "large-v3", "mps": "large-v3-turbo", "cpu": "large-v3-turbo"}
 MODEL_ENV = "WATCHREEL_MODEL"
+# What the first run downloads for a model (the faster-whisper files on Hugging Face).
+MODEL_SIZES = {"small": "0.5 GB", "large-v3-turbo": "1.6 GB", "turbo": "1.6 GB", "large-v3": "3 GB"}
 LIGHT_MODELS = ("tiny", "base", "small")
 # On Apple GPUs (MPS) CTranslate2 turns int8 requests into float16 anyway.
 COMPUTE_TYPES = {"cuda": "float16", "mps": "float16", "cpu": "int8"}
@@ -153,6 +155,37 @@ def check_model(model: str | None) -> None:
     raise BadArguments(
         f"speech model '{name}'{where} is not a faster-whisper model name, a folder or a Hugging Face repo id; use small, large-v3-turbo or large-v3"
     )
+
+
+def model_cached(name: str) -> bool:
+    """True when the model is a folder or already in the Hugging Face cache. Uses no network."""
+    if os.path.isdir(name):
+        return True
+    from faster_whisper.utils import download_model
+
+    try:
+        download_model(name, local_files_only=True)
+    except Exception:  # noqa: BLE001 - not in the cache, in any of the ways huggingface_hub says it
+        return False
+    return True
+
+
+def load_model(name: str, device: str):
+    """faster-whisper's WhisperModel. A model not on this machine yet is downloaded first, and that is a stage of its own.
+
+    The MCP server turns stage lines into progress: without one the first
+    run shows "transcribing" for the whole download, and a timeout during it
+    blames recognition.
+    """
+    from faster_whisper import WhisperModel
+
+    if model_cached(name):
+        return WhisperModel(name, device=device, compute_type=COMPUTE_TYPES[device])
+    size = f"about {MODEL_SIZES[name]}" if name in MODEL_SIZES else "first use"
+    log.info("stage speech: downloading %s (%s, once)", name, size)
+    model = WhisperModel(name, device=device, compute_type=COMPUTE_TYPES[device])
+    log.info("stage speech: transcribing locally")
+    return model
 
 
 def default_model(device: str) -> str:
@@ -332,16 +365,14 @@ def transcribe(samples: np.ndarray, timeline: list[AudioRegion], model: str | No
 
 def _transcribe(samples: np.ndarray, timeline: list[AudioRegion], model_name: str, device: str) -> Result:
     import ctranslate2
-    from faster_whisper import WhisperModel
+    from huggingface_hub.errors import RepositoryNotFoundError
 
     # CTranslate2 warns that MPS is experimental on every load, and on the CPU
     # of an Apple Silicon Mac it suggests MPS; watchreel already picks MPS there.
     ctranslate2.set_log_level(logging.ERROR)
-    from huggingface_hub.errors import RepositoryNotFoundError
-
     log.info("loading %s on %s", model_name, device)
     try:
-        model = WhisperModel(model_name, device=device, compute_type=COMPUTE_TYPES[device])
+        model = load_model(model_name, device)
     except RepositoryNotFoundError as exc:
         # A name shaped like a repo id passes check_model; Hugging Face has the last word.
         raise BadArguments(f"speech model '{model_name}' is not on Hugging Face, or it is private; use small, large-v3-turbo or large-v3") from exc
@@ -456,10 +487,8 @@ def _detector(model, model_name: str, device: str):
     """
     if detect_model(model_name, device) is None:
         return model
-    from faster_whisper import WhisperModel
-
     try:
-        detector = WhisperModel(DETECT_MODEL, device=device, compute_type=COMPUTE_TYPES[device])
+        detector = load_model(DETECT_MODEL, device)
     except Exception as exc:  # noqa: BLE001 - any failure here only costs time
         log.warning("could not load %s to tell the language (%s); %s tells it", DETECT_MODEL, exc, model_name)
         return model
