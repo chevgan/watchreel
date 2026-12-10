@@ -31,7 +31,7 @@ This folder has no code of its own, only `plugin.json`, `mcp.json` and `skills/w
    hermes plugins enable watchreel
    ```
 
-The first analysis also downloads the speech and OCR models: up to about 2.1 GB on a CPU or an Apple Silicon Mac, about 3 GB when a CUDA GPU is found. That happens inside the tool call, so nothing has to be prepared for it.
+The first analysis also downloads the speech model: up to about 2.1 GB on a CPU or an Apple Silicon Mac, about 3 GB when a CUDA GPU is found. The OCR models (13 MB) come the first time the text on screen is read. That happens inside the tool call, so nothing has to be prepared for it.
 
 ## What runs on your machine
 

@@ -18,7 +18,7 @@ Time per clip and peak GPU memory are measured for every run (a fresh process pe
 
 ### Tools
 
-- **watchreel**, this repository, default settings (`--mode reel` for the reel clips).
+- **watchreel**, this repository, default settings plus `--ocr` (on by default up to 0.7.0, off from 0.8.0), and `--mode reel` for the reel clips. Its times include OCR.
 - **faster-whisper** "bare": the same large-v3 model on CUDA with the library defaults (no VAD, language from the first 30 s, no filters). It shows what watchreel's layers add on top of the recognizer.
 - **[mcp-video-analyzer](https://github.com/guimatheus92/mcp-video-analyzer)** 0.12.1 from npm, its one-shot `analyze` CLI with default settings. Its Whisper fallback runs through `whisper-ctranslate2` on CUDA, as its README documents, twice: with large-v3 (the same model as watchreel) and with its default `tiny`. OCR is its default tesseract.js with `eng+por`.
 - **[claude-video](https://github.com/bradautomates/claude-video)** at commit 03ceb42, local engine, default detail, frames only; it has no OCR. Its speech fallbacks were not run: the local WhisperX installer pins `torch==2.8.0` and `transformers==4.57.6`, which have open OSV advisories, and the cloud ones need a Groq or OpenAI key.

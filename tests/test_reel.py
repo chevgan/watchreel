@@ -240,6 +240,10 @@ def test_loudness_lands_in_the_reel():
         ('GET /index.html HTTP/1.1" 200 15234 "http://www.e', False, []),
         ("see http://www.example.c and https://", False, []),
         ("https://regex101.com/r/abc, https://кто.рф/x, http://xn--80ak6aa92e.com", False, [("url", "https://regex101.com/r/abc"), ("url", "https://кто.рф/x"), ("url", "http://xn--80ak6aa92e.com")]),
+        # Punctuation that is not ASCII right after the host is not part of the link.
+        ("链接：https://example.com。欢迎", False, [("url", "https://example.com")]),
+        ("Try https://lumalabs.ai—it is free, see https://example.com…", False, [("url", "https://lumalabs.ai"), ("url", "https://example.com")]),
+        ("https://example.com:8080/a?b=1 and http://192.168.1.1", False, [("url", "https://example.com:8080/a?b=1")]),
     ],
 )
 def test_find_mentions(text, spoken, found):
@@ -275,6 +279,12 @@ def test_a_site_misheard_in_the_speech_gets_a_warning():
     assert '"lamlabs.ai" heard in the speech at 3.0 s looks like "lumalabs.ai" in the on-screen text' in warnings[0]
 
 
+def test_a_misheard_site_under_a_two_part_ending_gets_a_warning():
+    r = make_report(segments=[seg(1.0, 2.0, "go to lamlabs.co.uk")], spans=[span(1.0, 2.0, "www.lumalabs.co.uk")])
+    (warning,) = misheard_sites(build(r, scenes=[], loop_similarity=None).mentions)
+    assert '"lamlabs.co.uk" heard in the speech at 1.0 s looks like "lumalabs.co.uk"' in warning
+
+
 @pytest.mark.parametrize(
     ("heard", "shown"),
     [
@@ -282,6 +292,9 @@ def test_a_site_misheard_in_the_speech_gets_a_warning():
         ("x.com", "t.me/x"),  # short names: two letters off is another site
         ("google.com", "github.com"),  # more than two letters off
         ("ab.io", "ac.io"),
+        ("github.com", "gitlab.com"),  # two real sites, six letters, two letters apart
+        ("notion.so", "notion.com"),  # the same name under another ending is another site
+        ("bbc.co.uk", "abc.co.uk"),  # names under a two-part ending: three letters, no budget
     ],
 )
 def test_no_warning_for_the_same_or_another_site(heard, shown):
@@ -330,3 +343,16 @@ def test_reel_markdown_gives_each_speech_segment_its_own_line():
     r.reel = build(r, [], None)
     lines = r.to_markdown().split("## Transcript\n")[1].splitlines()
     assert lines[:4] == ["[0:00–0:03] Stop scrolling.", "[0:03–0:06] Here is why.", "[0:06–0:24] The middle.", "[0:25–0:30] Link in bio."]
+
+
+def test_markdown_says_when_on_screen_text_was_not_read():
+    # From 0.8.0 OCR runs only when asked: "not read" must not look like "no text on screen".
+    r = make_report(segments=[seg(1.0, 2.0, "hello")], frame_times=[0.1, 1.0])
+    r.reel = build(r, scenes=[], loop_similarity=None)
+    assert "None read on the key frames." in r.to_markdown()
+    r.ocr = Ocr()
+    r.reel = build(r, scenes=[], loop_similarity=None)
+    md = r.to_markdown()
+    assert "## On-screen text\nNot read (run with --ocr, MCP ocr=true)" in md
+    assert "- **Accounts, links, hashtags:** none found in the title, description and speech (on-screen text not read)" in md
+    assert "- **On-screen text:** not measured" in md

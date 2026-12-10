@@ -56,8 +56,9 @@ vertical video. A video's report does not quote the opening or the ending and
 does not list calls to action: read them in the transcript (in reel mode one
 line per speech segment, with its times) and the on-screen text, or get the
 exact words of a stretch with get_transcript(report_path, start, end), and say
-yourself what the viewer is asked to do; if you find
-nothing, say none was found, not that there is none. On-screen text is read
+yourself what the viewer is asked to do; without ocr=true an ask or account shown
+only on screen is in no line, so open the frames of the opening and the end
+first. If you find nothing, say none was found, not that there is none. On-screen text is read
 only with ocr=true; without it, look at the key frames with get_frames to see
 what is written. A frame costs much more context than a line of text, so pass
 ocr=true when the answer needs the text on screen across the whole video

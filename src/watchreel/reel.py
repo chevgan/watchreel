@@ -14,7 +14,6 @@ from __future__ import annotations
 import re
 from itertools import pairwise
 from statistics import median
-from urllib.parse import urlsplit
 
 from .ocr import CAPTION_GAP_S
 from .report import (
@@ -59,17 +58,29 @@ _HASHTAG = re.compile(r"(?<![\w&#/])#(\w*[^\W\d_]\w*)")
 _SPOKEN_DOT = re.compile(rf"(?i)\b(?!(?:the|a|an|this|that|my|your|our|his|her|its|their|red|blue|green|black|white|pink|little)\b)([a-z0-9-]+)\s+(?:dot|точка)\s+({_BARE_TLD}|ру|ком|орг|кз)\b")
 _SPOKEN_TLD = {"ру": "ru", "ком": "com", "орг": "org", "кз": "kz"}
 
-def _has_domain(url: str) -> bool:
-    """A full URL whose host ends in a top-level domain: "http://www.e", cut off at the edge of the frame, has none."""
-    if not url.lower().startswith(("http://", "https://")):
-        return True  # the other patterns already end in a known top-level domain
-    try:
-        host = urlsplit(url).hostname or ""
-    except ValueError:
-        return False
-    labels = host.rstrip(".").split(".")
+# The host of a full URL, and the port: the URL pattern takes everything up to a space, so it can end in
+# punctuation that is not ASCII ("https://example.com。", "https://lumalabs.ai—it").
+_HOST = re.compile(r"(?:[^@/?#]*@)?([\w-]+(?:\.[\w-]+)*)\.?(:\d+)?")
+
+
+def _full_url(url: str) -> str | None:
+    """A full URL cut after its host when other text sticks to it; None when the host has no top-level domain.
+
+    "http://www.e", a log line cut off at the edge of the frame, has none.
+    """
+    scheme, sep, rest = url.partition("://")
+    if not sep:
+        return url  # the other patterns already end in a known top-level domain
+    m = _HOST.match(rest)
+    if not m:
+        return None
+    labels = m.group(1).split(".")
     tld = labels[-1]
-    return len(labels) > 1 and all(labels[:-1]) and (tld.startswith("xn--") or (len(tld) >= 2 and tld.isalpha()))
+    if len(labels) < 2 or not (tld.lower().startswith("xn--") or (len(tld) >= 2 and tld.isalpha())):
+        return None
+    if m.end() < len(rest) and rest[m.end()] not in "/?#":
+        return url[: len(scheme) + 3 + m.end()]
+    return url
 
 
 def find_mentions(text: str, spoken: bool = False) -> list[tuple[str, str]]:
@@ -77,8 +88,8 @@ def find_mentions(text: str, spoken: bool = False) -> list[tuple[str, str]]:
     if spoken:
         text = _SPOKEN_DOT.sub(lambda m: f"{m.group(1)}.{_SPOKEN_TLD.get(m.group(2).lower(), m.group(2))}", text)
     found = [(m.start(), "account", "@" + m.group(1)) for m in _ACCOUNT.finditer(text)]
-    urls = ((m.start(), m.group(0).rstrip(".,;:!?)]}")) for m in _URL.finditer(text))
-    found += [(start, "url", url) for start, url in urls if _has_domain(url)]
+    urls = ((m.start(), _full_url(m.group(0).rstrip(".,;:!?)]}"))) for m in _URL.finditer(text))
+    found += [(start, "url", url) for start, url in urls if url]
     found += [(m.start(), "hashtag", "#" + m.group(1)) for m in _HASHTAG.finditer(text)]
     return [(kind, value) for _, kind, value in sorted(found)]
 
@@ -106,10 +117,16 @@ def _mentions(report: Report, said: list[Segment]) -> list[Mention]:
 _SOURCE_NAMES = {"text": "the on-screen text", "description": "the description", "title": "the title"}
 
 
-def _site(url: str) -> str:
-    """The last two labels of a link's host, lowercased: "https://app.lumalabs.ai/x" -> "lumalabs.ai"."""
-    host = url.split("://", 1)[-1].split("/", 1)[0].split(":", 1)[0].lower().rstrip(".")
-    return ".".join(host.split(".")[-2:])
+_SECOND_LEVEL = frozenset({"co", "com", "net", "org", "gov", "ac", "edu"})
+
+
+def _site(url: str) -> tuple[str, str]:
+    """(name, suffix) of a link's site: "https://app.lumalabs.ai/x" -> ("lumalabs", "ai"), "www.bbc.co.uk" -> ("bbc", "co.uk")."""
+    host = url.split("://", 1)[-1].split("/", 1)[0].split("?", 1)[0].split(":", 1)[0].lower().rstrip(".")
+    labels = host.split(".")
+    keep = 3 if len(labels) >= 3 and labels[-2] in _SECOND_LEVEL and len(labels[-1]) == 2 else 2
+    labels = labels[-keep:]
+    return labels[0], ".".join(labels[1:])
 
 
 def _edit_distance(a: str, b: str) -> int:
@@ -125,7 +142,8 @@ def misheard_sites(mentions: list[Mention]) -> list[str]:
     """Warnings for a site heard in the speech that is one or two letters off a site in the text, title or description.
 
     The speech recognizer spells a site it does not know by ear ("lamlabs.ai" for "lumalabs.ai"); the
-    on-screen text and the description usually have it right. The mention itself is kept as heard.
+    on-screen text and the description usually have it right. Only names under the same ending are
+    compared: "notion.so" and "notion.com" are two sites. The mention itself is kept as heard.
     """
     seen = [(_site(m.value), m) for m in mentions if m.kind == "url" and m.source != "speech"]
     known = {site for site, _ in seen}
@@ -137,17 +155,19 @@ def misheard_sites(mentions: list[Mention]) -> list[str]:
         if heard in known:
             continue
         close = []
-        for site, other in seen:
-            distance = _edit_distance(heard, site)
-            # A letter for every three of the shorter name, two at most: "ab.io" and "ac.io" are two sites.
-            if 0 < distance <= min(2, min(len(heard.split(".")[0]), len(site.split(".")[0])) // 3):
-                close.append((distance, site, other))
+        for (name, suffix), other in seen:
+            if suffix != heard[1]:
+                continue
+            # One letter off for names of 4 to 6 letters, two for longer ones: "github" and "gitlab" are two sites.
+            shorter = min(len(name), len(heard[0]))
+            budget = 0 if shorter < 4 else 1 if shorter < 7 else 2
+            distance = _edit_distance(heard[0], name)
+            if 0 < distance <= budget:
+                close.append((distance, f"{name}.{suffix}", other))
         if close:
             _, site, other = min(close, key=lambda c: c[0])
-            out.append(
-                f'"{m.value}" heard in the speech at {m.t:.1f} s looks like "{site}" in {_SOURCE_NAMES[other.source]}: '
-                "the speech recognizer may have misspelled it"
-            )
+            t = f" at {m.t:.1f} s" if m.t is not None else ""
+            out.append(f'"{m.value}" heard in the speech{t} looks like "{site}" in {_SOURCE_NAMES[other.source]}: the speech recognizer may have misspelled it')
     return out
 
 

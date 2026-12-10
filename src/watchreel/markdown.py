@@ -85,6 +85,12 @@ def render(r: Report) -> str:
             when = start if start == end else f"{start}–{end}"
             out.append(f"[{when}] " + " | ".join(f"(caption) {s.text}" if s.parts > 1 else s.text for s in _screen_order(spans)))
 
+    elif r.frames.items and r.ocr.engine:
+        out += ["", f"## On-screen text ({r.ocr.engine})", "None read on the key frames."]
+    elif r.frames.items:
+        # From 0.8.0 OCR runs only when asked: without this line "not read" looks like "no text on screen".
+        out += ["", "## On-screen text", "Not read (run with --ocr, MCP ocr=true): look at the key frames for what is written."]
+
     if r.frames.items:
         out += ["", f"## Key frames ({len(r.frames.items)}, in {r.frames.dir})"]
         out.append(" · ".join(f"{ts(f.t)} {f.path.rsplit('/', 1)[-1]}" for f in r.frames.items))
@@ -148,11 +154,12 @@ def _reel_lines(r: Report, reel: Reel) -> list[str]:
     else:
         captions = f"not measured ({_why_captions_unmeasured(r)})"
     out.append(f"- **On-screen text:** {share} · word-by-word captions: {captions}")
+    unread = "" if r.ocr.engine else " (on-screen text not read)"
     if reel.mentions:
         items = [f"{m.value} ({m.source}{' ' + ts(m.t) if m.t is not None else ''})" for m in reel.mentions]
-        out.append("- **Accounts, links, hashtags:** " + " · ".join(items))
+        out.append("- **Accounts, links, hashtags:** " + " · ".join(items) + unread)
     else:
-        out.append("- **Accounts, links, hashtags:** none found")
+        out.append("- **Accounts, links, hashtags:** none found" + (" in the title, description and speech" + unread if unread else ""))
     out.append(f"- **Loudness:** {_loudness(reel)}")
     return out
 

@@ -94,7 +94,7 @@ watchreel https://www.youtube.com/shorts/V8bavr7_k8A --transcript-only --format 
 
 It should print the transcript of a 56-second English lesson that starts with "Welcome to English in a Minute".
 
-If the video cannot be downloaded (exit code 4 or 5), watchreel itself is installed: the site refused this network. Say so and do not ask the user for cookies. A full run, without `--transcript-only`, also downloads the models that read the text on screen the first time, 13 MB.
+If the video cannot be downloaded (exit code 4 or 5), watchreel itself is installed: the site refused this network. Say so and do not ask the user for cookies. A run that reads the text on screen (with `--ocr` from 0.8.0; every full run before) also downloads the OCR models the first time, 13 MB.
 
 ## 5. Tell the user
 

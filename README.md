@@ -136,9 +136,9 @@ Ask the agent "watch this tutorial and make a skill from it". With the watchreel
 
 ## Only the transcript
 
-From 0.8.0 the text on screen is read only with `--ocr` (MCP `ocr=true`): the key frames are kept, and the agent opens the ones it needs. Turn OCR on for slides, code, commands or links shown across a whole video, where reading text costs the agent less than looking at many frames.
+From 0.8.0 the text on screen is read only with `--ocr` (MCP `ocr=true`; do not pass `--ocr` to 0.7.0, which takes it as `--ocr-cjk`): the key frames are kept, and the agent opens the ones it needs. Turn OCR on for slides, code, commands or links shown across a whole video, where reading text costs the agent less than looking at many frames.
 
-Not every video needs frames. `--transcript-only` (MCP `transcript_only=true`) gives the transcript with its speech and music labels, the report and `transcript.srt`, and skips the rest, so it takes less time: 14 s instead of 23 s for a reel-mode run of the same 56-second Short on a Mac. Add `--speakers` for a podcast.
+Not every video needs frames. `--transcript-only` (MCP `transcript_only=true`) gives the transcript with its speech and music labels, the report and `transcript.srt`, and skips the rest, so it takes less time: 14 s instead of 23 s for a reel-mode run of the same 56-second Short on a Mac, with 0.7.0, which also read the text on screen. Add `--speakers` for a podcast.
 
 ## Who speaks when
 
@@ -386,7 +386,7 @@ With the older `langchain-mcp-adapters` package: `MultiServerMCPClient({"watchre
 
 Where watchreel loses, from [the same run](bench/README.md#where-watchreel-loses):
 
-- **Speed.** 15.2 s per clip against 4.0 s for bare faster-whisper on the same GPU: watchreel also classifies the audio, detects the language, extracts frames and runs OCR.
+- **Speed.** 15.2 s per clip against 4.0 s for bare faster-whisper on the same GPU: watchreel also classifies the audio, detects the language, extracts frames and runs OCR (the benchmark turns OCR on).
 - **German.** 1.5 % CER against 0.0 % for bare faster-whisper.
 - **Slow dissolves.** 2 of 5 found as cuts.
 - **Chinese and Japanese on screen** are read only with `--ocr-cjk`, which is off by default.

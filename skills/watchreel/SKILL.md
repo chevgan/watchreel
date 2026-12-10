@@ -61,11 +61,16 @@ watchreel "<url or path>" --format md --out ./watchreel-out/<short-name>
 watchreel "<url>" --mode reel --format md --out ./watchreel-out/<short-name>   # reels, TikToks, Shorts
 watchreel "<url>" --cookies <cookies.txt> ...   # only if the user gives a cookies file
 watchreel "<profile or playlist url>" --batch 10 --format md --out ./watchreel-out/<short-name>   # several videos
-watchreel "<url>" --ocr ...   # read the text on screen: slides, code, commands, links (0.8.0 or newer; before, it was read by default)
+watchreel "<url>" --ocr ...   # read the text on screen: slides, code, commands, links (0.8.0 or newer only, see below)
 watchreel "<url>" --ocr-cjk ...   # the video shows Chinese or Japanese text (MCP: ocr_cjk=true; implies --ocr from 0.8.0)
 watchreel "<url>" --transcript-only ...   # the user only wants what is said: no frames, no on-screen text, faster (MCP: transcript_only=true)
 watchreel "<url>" --speakers ...  # podcast, interview, dialogue: who speaks when (MCP: speakers=true; --num-speakers 2 / num_speakers=2 if the user knows how many)
 ```
+
+`--ocr` exists from watchreel 0.8.0. Check `watchreel --version` before you
+pass it: 0.7.0 and older read the text on screen by default and take `--ocr`
+as `--ocr-cjk`, a second, slow OCR pass. On those versions leave it out. MCP
+`ocr=true` is safe on every version.
 
 Where the transcript of a link comes from (`--subtitles`, MCP `subtitles`):
 `manual` (the default) uses the platform's manual subtitles in the video's
@@ -151,7 +156,8 @@ frame.
 
 After a transcript-only run the report has no key frames and no on-screen text:
 `get_frames` still cuts frames from the downloaded video, but for a question
-about what is written or shown throughout, run the analysis again without it.
+about what is written or shown throughout, run the analysis again without it,
+with `ocr=true` (`--ocr`, 0.8.0 or newer) when the question is about the text.
 
 ## 4. Be honest about speech
 
@@ -207,6 +213,8 @@ Facts in the report:
   about captions.
 - **Accounts, links, hashtags:** @accounts, links and #hashtags from the title,
   description, speech and screen: where the video sends the viewer. Links are not opened.
+  From 0.8.0 the screen is read only with OCR; the line then says "on-screen
+  text not read".
 - **Loudness:** integrated loudness (LUFS), loudness range and true peak.
 - **Loop:** whether the last frame looks like the first.
 
@@ -238,8 +246,12 @@ Steps:
    the viewer is asked to do in the video's words with its time, any code word
    to type (it drives comments), and where it leads (the accounts and links).
    A button or link seen on screen can be part of a demo or a mock-up: open
-   that frame before you call it a call to action. If you find none, say none
-   was found in the speech and text read, not that there is none.
+   that frame before you call it a call to action. Without OCR (the default
+   from 0.8.0) an ask, an @account or "link in bio" shown only on screen is in
+   no line of the report: open the frames of the opening and the last 5 s with
+   `get_frames`, or run again with `ocr=true`, before you say there is none on
+   screen. If you find none, say none was found in the speech and text read,
+   not that there is none.
 6. Note the loop: an ending that matches the opening invites rewatching.
    If the user asks about sound, quote the loudness: YouTube turns videos louder
    than about -14 LUFS down, and a true peak above -1 dBFS can clip when the
