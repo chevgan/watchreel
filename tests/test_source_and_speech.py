@@ -327,6 +327,104 @@ def test_speech_in_the_other_language_left_without_text_is_transcribed_on_its_ow
     assert fill_holes(FakeModel(""), samples, raw, phrases, timeline, [(0.0, 9.7, "en"), (9.7, 20.0, "ru")]) == raw
 
 
+class FakeWordModel(FakeModel):
+    """Whisper stand-in with word times: says the words of `segments` (start, end, text; seconds into the decoded audio) that end inside it."""
+
+    def __init__(self, *segments):
+        super().__init__("")
+        self.segments = segments
+
+    def transcribe(self, audio, **kw):
+        from types import SimpleNamespace
+
+        n = round(len(audio) / 16000, 2)
+        self.calls.append((n, kw["language"]))
+        out = []
+        for seg in self.segments:
+            ws = [SimpleNamespace(start=a, end=b, word=t, probability=0.9) for a, b, t in seg if b <= n]
+            if ws:
+                text = "".join(w.word for w in ws)
+                out.append(SimpleNamespace(start=ws[0].start, end=ws[-1].end, text=text, avg_logprob=-0.3, no_speech_prob=0.05, compression_ratio=1.0, words=ws))
+        return iter(out), None
+
+
+def test_a_hole_runs_on_over_the_stretched_first_word_of_the_next_segment():
+    import numpy as np
+
+    samples = np.zeros(20 * 16000, dtype=np.float32)
+    timeline = [AudioRegion(0, 10, "speech", 0.9)]
+    # The benchmark's mixed_ru_en_inserts on large-v3: word times start «Испанцы» at 4.74 s,
+    # over the end of the English insert ("sense" is 4.70-4.90 s; the word itself starts
+    # about 5.06 s). Cut at 4.74 s the insert came back as "you that didn't seem to make".
+    raw = [
+        RawSegment(0.0, 3.62, " Результаты размещены на сайте.", words=[(0.0, 0.52, " Результаты", 1.0), (3.2, 3.62, " сайте.", 1.0)]),
+        RawSegment(4.74, 8.44, " Испанцы начали период.", words=[(4.74, 5.58, " Испанцы", 0.98), (5.58, 6.06, " начали", 1.0), (6.06, 8.44, " период.", 1.0)]),
+    ]
+    insert = [(0.1, 0.36, " That"), (0.36, 0.7, " didn't"), (0.7, 0.82, " seem"), (0.82, 0.94, " to"), (0.94, 1.08, " make"), (1.08, 1.28, " sense."), (1.44, 1.62, " Ис")]
+    model = FakeWordModel(insert)
+    out = fill_holes(model, samples, raw, [(0.0, 9.0)], timeline, [(0.0, 8.48, "ru"), (8.48, 10.0, "en")])
+    # Decoded up to 0.5 s into the next segment's first word; a word that ends more than 0.3 s
+    # past the hole ("Ис", 5.06-5.24 s, past 5.04 s) is the next segment's.
+    assert model.calls == [(1.62, "en")]
+    assert [(round(s.start, 2), round(s.end, 2), s.text) for s in out] == [
+        (0.0, 3.62, " Результаты размещены на сайте."),
+        (3.72, 4.9, " That didn't seem to make sense."),
+        (4.9, 8.44, " Испанцы начали период."),
+    ]
+    # The next segment now starts where the insert ends, and so does its first word.
+    assert out[2].words[0] == (4.9, 5.58, " Испанцы", 0.98)
+    # With large-v3-turbo "sense" came out at 4.78-4.98 s, after the hole's end and 0.24 s past it.
+    mac = [(0.1, 0.48, " That"), (0.48, 0.74, " didn't"), (0.74, 0.86, " seem"), (0.86, 1.0, " to"), (1.0, 1.16, " make"), (1.16, 1.36, " sense.")]
+    out = fill_holes(FakeWordModel(mac), samples, raw, [(0.0, 9.0)], timeline, [(0.0, 8.48, "ru"), (8.48, 10.0, "en")])
+    assert out[1].text == " That didn't seem to make sense." and round(out[2].start, 2) == 4.98
+    # A hole before a segment without word times is not extended.
+    raw[1].words = None
+    model = FakeWordModel(insert)
+    fill_holes(model, samples, raw, [(0.0, 9.0)], timeline, [(0.0, 8.48, "ru"), (8.48, 10.0, "en")])
+    assert model.calls == [(1.12, "en")]
+
+
+def test_a_first_word_in_its_place_is_not_taken_into_the_hole_before_it():
+    import numpy as np
+
+    samples = np.zeros(10 * 16000, dtype=np.float32)
+    timeline = [AudioRegion(0, 10, "speech", 0.9)]
+
+    def fill(model, first, word, rest=" мир.", start=3.0):
+        # A hole from `start` to 4.0 s, then a segment whose first word is `word` (start, end).
+        raw = [RawSegment(0.0, start, " Start.", words=[(0.0, start, " Start.", 1.0)]), RawSegment(word[0], 6.0, first + rest, words=[(*word, first, 1.0), (word[1], 6.0, rest, 1.0)])]
+        out = fill_holes(model, samples, raw, [(0.0, 6.0)], timeline, [(0.0, 4.0, "en"), (4.0, 10.0, "ru")])
+        return [(round(s.start, 2), round(s.end, 2), s.text) for s in out]
+
+    hello = [(0.1, 0.5, " Hello"), (0.5, 0.8, " there.")]
+    # «Приветствую» is where it is (4.0-4.8 s); decoded in English its start comes back as
+    # "Privet" over 3.92-4.40 s. It ends more than 0.3 s past the hole, so it is not the hole's.
+    model = FakeWordModel([*hello, (0.92, 1.4, " Privet")])
+    assert fill(model, " Приветствую", (4.0, 4.8)) == [(0.0, 3.0, " Start."), (3.1, 3.8, " Hello there."), (4.0, 6.0, " Приветствую мир.")]
+    assert model.calls == [(1.5, "en")]
+    # Neither is a fragment that starts after the hole, next to a long first word in its place.
+    assert fill(FakeWordModel([*hello, (1.05, 1.45, " New")]), " Ну-у-у", (4.0, 5.2))[1:] == [(3.1, 3.8, " Hello there."), (4.0, 6.0, " Ну-у-у мир.")]
+    # The hole's own last word, aligned past that, is cut at the hole's end, as without the run-on.
+    assert fill(FakeWordModel([(0.1, 0.5, " Hello"), (0.5, 1.4, " there.")]), " Приветствую", (4.0, 4.8))[1:] == [(3.1, 4.0, " Hello there."), (4.0, 6.0, " Приветствую мир.")]
+    # Not when its start takes in the pause before it, with most of it past the hole.
+    assert fill(FakeWordModel([*hello, (0.8, 1.5, " Privet")]), " Приветствую", (4.0, 4.8))[1:] == [(3.1, 3.8, " Hello there."), (4.0, 6.0, " Приветствую мир.")]
+    # A first word under 0.6 s is not run over: «И» (0.08 s) would be decoded again in the hole.
+    model = FakeWordModel([(0.1, 0.4, " Смотрите"), (0.4, 0.7, " на"), (0.7, 1.0, " сайте."), (1.0, 1.08, " и")])
+    assert fill(model, " И", (4.0, 4.08), " дальше.")[1:] == [(3.1, 4.0, " Смотрите на сайте."), (4.0, 6.0, " И дальше.")]
+    assert model.calls == [(1.0, "en")]
+    # A last word that the next one starts with is dropped only when it starts at the hole's end:
+    # "can" before «Canada» and «да» before «Давай» are words of their own.
+    assert fill(FakeWordModel([(0.1, 0.4, " Yes"), (0.4, 0.6, " we"), (0.6, 0.95, " can")]), " Canada", (4.0, 4.7))[1][2] == " Yes we can"
+    assert fill(FakeWordModel([(0.1, 0.4, " Он"), (0.4, 0.9, " сказал"), (0.9, 1.15, " да.")]), " Давай", (4.0, 4.7))[1][2] == " Он сказал да."
+    out = fill(FakeWordModel([(0.1, 0.4, " Yes"), (0.4, 0.6, " we"), (0.6, 0.95, " can"), (0.98, 1.15, " Ca")]), " Canada", (4.0, 4.7))
+    assert out[1][2] == " Yes we can" and out[2][0] == 4.0
+    # A first word with no length is not run over; the hole is cut where it was (2.0 + 0.78 > 2.78 in floats).
+    model = FakeWordModel([(0.1, 0.5, " Hello"), (0.5, 0.78, " there.")])
+    raw = [RawSegment(0.0, 2.0, " Start.", words=[(0.0, 2.0, " Start.", 1.0)]), RawSegment(2.78, 6.0, " Ну мир.", words=[(2.78, 2.78, " Ну", 0.1), (2.78, 6.0, " мир.", 1.0)])]
+    out = fill_holes(model, samples, raw, [(0.0, 6.0)], timeline, [(0.0, 2.0, "en"), (2.0, 10.0, "ru")])
+    assert out[1].text == " Hello there." and model.calls == [(0.78, "en")]
+
+
 def test_a_short_hole_in_the_run_s_own_language_is_left_alone():
     import numpy as np
 

@@ -24,7 +24,7 @@ import platform
 import re
 import sys
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import partial
 from itertools import pairwise
 
@@ -33,7 +33,12 @@ import numpy as np
 from .audio import SAMPLE_RATE
 from .errors import BadArguments, MissingDependency
 from .report import AudioRegion, Language
-from .segments import UNTRANSCRIBED_PHRASE_MIN_S, RawSegment, untranscribed_phrases
+from .segments import (
+    UNTRANSCRIBED_PHRASE_MIN_S,
+    RawSegment,
+    normalize,
+    untranscribed_phrases,
+)
 
 log = logging.getLogger(__name__)
 
@@ -88,6 +93,27 @@ DETECT_MODEL = "small"
 # length (see fill_holes). Shorter stretches are mostly timestamp drift, and too short
 # to tell a language on.
 FILL_MIN_S = 0.5
+# Word times start a segment at its first word, and after speech in another
+# language that word can start too early: on the benchmark's mixed_ru_en_inserts
+# «Испанцы» got 4.74-5.58 s, over the "sense" (4.70-4.90 s) of the English insert
+# before it, so the insert, decoded alone up to 4.74 s, came back as "you that
+# didn't seem to make". faster-whisper keeps Whisper's own segment start when it
+# is more than 0.5 s after the first word's, so the first word covers at most
+# this much of speech that is not its own (see fill_holes).
+EDGE_S = 0.5
+# A word decoded past the end of such a stretch is its own when it ends at most
+# EDGE_KEEP_S past it: "sense" ended 0.16 s past it with large-v3 on CUDA and
+# 0.24 s with large-v3-turbo on an Apple GPU. Only a first word of at least
+# twice that is run over («Испанцы» was 0.84 and 0.88 s), so it keeps at least
+# half of itself; a shorter one, such as «И», is decoded again in the stretch's
+# language and written twice, and is never the one that starts too early by
+# that much. A word of the stretch that starts more than EDGE_JITTER_S before
+# its end, has at least half of itself in the stretch and runs past EDGE_KEEP_S
+# is kept, cut at the end of the stretch, as before. EDGE_JITTER_S is a margin
+# for word times of two decodes of the same audio (not measured). These limits
+# were set on that one clip.
+EDGE_KEEP_S = 0.3
+EDGE_JITTER_S = 0.1
 
 
 def cuda_device_count() -> int:
@@ -514,18 +540,56 @@ def fill_holes(
     would repeat words; a longer one is lost speech and is decoded too.
     """
     languages = {lang for _, _, lang in runs}
-    added, holes = [], untranscribed_phrases(raw, phrases, timeline, FILL_MIN_S)
+    added, holes, raw = [], untranscribed_phrases(raw, phrases, timeline, FILL_MIN_S), list(raw)
     for a, b in holes:
         audio = samples[int(a * SAMPLE_RATE) : int(b * SAMPLE_RATE)]
         _, _, probs = model.detect_language(audio=audio)
         lang = max((p, code) for code, p in probs if code in languages)[1]
         if lang == next((x for s, e, x in runs if s <= (a + b) / 2 < e), None) and b - a < UNTRANSCRIBED_PHRASE_MIN_S:
             continue
+        # A hole that ends where a segment starts runs on over that segment's first word (EDGE_S).
+        i = next((i for i, s in enumerate(raw) if s.words and abs(s.start - b) < 0.01), None)
+        nxt = raw[i] if i is not None else None
+        if nxt is not None and nxt.words[0][1] - max(nxt.words[0][0], b) < 2 * EDGE_KEEP_S:
+            nxt = None
+        end = b if nxt is None else min(nxt.words[0][1], b + EDGE_S)
         # The voice detector already says this is speech; Whisper's own VAD would cut it again.
-        segments, _ = _run(model, audio, language=lang, vad_filter=False)
-        added += [_raw(s, a) for s in segments]
+        segments, _ = _run(model, samples[int(a * SAMPLE_RATE) : int(end * SAMPLE_RATE)], language=lang, vad_filter=False)
+        new = [_raw(s, a) for s in segments]
+        if nxt is not None:
+            new = _before(new, b, nxt.words[0])
+        if new and nxt is not None and nxt.start < new[-1].end < nxt.words[0][1]:
+            # The next segment starts where this speech ends, and so does its first word.
+            raw[i] = replace(nxt, start=new[-1].end, words=[(new[-1].end, *nxt.words[0][1:]), *nxt.words[1:]])
+        added += new
     log.info("stretches of speech left without text: %d, decoded alone: %d segments", len(holes), len(added))
     return sorted(raw + added, key=lambda s: s.start)
+
+
+def _before(segments: list[RawSegment], b: float, first: tuple[float, float, str, float]) -> list[RawSegment]:
+    """The words of a hole decoded past its end `b` that are its own, and not the next segment's `first` word.
+
+    A word kept ends at most EDGE_KEEP_S past `b`; one that starts well inside the
+    hole, has at least half of itself there and runs on is cut at `b`. A last word
+    that starts at `b` and that `first` starts with is taken for the start of that
+    word, decoded in the same language ("Ca" before "Canada"); a real word of the
+    hole that begins the next word and was placed past `b` is lost with it.
+    """
+    out = []
+    for seg in segments:
+        words = [w if w[1] <= b + EDGE_KEEP_S else (w[0], b, *w[2:]) for w in seg.words or [] if w[1] <= b + EDGE_KEEP_S or (w[0] < b - EDGE_JITTER_S and b - w[0] >= (w[1] - w[0]) / 2)]
+        if not seg.words:
+            if seg.end <= b + EDGE_KEEP_S:
+                out.append(seg)
+        elif words:
+            out.append(seg if words == seg.words else replace(seg, start=words[0][0], end=words[-1][1], text="".join(w[2] for w in words), words=words))
+    if out and out[-1].words:
+        words = out[-1].words
+        last = normalize(words[-1][2])
+        if words[-1][0] > b - EDGE_JITTER_S / 2 and len(last) >= 2 and normalize(first[2]).startswith(last):
+            words = words[:-1]
+            out[-1:] = [replace(out[-1], end=words[-1][1], text="".join(w[2] for w in words), words=words)] if words else []
+    return out
 
 
 def _language(model, samples: np.ndarray, a: int, b: int) -> str | None:
