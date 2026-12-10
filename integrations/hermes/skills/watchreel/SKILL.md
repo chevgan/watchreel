@@ -175,11 +175,12 @@ Facts in the report:
 Steps:
 
 1. Open the first frame and the frame just before the first cut (its time is
-   on the Opening line). MCP:
+   on the Opening line). From 0.7.0 that frame is one of the key frames
+   (reason `opening_end`). Otherwise MCP:
    `get_frames(report_path, timestamps=[0.1, <first cut - 0.25>])`; command
    line: `ffmpeg -ss` as in section 3. Text that animates in is complete just
-   before the cut; the frame at the cut can be mid-transition. With no cut,
-   open one or two frames in the first 3 s.
+   before the cut; the frame at the cut can be mid-transition. With no cut, or
+   a cut in the first half second, open one or two frames in the first 3 s.
    Describe what a viewer sees and hears in the first second: a face, text,
    motion, a question, a bold claim. That is the hook.
 2. Read what is said and shown in the first 3 s word for word, from the transcript

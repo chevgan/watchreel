@@ -388,13 +388,24 @@ def _has_drawtext() -> bool:
     return " drawtext " in out
 
 
-@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
+def _ocr_models_downloaded() -> bool:
+    # The real OCR downloads its models on first use; tests must not need the network.
+    from watchreel.ocr import _cache_dir
+
+    return all((_cache_dir() / name).exists() for name in ("ch_PP-OCRv5_det_mobile.onnx", "eslav_PP-OCRv5_rec_mobile.onnx"))
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None or not _ocr_models_downloaded(), reason="needs ffmpeg and the OCR models already downloaded")
 def test_text_at_the_top_and_the_bottom_has_its_place_on_the_frame(tmp_path):
     import json
     from importlib.resources import files
 
-    import cv2
     import numpy as np
+
+    from watchreel.native import quiet_objc_duplicates
+
+    with quiet_objc_duplicates():
+        import cv2
 
     from watchreel.frames import extract
     from watchreel.ocr import read_frames
