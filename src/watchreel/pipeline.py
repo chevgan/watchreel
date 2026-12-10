@@ -303,6 +303,7 @@ def analyze(
         pauses = audio_mod.voice_pauses(vad) if vad is not None else None
         level = media.loudness(media_path) if probe["has_audio"] else None
         report.reel = reel_mod.build(report, scenes, loop, pauses=pauses, loudness=level, ocr_as_read=ocr_as_read)
+        report.warnings += reel_mod.misheard_sites(report.reel.mentions)
         timings["reel"] = _since(t)
 
     timings["total"] = _since(t_total)

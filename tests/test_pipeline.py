@@ -527,3 +527,17 @@ def test_cli_transcript_only_batch_defaults_to_full_mode(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "analyze_batch", fake_batch)
     assert cli.main(["https://example.com/@user", "--out", str(tmp_path), "--batch", "3", "--transcript-only", "-q"]) == 130
     assert seen["mode"] == "full" and seen["ocr"] is False and seen["frames"] is False
+
+
+def test_reel_warns_about_a_site_misheard_in_the_speech(tmp_path, monkeypatch):
+    from watchreel import audio, source, speech
+    from watchreel.report import AudioRegion
+
+    media = make_video(tmp_path / "v.mp4", "sine=frequency=440:sample_rate=16000", seconds=4)
+    info = {"id": "xyz", "title": "t", "description": "Try it: lumalabs.ai", "extractor_key": "Youtube", "webpage_url": URL}
+    monkeypatch.setattr(source, "download", lambda url, out, *_, **__: source.Download(media_path=media, info=info, cues=None, track=None))
+    monkeypatch.setattr(audio, "classify", lambda samples, **_: [AudioRegion(0.0, 4.0, "speech", 0.9)])
+    said = [RawSegment(0.5, 3.5, "Go to lamlabs.ai and sign up.", -0.2, 0.05, 1.3)]
+    monkeypatch.setattr(speech, "transcribe", lambda *a, **k: speech.Result(segments=said, language="en", model="large-v3", device="cpu"))
+    data = validate(analyze(URL, out_dir=tmp_path / "out", device="cpu", mode="reel", ocr=False, frames=False))
+    assert any('"lamlabs.ai" heard in the speech' in w and '"lumalabs.ai" in the description' in w for w in data["warnings"])

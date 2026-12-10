@@ -103,6 +103,54 @@ def _mentions(report: Report, said: list[Segment]) -> list[Mention]:
     return out
 
 
+_SOURCE_NAMES = {"text": "the on-screen text", "description": "the description", "title": "the title"}
+
+
+def _site(url: str) -> str:
+    """The last two labels of a link's host, lowercased: "https://app.lumalabs.ai/x" -> "lumalabs.ai"."""
+    host = url.split("://", 1)[-1].split("/", 1)[0].split(":", 1)[0].lower().rstrip(".")
+    return ".".join(host.split(".")[-2:])
+
+
+def _edit_distance(a: str, b: str) -> int:
+    row = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        prev, row[0] = row[0], i
+        for j, cb in enumerate(b, 1):
+            prev, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, prev + (ca != cb))
+    return row[-1]
+
+
+def misheard_sites(mentions: list[Mention]) -> list[str]:
+    """Warnings for a site heard in the speech that is one or two letters off a site in the text, title or description.
+
+    The speech recognizer spells a site it does not know by ear ("lamlabs.ai" for "lumalabs.ai"); the
+    on-screen text and the description usually have it right. The mention itself is kept as heard.
+    """
+    seen = [(_site(m.value), m) for m in mentions if m.kind == "url" and m.source != "speech"]
+    known = {site for site, _ in seen}
+    out: list[str] = []
+    for m in mentions:
+        if m.kind != "url" or m.source != "speech":
+            continue
+        heard = _site(m.value)
+        if heard in known:
+            continue
+        close = []
+        for site, other in seen:
+            distance = _edit_distance(heard, site)
+            # A letter for every three of the shorter name, two at most: "ab.io" and "ac.io" are two sites.
+            if 0 < distance <= min(2, min(len(heard.split(".")[0]), len(site.split(".")[0])) // 3):
+                close.append((distance, site, other))
+        if close:
+            _, site, other = min(close, key=lambda c: c[0])
+            out.append(
+                f'"{m.value}" heard in the speech at {m.t:.1f} s looks like "{site}" in {_SOURCE_NAMES[other.source]}: '
+                "the speech recognizer may have misspelled it, use the spelling from the text"
+            )
+    return out
+
+
 def pause_stats(pauses: list[tuple[float, float]]) -> Pauses:
     by_length = {name: 0 for name, _ in PAUSE_BUCKETS}
     for a, b in pauses:

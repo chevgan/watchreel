@@ -3,7 +3,7 @@ import subprocess
 
 import pytest
 
-from watchreel.reel import build, count_cuts, find_mentions
+from watchreel.reel import build, count_cuts, find_mentions, misheard_sites
 from watchreel.report import (
     Frame,
     Frames,
@@ -260,6 +260,33 @@ def test_mentions_come_from_every_source_once():
         ("speech", "example.com", 5.0),
         ("text", "@me", 2.0),
     ]
+
+
+def test_a_site_misheard_in_the_speech_gets_a_warning():
+    r = make_report(
+        segments=[seg(3.0, 6.0, "sign up on lamlabs.ai today"), seg(7.0, 9.0, "and see regex101.com")],
+        spans=[span(2.0, 8.0, "app.lumalabs.ai/dream-machine"), span(7.0, 9.0, "regex101.com")],
+    )
+    r.metadata.description = "Free plan: lumalabs.com"
+    reel = build(r, scenes=[], loop_similarity=None)
+    assert [m.value for m in reel.mentions if m.source == "speech"] == ["lamlabs.ai", "regex101.com"]
+    warnings = misheard_sites(reel.mentions)
+    assert len(warnings) == 1
+    assert '"lamlabs.ai" heard in the speech at 3.0 s looks like "lumalabs.ai" in the on-screen text' in warnings[0]
+
+
+@pytest.mark.parametrize(
+    ("heard", "shown"),
+    [
+        ("example.com", "example.com"),  # the same site
+        ("x.com", "t.me/x"),  # short names: two letters off is another site
+        ("google.com", "github.com"),  # more than two letters off
+        ("ab.io", "ac.io"),
+    ],
+)
+def test_no_warning_for_the_same_or_another_site(heard, shown):
+    r = make_report(segments=[seg(1.0, 2.0, f"go to {heard}")], spans=[span(1.0, 2.0, shown)])
+    assert misheard_sites(build(r, scenes=[], loop_similarity=None).mentions) == []
 
 
 @needs_ffmpeg
