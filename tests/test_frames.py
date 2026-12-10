@@ -80,6 +80,28 @@ def test_brief_events_take_at_most_a_quarter_of_the_budget():
     assert len(picks) == 20 and sum(p[1] == "brief" for p in picks) == 5
 
 
+def test_reel_keeps_the_end_of_the_opening_shot():
+    # A 1:51 reel with its first cut at 2.5 s: the hook line is whole at 2.25 s, mid-transition at 2.5 s.
+    scenes = [(2.5, 0.98), (5.0, 0.71), (10.0, 0.88), (17.0, 1.0)]
+    picks = select_times(111.4, scenes, max_frames=40, first_cut=2.5)
+    assert len(picks) == 40
+    assert picks[:3] == [(0.1, "start", None), (2.25, "opening_end", None), (2.5, "scene", 0.98)]
+    assert sum(p[1] == "opening_end" for p in picks) == 1
+    assert all(p[1] != "opening_end" for p in select_times(111.4, scenes, max_frames=40))
+
+
+def test_end_of_opening_shot_stays_within_the_budget():
+    scenes = [(t + 0.5, 0.9) for t in range(1, 60)]
+    picks = select_times(60, scenes, max_frames=10, first_cut=1.5)
+    assert len(picks) == 10 and (1.25, "opening_end", None) in picks
+    assert select_times(60, scenes, max_frames=1, first_cut=1.5) == [(0.1, "start", None)]
+
+
+def test_an_opening_shorter_than_a_sampling_step_gets_no_second_frame():
+    # A cut at 0.5 s: 0.25 s is the same opening the start frame at 0.1 s shows.
+    assert all(p[1] != "opening_end" for p in select_times(30, [(0.5, 0.9)], max_frames=10, first_cut=0.5))
+
+
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
 
 

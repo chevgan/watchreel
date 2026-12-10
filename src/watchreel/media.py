@@ -86,7 +86,10 @@ def decode_audio(path: Path) -> np.ndarray:
     return np.frombuffer(proc.stdout, dtype=np.float32).copy()
 
 
-def scene_changes(path: Path, threshold: float = 0.1, sample_fps: int = 4, frame_threshold: float = 0.15) -> tuple[list[tuple[float, float]], list[tuple[float, float]]]:
+SCENE_SAMPLE_FPS = 4  # cuts are found on frames sampled this often
+
+
+def scene_changes(path: Path, threshold: float = 0.1, sample_fps: int = SCENE_SAMPLE_FPS, frame_threshold: float = 0.15) -> tuple[list[tuple[float, float]], list[tuple[float, float]]]:
     """Scene-change scores in one decoding pass, as two lists of (time, score).
 
     * sampled: frames compared at `sample_fps` rather than at the native rate,

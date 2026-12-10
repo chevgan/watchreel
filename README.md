@@ -168,7 +168,7 @@ Install watchreel for me: read https://raw.githubusercontent.com/chevgan/watchre
 | `audio` | a timeline of speech / music / noise / silence and their shares |
 | `transcript` | segments with times; where the text came from (original-language subtitles or local recognition); the language, or languages with `mixed_language` when a video switches between them; a `suspect` flag with reasons on text the recognizer probably made up; empty-text segments where speech was heard but not transcribed |
 | `ocr` | on-screen text merged into time spans, captions joined into lines |
-| `frames` | key frames saved as files, with the reason each was picked: start, scene change, brief flash, interval |
+| `frames` | key frames saved as files, with the reason each was picked: start, scene change, brief flash, interval, and from 0.7.0 in reel mode the end of the opening shot |
 | `reel` (`--mode reel`) | hook (when speech starts, the first cut, the first frame and its text), cuts, speech pace, pauses in the voice, on-screen text share, word-by-word captions, @accounts, links and hashtags, loudness in LUFS, loop. From 0.7.0 (schema 0.4) it does not quote the first 3 s and the last 5 s or list calls to action: the agent reads them in the transcript and the on-screen text |
 | `speakers` (`--speakers`) | the voices S1, S2, ... with talk time, share and turns; each speech segment carries its voice |
 | `summary.md`, `summary.json` (`--batch`) | one row per video of a profile, channel or playlist: date, length, views and views against the median, and the reel facts |

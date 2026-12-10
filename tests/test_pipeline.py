@@ -366,6 +366,38 @@ def test_cli_reel_mode(tmp_path, capsys):
     assert reel["words_per_minute"] is None and reel["speech_words"] == 0
 
 
+def _mean_rgb(image: str, x: int, y: int, w: int, h: int) -> tuple[int, int, int]:
+    out = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", image, "-vf", f"crop={w}:{h}:{x}:{y},scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+        capture_output=True, check=True,
+    ).stdout
+    return out[0], out[1], out[2]
+
+
+def test_reel_mode_keeps_a_frame_at_the_end_of_the_opening_shot(tmp_path):
+    # The opening shot builds up its picture as animated text does: a thin white bar at 0.5 s, 1.2 s and 2.0 s,
+    # top to bottom (too small to count as a cut), then a cut to blue at 3 s. Only a frame just before the cut shows all three.
+    video = tmp_path / "hook.mp4"
+    bars = ",".join(f"drawbox=x=40:y={y}:w=100:h=8:color=white:t=fill:enable='gte(t,{t})'" for y, t in ((40, 0.5), (140, 1.2), (240, 2.0)))
+    subprocess.run(
+        [
+            "ffmpeg", "-v", "error", "-y",
+            "-f", "lavfi", "-i", "color=c=black:s=180x320:d=3:r=25",
+            "-f", "lavfi", "-i", "color=c=blue:s=180x320:d=3:r=25",
+            "-filter_complex", f"[0]{bars}[a];[a][1]concat=n=2:v=1,format=yuv420p", str(video),
+        ],
+        check=True,
+    )
+    data = validate(analyze(str(video), out_dir=tmp_path / "out", ocr=False, mode="reel", max_frames=6))
+    assert data["reel"]["hook"]["first_cut"] == 3.0
+    ending = [f for f in data["frames"]["items"] if f["reason"] == "opening_end"]
+    assert [f["t"] for f in ending] == [2.75] and len(data["frames"]["items"]) <= 6
+    assert all(min(_mean_rgb(ending[0]["path"], 50, y + 2, 80, 4)) > 200 for y in (40, 140, 240))
+    assert any(f["reason"] == "scene" and f["t"] == 3.0 for f in data["frames"]["items"])  # the cut keeps its own frame
+    full = validate(analyze(str(video), out_dir=tmp_path / "full", ocr=False, max_frames=6))
+    assert all(f["reason"] != "opening_end" for f in full["frames"]["items"])
+
+
 def test_cli_transcript_only_is_no_ocr_and_no_frames(tmp_path, monkeypatch):
     from watchreel import cli
 

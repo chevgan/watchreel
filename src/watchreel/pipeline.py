@@ -249,7 +249,13 @@ def analyze(
             # Only our own files from an earlier run; never anything else in --out.
             for old in frame_dir.glob("frame_*.jpg"):
                 old.unlink()
-        items = frames_mod.extract(media_path, frame_dir, duration, max_frames, scenes=scenes, changes=changes)
+        first_cut = None
+        if mode == "reel":
+            from .reel import count_cuts
+
+            # The same first cut as reel.hook.first_cut: the end of the opening shot gets a frame of its own.
+            first_cut = next(iter(count_cuts(scenes)), None)
+        items = frames_mod.extract(media_path, frame_dir, duration, max_frames, scenes=scenes, changes=changes, first_cut=first_cut)
         timings["frames"] = _since(t)
         if frames:
             frames_report = Frames(dir=str(frame_dir), items=items)

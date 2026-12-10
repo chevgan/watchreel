@@ -125,7 +125,7 @@
             "properties": {
               "t": {"$ref": "#/$defs/seconds"},
               "path": {"type": "string"},
-              "reason": {"enum": ["start", "brief", "scene", "interval"]},
+              "reason": {"enum": ["start", "opening_end", "brief", "scene", "interval"], "description": "Why the frame was picked. start: the first frame. opening_end: reel mode only, from 0.7.0: the end of the opening shot, 0.25 s before the first cut. brief: something on screen for 0.6 s or less. scene: a scene change. interval: filling a gap."},
               "scene_score": {"type": ["number", "null"]}
             }
           }
