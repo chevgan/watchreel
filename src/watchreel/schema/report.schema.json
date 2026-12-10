@@ -151,7 +151,14 @@
               "text": {"type": "string"},
               "confidence": {"$ref": "#/$defs/prob"},
               "frames": {"type": "integer", "minimum": 1},
-              "parts": {"type": "integer", "minimum": 1, "description": "1 for text read as is. More than 1: a caption line joined from this many short word fragments that appeared one after another while the same words were spoken (animated word-by-word subtitles)."}
+              "parts": {"type": "integer", "minimum": 1, "description": "1 for text read as is. More than 1: a caption line joined from this many short word fragments that appeared one after another while the same words were spoken (animated word-by-word subtitles)."},
+              "box": {
+                "type": ["array", "null"],
+                "items": {"type": "number", "minimum": 0, "maximum": 1},
+                "minItems": 4,
+                "maxItems": 4,
+                "description": "From 0.7.0: [x0, y0, x1, y1], the left, top, right and bottom edges of the text in fractions of the frame width and height (0 is the left or top edge), to 0.01. The mean position over the key frames the text was read on, so it describes where the text stood while shown, not a reading order. For a caption joined from fragments (parts > 1), the box around all of them. Null when the frame size was not known."
+              }
             }
           }
         }

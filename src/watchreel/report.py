@@ -98,6 +98,7 @@ class OcrSpan:
     confidence: float
     frames: int
     parts: int = 1  # >1: a caption line joined from this many word fragments
+    box: list[float] | None = None  # [x0, y0, x1, y1] in fractions of the frame: the mean position while shown
 
 
 @dataclass

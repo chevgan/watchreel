@@ -82,12 +82,20 @@ _CYR_TO_LAT = {c: lat for lat, c in _LAT_TO_CYR.items()}
 
 
 class Line(NamedTuple):
-    """One line read on a frame. `y` is its vertical center and `h` its height, in frame heights."""
+    """One line read on a frame. `y` is its vertical center and `h` its height, in frame heights; `x0` and `x1` its left and right edges, in frame widths."""
 
     text: str
     score: float
     y: float | None = None
     h: float | None = None
+    x0: float | None = None
+    x1: float | None = None
+
+    def box(self) -> tuple[float, float, float, float] | None:
+        """[x0, y0, x1, y1] in fractions of the frame, or None when the frame size was not known."""
+        if None in (self.y, self.h, self.x0, self.x1):
+            return None
+        return (float(self.x0), float(self.y - self.h / 2), float(self.x1), float(self.y + self.h / 2))
 
 
 def is_low_information(text: str, height: float | None = None) -> bool:
@@ -232,13 +240,13 @@ def group_boxes(boxes: list[tuple[list, str, float]], width: int, height: int) -
             if item[1] - prev[2] <= ROW_JOIN_GAP * max(item[3], prev[3]):
                 group.append(item)
                 continue
-            lines.append(_line(group, height))
+            lines.append(_line(group, width, height))
             group = [item]
-        lines.append(_line(group, height))
+        lines.append(_line(group, width, height))
     return lines
 
 
-def _line(group: list, height: int) -> Line:
+def _line(group: list, width: int, height: int) -> Line:
     top = min(g[0] for g in group)
     bottom = max(g[0] + g[3] for g in group)
     return Line(
@@ -246,6 +254,8 @@ def _line(group: list, height: int) -> Line:
         score=sum(g[5] for g in group) / len(group),
         y=((top + bottom) / 2) / height if height else None,
         h=(bottom - top) / height if height else None,
+        x0=min(g[1] for g in group) / width if width else None,
+        x1=max(g[2] for g in group) / width if width else None,
     )
 
 
@@ -348,6 +358,7 @@ class _Open:
     variants: Counter = field(default_factory=Counter)
     scores: list[float] = field(default_factory=list)
     ys: list[float] = field(default_factory=list)
+    boxes: list[tuple[float, float, float, float]] = field(default_factory=list)
     frames: int = 0
 
 
@@ -397,6 +408,8 @@ def merge(
             scores.append(line.score)
             if line.y is not None:
                 match.ys.append(line.y)
+            if (box := line.box()) is not None:
+                match.boxes.append(box)
             match.frames += 1
     closed.extend(open_spans)
     floor = min(OUTLIER_SCORE, median(scores) - OUTLIER_GAP) if len(scores) >= OUTLIER_MIN_LINES else 0.0
@@ -406,12 +419,30 @@ def merge(
         if confidence < floor:
             continue
         text = max(s.variants.items(), key=lambda kv: (kv[1], len(kv[0])))[0]
-        span = OcrSpan(start=round(s.start, 2), end=round(s.end, 2), text=text, confidence=round(confidence, 3), frames=s.frames)
+        span = OcrSpan(start=round(s.start, 2), end=round(s.end, 2), text=text, confidence=round(confidence, 3), frames=s.frames, box=_mean_box(s.boxes))
         spans.append((span, sum(s.ys) / len(s.ys) if s.ys else None))
     spans.sort(key=lambda p: (p[0].start, p[0].end))
     if speech:
         return _join_captions(spans, speech)
     return [span for span, _ in spans]
+
+
+def _mean_box(boxes: list[tuple[float, float, float, float]]) -> list[float] | None:
+    """The mean of each edge over the frames a text was read on, to 0.01 of the frame."""
+    if not boxes:
+        return None
+    return [_frac(sum(b[i] for b in boxes) / len(boxes)) for i in range(4)]
+
+
+def _union_box(boxes: list[list[float] | None]) -> list[float] | None:
+    known = [b for b in boxes if b is not None]
+    if not known:
+        return None
+    return [min(b[0] for b in known), min(b[1] for b in known), max(b[2] for b in known), max(b[3] for b in known)]
+
+
+def _frac(value: float) -> float:
+    return round(min(1.0, max(0.0, value)), 2)
 
 
 def _similar(a: str, b: str, threshold: float) -> bool:
@@ -482,6 +513,7 @@ def _join_captions(spans: list[tuple[OcrSpan, float | None]], speech: list[tuple
                     confidence=round(sum(s.confidence * s.frames for s, _ in members) / n, 3),
                     frames=len({t for s, _ in members for t in (s.start, s.end)}),
                     parts=len(members),
+                    box=_union_box([s.box for s, _ in members]),
                 )
             )
         group.clear()

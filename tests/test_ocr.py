@@ -238,6 +238,51 @@ def test_boxes_on_one_row_join_into_a_line():
     assert 0.39 < lines[0].y < 0.41
 
 
+def test_a_line_keeps_its_left_and_right_edges():
+    boxes = [
+        ([[100, 500], [160, 500], [160, 540], [100, 540]], "Is", 0.9),
+        ([[175, 502], [240, 502], [240, 541], [175, 541]], "the", 0.9),
+        ([[255, 500], [300, 500], [300, 540], [255, 540]], "UK", 0.8),
+    ]
+    (line,) = group_boxes(boxes, width=720, height=1280)
+    assert line.box() == pytest.approx((100 / 720, 500 / 1280, 300 / 720, 541 / 1280))
+    assert Line("no size", 0.9, 0.5).box() is None
+
+
+def test_a_span_has_the_mean_box_of_its_frames():
+    obs = [
+        (0.0, [Line("Top title", 0.95, 0.1, 0.04, 0.2, 0.8), Line("Bottom caption", 0.95, 0.8, 0.04, 0.1, 0.9)]),
+        (1.0, [Line("Top title", 0.95, 0.12, 0.04, 0.22, 0.82)]),
+        (2.0, [Line("Read without a frame size", 0.95)]),
+    ]
+    spans = {s.text: s.box for s in merge(obs)}
+    assert spans == {"Top title": [0.21, 0.09, 0.81, 0.13], "Bottom caption": [0.1, 0.78, 0.9, 0.82], "Read without a frame size": None}
+
+
+def test_a_joined_caption_has_the_box_around_its_fragments():
+    obs = [
+        (0.0, [Line("Well,", 0.9, 0.7, 0.04, 0.4, 0.5)]),
+        (1.0, [Line("Well, maybe", 0.9, 0.7, 0.04, 0.35, 0.6)]),
+        (2.0, [Line("maybe not just yet.", 0.9, 0.71, 0.04, 0.3, 0.7)]),
+    ]
+    (caption,) = merge(obs, speech=[(0.0, 3.0, "Well, maybe not just yet.")])
+    assert caption.parts > 1 and caption.box == [0.3, 0.68, 0.7, 0.73]
+
+
+def test_markdown_lists_lines_of_one_screen_top_to_bottom_then_left_to_right():
+    from watchreel.report import Ocr, OcrSpan, Report, SourceInfo
+
+    def span(text, box):
+        return OcrSpan(start=1.0, end=3.0, text=text, confidence=0.9, frames=2, box=box)
+
+    r = Report(source=SourceInfo(input="clip.mp4", kind="file"))
+    r.ocr = Ocr(engine="x", items=[span("bottom", [0.1, 0.8, 0.9, 0.85]), span("right", [0.6, 0.1, 0.9, 0.15]), span("left", [0.1, 0.1, 0.4, 0.15])])
+    assert "[0:01–0:03] left | right | bottom" in r.to_markdown()
+    # Four labels on one row, their tops 0.01 apart (as read on a real reel): still left to right.
+    r.ocr.items = [span(f"MEC{i}", [x, y, x + 0.08, y + 0.02]) for i, x, y in ((1, 0.15, 0.35), (2, 0.36, 0.34), (3, 0.55, 0.34), (4, 0.76, 0.35))]
+    assert "[0:01–0:03] MEC1 | MEC2 | MEC3 | MEC4" in r.to_markdown()
+
+
 def test_word_captions_matching_speech_join_into_lines():
     # One word group per frame, at the same height, while the speaker says them.
     obs = [
@@ -341,6 +386,41 @@ def _has_drawtext() -> bool:
         return False
     out = subprocess.run(["ffmpeg", "-hide_banner", "-filters"], capture_output=True, text=True, check=False).stdout
     return " drawtext " in out
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
+def test_text_at_the_top_and_the_bottom_has_its_place_on_the_frame(tmp_path):
+    import json
+    from importlib.resources import files
+
+    import cv2
+    import numpy as np
+
+    from watchreel.frames import extract
+    from watchreel.ocr import read_frames
+    from watchreel.report import Frames, Ocr, Report, SourceInfo
+
+    jsonschema = pytest.importorskip("jsonschema")
+    # OpenCV's built-in font: no font file or drawtext needed. A vertical 360x640 frame.
+    picture = np.zeros((640, 360, 3), dtype=np.uint8)
+    cv2.putText(picture, "TOP TITLE", (40, 90), cv2.FONT_HERSHEY_SIMPLEX, 1.5, (255, 255, 255), 3)
+    cv2.putText(picture, "BOTTOM LINE", (20, 560), cv2.FONT_HERSHEY_SIMPLEX, 1.4, (255, 255, 255), 3)
+    cv2.imwrite(str(tmp_path / "text.png"), picture)
+    video = tmp_path / "text.mp4"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-loop", "1", "-i", str(tmp_path / "text.png"), "-t", "2", "-r", "25", "-vf", "format=yuv420p", str(video)],
+        check=True,
+    )
+    frames = extract(video, tmp_path / "frames", duration=2.0, max_frames=3)
+    spans, _ = read_frames(frames, device="cpu")
+    boxes = {s.text: s.box for s in spans}
+    assert set(boxes) == {"TOP TITLE", "BOTTOM LINE"}
+    top, bottom = boxes["TOP TITLE"], boxes["BOTTOM LINE"]
+    assert top[3] < 0.2 and bottom[1] > 0.8  # the text sits about 60-90 px from the top and 530-560 px down
+    assert all(0 <= v <= 1 for v in top + bottom) and top[0] < top[2] and bottom[0] < bottom[2]
+    report = Report(source=SourceInfo(input=str(video), kind="file"), frames=Frames(dir=str(tmp_path / "frames"), items=frames), ocr=Ocr(engine="x", device="cpu", items=spans), tool={"name": "watchreel", "version": "test"}, generated_at="2026-12-10T00:00:00+00:00")
+    schema = json.loads(files("watchreel").joinpath("schema/report.schema.json").read_text(encoding="utf-8"))
+    jsonschema.validate(json.loads(report.to_json()), schema)
 
 
 @pytest.mark.skipif(not _has_drawtext() or _font() is None, reason="needs ffmpeg with drawtext and a Cyrillic font")

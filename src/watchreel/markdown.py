@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from .audio import PAUSE_MIN_S
 
 if TYPE_CHECKING:
-    from .report import Reel, Report, Segment
+    from .report import OcrSpan, Reel, Report, Segment
 
 CHUNK_S = 30.0  # merge trusted speech into lines of up to this long (not in reel mode: one line per segment)
 GAP_S = 2.0
@@ -77,19 +77,35 @@ def render(r: Report) -> str:
 
     if r.ocr.items:
         out += ["", f"## On-screen text ({r.ocr.engine}{', on ' + r.ocr.device if r.ocr.device else ''})"]
-        # Lines visible over the same interval belong to one screen: one line each.
-        groups: dict[tuple[str, str], list[str]] = {}
+        # Lines visible over the same interval belong to one screen: one line each, top to bottom, then left to right.
+        groups: dict[tuple[str, str], list[OcrSpan]] = {}
         for span in r.ocr.items:
-            text = f"(caption) {span.text}" if span.parts > 1 else span.text
-            groups.setdefault((ts(span.start), ts(span.end)), []).append(text)
-        for (start, end), texts in groups.items():
+            groups.setdefault((ts(span.start), ts(span.end)), []).append(span)
+        for (start, end), spans in groups.items():
             when = start if start == end else f"{start}–{end}"
-            out.append(f"[{when}] " + " | ".join(texts))
+            out.append(f"[{when}] " + " | ".join(f"(caption) {s.text}" if s.parts > 1 else s.text for s in _screen_order(spans)))
 
     if r.frames.items:
         out += ["", f"## Key frames ({len(r.frames.items)}, in {r.frames.dir})"]
         out.append(" · ".join(f"{ts(f.t)} {f.path.rsplit('/', 1)[-1]}" for f in r.frames.items))
     return "\n".join(out).rstrip() + "\n"
+
+
+def _screen_order(spans: list[OcrSpan]) -> list[OcrSpan]:
+    """Rows top to bottom, each left to right; spans without a box last, as they came.
+
+    A span whose vertical middle lies within a row's top and bottom is on that
+    row, so labels set side by side a pixel or two apart in height stay in order.
+    """
+    rows: list[tuple[float, float, list[OcrSpan]]] = []
+    for span in sorted((s for s in spans if s.box), key=lambda s: s.box[1] + s.box[3]):
+        middle = (span.box[1] + span.box[3]) / 2
+        if rows and rows[-1][0] <= middle <= rows[-1][1]:
+            top, bottom, row = rows[-1]
+            rows[-1] = (min(top, span.box[1]), max(bottom, span.box[3]), [*row, span])
+        else:
+            rows.append((span.box[1], span.box[3], [span]))
+    return [s for _, _, row in rows for s in sorted(row, key=lambda s: s.box[0])] + [s for s in spans if not s.box]
 
 
 def _reel_lines(r: Report, reel: Reel) -> list[str]:
