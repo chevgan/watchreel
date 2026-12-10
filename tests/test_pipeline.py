@@ -431,6 +431,43 @@ def test_first_frame_text_leaves_out_words_a_caption_adds_later(tmp_path, monkey
     assert data["reel"]["hook"]["first_frame_text"] == ["монтаж"]
 
 
+@pytest.mark.parametrize("mode", ["reel", "full"])
+def test_report_with_on_screen_text_matches_the_schema(tmp_path, monkeypatch, mode):
+    # Every other pipeline test runs without OCR. Here OCR is faked below the merging step, so the OCR
+    # section (spans with their box) and, in reel mode, the hook's first-frame text and the end-of-opening frame are checked too.
+    from watchreel import audio, ocr, speech
+    from watchreel.ocr import Line
+    from watchreel.report import AudioRegion
+
+    monkeypatch.setattr(audio, "classify", lambda samples, **_: [AudioRegion(0.0, 6.0, "speech", 0.9)])
+    said = [RawSegment(0.0, 3.0, "Hello there, friends.", -0.2, 0.05, 1.3)]
+    monkeypatch.setattr(speech, "transcribe", lambda *a, **k: speech.Result(segments=said, language="en", model="tiny", device="cpu"))
+    title, hook = Line("WAIT FOR IT", 0.95, 0.1, 0.04, 0.2, 0.8), Line("the whole hook", 0.9, 0.85, 0.04, 0.1, 0.9)
+
+    def observe(frames, device="auto", cjk=False):
+        return [(f.t, [title] if f.t < 2.0 else [title, hook] if f.t < 3.0 else []) for f in sorted(frames, key=lambda f: f.t)], "cpu"
+
+    monkeypatch.setattr(ocr, "observe", observe)
+    video = make_hook_clip(tmp_path / "hook.mp4", with_audio=True)
+    report = analyze(str(video), out_dir=tmp_path / "out", mode=mode, ocr=True, frames=True, max_frames=2)
+    data = validate(report)
+
+    reasons = [f["reason"] for f in data["frames"]["items"]]
+    assert data["ocr"]["engine"] and data["ocr"]["device"] == "cpu"
+    if mode == "full":
+        assert reasons == ["start", "interval"] and data["reel"] is None
+        return
+    assert reasons == ["start", "opening_end"]
+    assert [(s["start"], s["end"], s["text"], s["box"]) for s in data["ocr"]["items"]] == [
+        (0.1, 2.75, "WAIT FOR IT", [0.2, 0.08, 0.8, 0.12]),
+        (2.75, 2.75, "the whole hook", [0.1, 0.83, 0.9, 0.87]),
+    ]
+    reel = data["reel"]
+    assert reel["hook"]["first_frame_text"] == ["WAIT FOR IT"]
+    assert reel["on_screen_text_share"] == 1.0
+    assert "text on the first frame: WAIT FOR IT" in report.to_markdown()
+
+
 def test_cli_transcript_only_is_no_ocr_and_no_frames(tmp_path, monkeypatch):
     from watchreel import cli
 
