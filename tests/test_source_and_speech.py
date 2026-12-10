@@ -132,6 +132,9 @@ def test_light_models():
         ("mps", "MPS backend out of memory", "large-v3", True, "large-v3"),
         # A broken model file is not the GPU's fault: no CPU retry, no second download.
         ("mps", "Unable to open file 'model.bin' in model '/cache/large-v3-turbo'", None, False, None),
+        # "mps" inside another word is not about the GPU.
+        ("mps", "word_timestamps requires a list", None, False, None),
+        ("mps", "Unable to open file 'model.bin' in model '/Users/lamps/large-v3-turbo'", None, False, None),
         ("cuda", "CUDA failed with error out of memory", None, True, "large-v3-turbo"),
         # On CUDA an error that is not about the GPU is a real error, not a reason to retry.
         ("cuda", "unsupported audio", None, False, None),

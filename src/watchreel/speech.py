@@ -21,6 +21,7 @@ import gc
 import logging
 import os
 import platform
+import re
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -270,11 +271,15 @@ def _is_cuda_failure(exc: Exception) -> bool:
     return any(k in text for k in ("cuda", "cublas", "cudnn", "out of memory"))
 
 
+# CTranslate2's Metal errors name MPS or Metal as a word ("MPS buffer allocation
+# failed", "Metal command buffer failed"); a model file that cannot be opened or
+# a download that broke is not a reason to blame the GPU, and neither is "mps"
+# inside another word (word_timestamps, a path like /Users/lamps/).
+_MPS_ERROR = re.compile(r"\b(mps|metal)\b|out of memory", re.IGNORECASE)
+
+
 def _is_mps_failure(exc: Exception) -> bool:
-    # CTranslate2's Metal errors name MPS or Metal; a model file that cannot be
-    # opened or a download that broke is not a reason to blame the GPU.
-    text = str(exc).lower()
-    return any(k in text for k in ("mps", "metal", "out of memory"))
+    return bool(_MPS_ERROR.search(str(exc)))
 
 
 GPU_NAMES = {"cuda": "CUDA", "mps": "the Apple GPU (MPS)"}
