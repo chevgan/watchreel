@@ -198,6 +198,20 @@ def test_speech_device_names_the_model_set_in_the_environment(monkeypatch):
     assert "WATCHREEL_MODEL" not in check.detail and model == "large-v3"
 
 
+def test_a_wrong_model_in_the_environment_fails(monkeypatch, tmp_path):
+    from watchreel import speech
+
+    monkeypatch.setattr(speech, "resolve_device", lambda requested: "mps")
+    monkeypatch.setenv("WATCHREEL_MODEL", "foo")
+    check, model, detector = doctor.check_speech_device()
+    assert check.status == FAIL and (model, detector) == (None, None)
+    assert "speech model 'foo' (set in WATCHREEL_MODEL) is not a faster-whisper model name" in check.detail
+    assert check.fix.startswith("unset WATCHREEL_MODEL")
+    # A model without a known size says it is downloaded, not "about some".
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    assert doctor.check_models("medium", cached=lambda name: False)[0].detail == "medium is not downloaded yet: the first run with speech downloads it"
+
+
 def test_on_the_apple_gpu_doctor_names_and_checks_the_model_that_tells_the_language(monkeypatch, tmp_path):
     from watchreel import speech
 

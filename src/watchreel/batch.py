@@ -34,7 +34,7 @@ FRESH_DAYS = 7
 # so videos can be compared without opening every report; the reports keep the whole transcript.
 OPENING_S = 3.0
 ENDING_S = 5.0
-_BY_EXIT_CODE = {cls.exit_code: cls for cls in (errors.SourceNotFound, errors.NeedsCookies, errors.DownloadFailed, errors.MissingDependency, errors.ProcessingFailed)}
+_BY_EXIT_CODE = {cls.exit_code: cls for cls in (errors.BadArguments, errors.SourceNotFound, errors.NeedsCookies, errors.DownloadFailed, errors.MissingDependency, errors.ProcessingFailed)}
 
 
 @dataclass
@@ -202,9 +202,11 @@ def analyze_batch(url: str, out_dir: str | Path, *, limit: int = DEFAULT_BATCH, 
     after every video. Other keyword arguments go to `analyze()`.
     """
     from .pipeline import analyze, write_outputs
+    from .speech import check_model
 
     if not 1 <= limit <= MAX_BATCH:
         raise ValueError(f"limit must be between 1 and {MAX_BATCH}, got {limit}")
+    check_model(analyze_kwargs.get("model"))  # a wrong name would fail every video
     out_dir, today = Path(out_dir), today or date.today()
     log.info("stage list: finding videos at %s", url)
     urls = list_videos(url, limit, cookies_file)

@@ -126,6 +126,42 @@ def test_watchreel_model_overrides_the_default_model(monkeypatch):
     assert default_model("cuda") == "large-v3"
 
 
+def test_a_model_is_a_name_a_folder_or_a_repo_id(monkeypatch, tmp_path):
+    from watchreel.errors import BadArguments
+    from watchreel.speech import check_model
+
+    monkeypatch.delenv("WATCHREEL_MODEL", raising=False)
+    for good in (None, "small", "turbo", "large-v3-turbo", "distil-large-v3", str(tmp_path), "Systran/faster-whisper-small"):
+        check_model(good)
+    for bad in ("foo", "whisper-large-v3", "./models/foo", "a/b/c"):
+        with pytest.raises(BadArguments, match=f"speech model '{bad}' is not a faster-whisper model name") as exc:
+            check_model(bad)
+        assert exc.value.exit_code == 2 and "WATCHREEL_MODEL" not in str(exc.value)
+    # The environment variable is named, so the user knows where the name comes from.
+    monkeypatch.setenv("WATCHREEL_MODEL", "foo")
+    with pytest.raises(BadArguments, match=r"'foo' \(set in WATCHREEL_MODEL\)"):
+        check_model(None)
+    check_model("small")  # a model passed in wins over the variable
+
+
+def test_a_repo_id_hugging_face_does_not_have_is_a_bad_argument(monkeypatch):
+    import faster_whisper
+    import numpy as np
+    from huggingface_hub.errors import RepositoryNotFoundError
+
+    from watchreel import speech
+    from watchreel.errors import BadArguments
+
+    def missing(name, **kw):
+        exc = RepositoryNotFoundError.__new__(RepositoryNotFoundError)  # without the HTTP response it is made from
+        Exception.__init__(exc, "Repository Not Found")
+        raise exc
+
+    monkeypatch.setattr(faster_whisper, "WhisperModel", missing)
+    with pytest.raises(BadArguments, match="'someone/no-such-model' is not on Hugging Face"):
+        speech._transcribe(np.zeros(16000, dtype=np.float32), [], "someone/no-such-model", "cpu")
+
+
 def test_light_models():
     assert is_light("small") and is_light("base.en") and is_light("tiny")
     assert not is_light("large-v3-turbo") and not is_light("large-v3") and not is_light("medium")

@@ -13,7 +13,7 @@ from . import audio as audio_mod
 from . import frames as frames_mod
 from . import media, source
 from . import subtitles as subtitles_mod
-from .errors import SourceNotFound
+from .errors import BadArguments, SourceNotFound
 from .report import (
     Audio,
     AudioRegion,
@@ -129,6 +129,9 @@ def analyze(
         raise ValueError(f"mode must be one of {MODES}, got {mode!r}")
     if subtitles not in subtitles_mod.SUBTITLES:
         raise ValueError(f"subtitles must be one of {subtitles_mod.SUBTITLES}, got {subtitles!r}")
+    from .speech import check_model
+
+    check_model(model)  # before anything is downloaded
     t_total = time.monotonic()
     timings: dict[str, float] = {}
     warnings: list[str] = []
@@ -189,7 +192,7 @@ def analyze(
         except Exception as exc:
             # Recognition is unavailable here (no model, a broken runtime): the
             # platform's automatic captions are better than no transcript.
-            if not (cues and track):
+            if not (cues and track) or isinstance(exc, BadArguments):
                 raise
             log.warning("local speech recognition failed, using automatic captions: %s", exc)
             warnings.append(f"local speech recognition failed ({str(exc).strip()[:200]}); the transcript is the platform's automatic captions instead")

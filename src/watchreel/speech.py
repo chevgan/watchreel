@@ -31,7 +31,7 @@ from itertools import pairwise
 import numpy as np
 
 from .audio import SAMPLE_RATE
-from .errors import MissingDependency
+from .errors import BadArguments, MissingDependency
 from .report import AudioRegion, Language
 from .segments import UNTRANSCRIBED_PHRASE_MIN_S, RawSegment, untranscribed_phrases
 
@@ -128,6 +128,31 @@ def resolve_device(requested: str = "auto", cuda_count: int | None = None, mps: 
 def env_model() -> str | None:
     """The model named in WATCHREEL_MODEL, if any. A child process (the MCP server's analysis) inherits it."""
     return os.environ.get(MODEL_ENV, "").strip() or None
+
+
+# A Hugging Face repo id, such as Systran/faster-whisper-small.
+_REPO_ID = re.compile(r"[A-Za-z0-9][\w.-]*/[\w.-]+")
+
+
+def check_model(model: str | None) -> None:
+    """Raise BadArguments when the model asked for (`model`, else WATCHREEL_MODEL) cannot be loaded by name.
+
+    A model is a faster-whisper model name (small, turbo...), a folder, or a
+    Hugging Face repo id. Checked before anything is downloaded: a wrong name
+    would otherwise end the run in a traceback after the download, or quietly
+    put a link's automatic captions in place of the transcript.
+    """
+    name = model or env_model()
+    if name is None:
+        return
+    from faster_whisper.utils import available_models
+
+    if name in available_models() or os.path.isdir(name) or _REPO_ID.fullmatch(name):
+        return
+    where = "" if model else f" (set in {MODEL_ENV})"
+    raise BadArguments(
+        f"speech model '{name}'{where} is not a faster-whisper model name, a folder or a Hugging Face repo id; use small, large-v3-turbo or large-v3"
+    )
 
 
 def default_model(device: str) -> str:
@@ -312,8 +337,14 @@ def _transcribe(samples: np.ndarray, timeline: list[AudioRegion], model_name: st
     # CTranslate2 warns that MPS is experimental on every load, and on the CPU
     # of an Apple Silicon Mac it suggests MPS; watchreel already picks MPS there.
     ctranslate2.set_log_level(logging.ERROR)
+    from huggingface_hub.errors import RepositoryNotFoundError
+
     log.info("loading %s on %s", model_name, device)
-    model = WhisperModel(model_name, device=device, compute_type=COMPUTE_TYPES[device])
+    try:
+        model = WhisperModel(model_name, device=device, compute_type=COMPUTE_TYPES[device])
+    except RepositoryNotFoundError as exc:
+        # A name shaped like a repo id passes check_model; Hugging Face has the last word.
+        raise BadArguments(f"speech model '{model_name}' is not on Hugging Face, or it is private; use small, large-v3-turbo or large-v3") from exc
     try:
         speech_s = sum(r.end - r.start for r in timeline if r.cls == "speech")
         vad = speech_phrases(samples) if speech_s > 0 else []

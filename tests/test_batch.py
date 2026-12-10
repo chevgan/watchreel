@@ -134,6 +134,16 @@ def test_all_failed_raises_the_first_error(tmp_path, monkeypatch):
         batch.analyze_batch("https://example.com/@someone", tmp_path, limit=1)
 
 
+def test_a_wrong_model_stops_the_batch_before_any_video(tmp_path, monkeypatch, three_videos):
+    from watchreel.errors import BadArguments
+
+    listed = []
+    monkeypatch.setattr(batch, "list_videos", lambda url, limit, cookies=None: listed.append(url) or three_videos)
+    with pytest.raises(BadArguments):
+        batch.analyze_batch("https://example.com/@someone", tmp_path, limit=3, model="foo")
+    assert listed == [] and not (tmp_path / "summary.json").exists()
+
+
 def test_limit_is_checked(tmp_path):
     with pytest.raises(ValueError):
         batch.analyze_batch("https://example.com/@someone", tmp_path, limit=0)

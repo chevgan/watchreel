@@ -26,7 +26,7 @@ from importlib import import_module
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
-from .errors import MissingDependency
+from .errors import BadArguments, MissingDependency
 
 OK, NOTE, WARN, FAIL = "ok", "note", "warn", "fail"
 REINSTALL = "install it again: uv tool install --force --python 3.12 watchreel"
@@ -126,6 +126,7 @@ def check_speech_device() -> tuple[Check, str | None, str | None]:
     """
     from .speech import (
         MODEL_ENV,
+        check_model,
         default_model,
         detect_model,
         env_model,
@@ -133,9 +134,13 @@ def check_speech_device() -> tuple[Check, str | None, str | None]:
     )
 
     device = resolve_device("auto")
+    names = {"cuda": "a CUDA GPU", "mps": "the Apple GPU (mps)", "cpu": "the CPU"}
+    try:
+        check_model(None)
+    except BadArguments as exc:
+        return Check("speech device", FAIL, f"{names[device]}; {exc}", f"unset {MODEL_ENV}, or set it to one of those"), None, None
     model = default_model(device)
     detector = detect_model(model, device)
-    names = {"cuda": "a CUDA GPU", "mps": "the Apple GPU (mps)", "cpu": "the CPU"}
     source = f" (from {MODEL_ENV})" if env_model() else ""
     told = f"; {detector} tells the language" if detector else ""
     return Check("speech device", OK, f"{names[device]}, model {model}{source}{told}"), model, detector
@@ -161,8 +166,8 @@ def check_models(model: str | None, cached: Callable = speech_model_cached, dete
         if cached(name):
             checks.append(Check(which, OK, f"{name} is downloaded"))
         else:
-            size = MODEL_SIZES.get(name, "some")
-            checks.append(Check(which, NOTE, f"{name} is not downloaded yet: the first run with speech downloads about {size}"))
+            size = f"about {MODEL_SIZES[name]}" if name in MODEL_SIZES else "it"
+            checks.append(Check(which, NOTE, f"{name} is not downloaded yet: the first run with speech downloads {size}"))
     ocr_dir = ocr._cache_dir()
     checks.append(
         _cached_models(

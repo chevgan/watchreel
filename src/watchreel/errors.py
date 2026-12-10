@@ -7,6 +7,12 @@ class AnalysisError(Exception):
     exit_code = 1
 
 
+class BadArguments(AnalysisError):
+    """An option has a value watchreel cannot use (a speech model that does not exist)."""
+
+    exit_code = 2
+
+
 class SourceNotFound(AnalysisError):
     """The input is neither an existing file nor a URL yt-dlp can handle."""
 

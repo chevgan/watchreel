@@ -179,6 +179,17 @@ def test_cli_subtitles_policy(tmp_path, monkeypatch, args, policy):
     assert seen["subtitles"] == policy
 
 
+def test_cli_wrong_model_in_the_environment_is_a_bad_argument(tmp_path, monkeypatch, capsys):
+    # It used to end in a traceback with exit code 1 after the audio stage.
+    video = make_video(tmp_path / "v.mp4", "sine=frequency=440:sample_rate=16000", seconds=2)
+    monkeypatch.setenv("WATCHREEL_MODEL", "foo")
+    assert main([str(video), "--out", str(tmp_path / "o"), "--transcript-only", "-q"]) == 2
+    err = capsys.readouterr().err
+    assert "error: speech model 'foo' (set in WATCHREEL_MODEL) is not a faster-whisper model name" in err and "Traceback" not in err
+    monkeypatch.delenv("WATCHREEL_MODEL")
+    assert main([str(video), "--out", str(tmp_path / "o"), "--model", "whisper-large-v3", "-q"]) == 2
+
+
 def test_cli_version(capsys):
     with pytest.raises(SystemExit) as exc:
         main(["--version"])
@@ -270,6 +281,19 @@ def test_automatic_captions_when_local_recognition_fails(tmp_path, from_url):
     assert failed.startswith("local speech recognition failed (could not download model large-v3)")
     assert "automatic captions" in auto and "not checked" in auto and "second language" in auto
     assert "**Warning:** local speech recognition failed" in report.to_markdown()
+
+
+def test_a_wrong_model_stops_a_link_before_the_download_and_never_falls_back_to_captions(tmp_path, from_url):
+    from watchreel.errors import BadArguments
+
+    calls = from_url(make_video(tmp_path / "v.mp4", "sine=frequency=440:sample_rate=16000", seconds=4), track=AUTO, cues=CUES)
+    with pytest.raises(BadArguments):
+        analyze(URL, out_dir=tmp_path / "out", device="cpu", model="foo", ocr=False, frames=False)
+    assert calls == {"download": [], "transcribe": 0}
+    # A repo id Hugging Face does not have is found only when the model loads: still no captions in its place.
+    from_url(make_video(tmp_path / "v.mp4", "sine=frequency=440:sample_rate=16000", seconds=4), track=AUTO, cues=CUES, transcribe=BadArguments("not on Hugging Face"))
+    with pytest.raises(BadArguments):
+        analyze(URL, out_dir=tmp_path / "out", device="cpu", model="someone/no-such-model", ocr=False, frames=False)
 
 
 def test_local_recognition_failure_without_captions_is_an_error(tmp_path, from_url):
