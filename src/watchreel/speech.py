@@ -541,8 +541,10 @@ def _run(model, audio: np.ndarray, **kw):
 
 
 def _raw(s, offset: float = 0.0) -> RawSegment:
+    # With word times faster-whisper gives numpy floats; plain floats keep them
+    # out of the report and of comparisons such as `value == []`.
     return RawSegment(
-        start=s.start + offset, end=s.end + offset, text=s.text,
+        start=float(s.start) + offset, end=float(s.end) + offset, text=s.text,
         avg_logprob=s.avg_logprob, no_speech_prob=s.no_speech_prob, compression_ratio=s.compression_ratio,
-        words=None if s.words is None else [(w.start + offset, w.end + offset, w.word, w.probability) for w in s.words],
+        words=None if s.words is None else [(float(w.start) + offset, float(w.end) + offset, w.word, float(w.probability)) for w in s.words],
     )

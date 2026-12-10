@@ -270,3 +270,12 @@ def test_long_cells_keep_the_start_of_the_hook_and_the_end_of_the_ending():
     assert "| " + hook[:59] + "… |" in md
     assert "| …" + ending[-59:] + " |" in md and ending[-59:].endswith("жми сюда, сюда и сюда.")
     assert "the last 5 s their end. summary.json has the full text (hook_speech, hook_text, ending_speech, ending_text)." in md
+
+
+def test_a_numpy_number_in_a_row_is_written_as_a_number():
+    import numpy as np
+
+    from watchreel.batch import _cell
+
+    assert _cell(np.float64(111.2)) == "111.2"
+    assert _cell([]) == "-"

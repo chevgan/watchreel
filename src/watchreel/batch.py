@@ -232,7 +232,7 @@ def analyze_batch(url: str, out_dir: str | Path, *, limit: int = DEFAULT_BATCH, 
 
 
 def _cell(value: Any) -> str:
-    if value is None or value == []:
+    if value is None or (isinstance(value, list) and not value):
         return "-"
     if isinstance(value, bool):
         return "yes" if value else "no"

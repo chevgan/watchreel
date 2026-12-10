@@ -431,6 +431,21 @@ def test_the_language_is_told_by_small_on_the_apple_gpu_and_the_cpu(monkeypatch,
     assert [m.name for m in teller] == [detector] and FakeWhisper.loaded[0].decoded == [(0, 30, "ru")]
 
 
+def test_segment_and_word_times_are_plain_floats():
+    # faster-whisper aligns words with numpy; a numpy float in the report broke the batch table.
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    from watchreel.speech import _raw
+
+    word = SimpleNamespace(start=np.float64(0.5), end=np.float64(1.0), word=" Hi", probability=np.float64(0.9))
+    seg = SimpleNamespace(start=np.float64(0.5), end=np.float64(1.0), text=" Hi", avg_logprob=-0.2, no_speech_prob=0.1, compression_ratio=1.0, words=[word])
+    raw = _raw(seg, 2.0)
+    assert [type(v) for v in (raw.start, raw.end, *raw.words[0][:2], raw.words[0][3])] == [float] * 5
+    assert (raw.start, raw.words[0][0]) == (2.5, 2.5)
+
+
 def test_each_word_keeps_its_time_in_the_whole_clip(monkeypatch):
     # Runs are decoded one by one; a word 0.5 s into a run starts 0.5 s after the run does.
     result = _transcribe_with(monkeypatch, lambda s: ("en", 0.99) if 8 <= s < 10 else ("ru", 0.98))
