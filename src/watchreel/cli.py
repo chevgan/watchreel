@@ -53,10 +53,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--transcript-only",
         action="store_true",
-        help="the light run: transcript, audio classes and subtitles only, no key frames and no on-screen text (same as --no-ocr --no-frames; faster)",
+        help="the light run: transcript, audio classes and subtitles only, no key frames (same as --no-frames; faster)",
     )
-    p.add_argument("--no-ocr", action="store_true", help="skip on-screen text recognition")
-    p.add_argument("--ocr-cjk", action="store_true", help="also read Chinese and Japanese on screen (a second OCR pass: two to three times the OCR time)")
+    ocr = p.add_mutually_exclusive_group()
+    ocr.add_argument(
+        "--ocr",
+        action="store_true",
+        help="read the on-screen text on the key frames (off by default from 0.8.0: the frames are kept for you to look at). "
+        "The first run downloads 13 MB of OCR models",
+    )
+    ocr.add_argument("--no-ocr", action="store_true", help="do not read on-screen text: the default from 0.8.0, kept so older commands still run")
+    p.add_argument("--ocr-cjk", action="store_true", help="read on-screen text, Chinese and Japanese too (implies --ocr; a second OCR pass: two to three times the OCR time)")
     p.add_argument("--no-frames", action="store_true", help="do not keep key frames")
     p.add_argument(
         "--speakers",
@@ -106,7 +113,12 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     if args.transcript_only and args.mode == "reel":
-        print(f"{PACKAGE}: error: --transcript-only leaves out the frames and on-screen text that --mode reel measures; use one or the other", file=sys.stderr)
+        print(f"{PACKAGE}: error: --transcript-only leaves out the key frames that --mode reel measures; use one or the other", file=sys.stderr)
+        return 2
+
+    read_text = args.ocr or args.ocr_cjk
+    if read_text and (args.no_ocr or args.transcript_only):
+        print(f"{PACKAGE}: error: --ocr and --ocr-cjk read text on key frames, which {'--no-ocr' if args.no_ocr else '--transcript-only'} leaves out; use one or the other", file=sys.stderr)
         return 2
 
     if args.num_speakers is not None and args.num_speakers < 1:
@@ -124,7 +136,7 @@ def main(argv: list[str] | None = None) -> int:
         "cookies_file": args.cookies,
         "device": args.device,
         "model": args.model,
-        "ocr": not (args.no_ocr or args.transcript_only),
+        "ocr": read_text,
         "frames": not (args.no_frames or args.transcript_only),
         "max_frames": args.max_frames,
         "subtitles": args.subtitles,

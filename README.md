@@ -62,7 +62,7 @@ For the third, the link is a tab of a YouTube channel, such as `https://www.yout
 ## Why
 
 - **It does not invent speech.** On 9 clips with no speech in them (music, noise, silence) it gives 0 words as speech. Bare faster-whisper gives 38 words, mcp-video-analyzer 91. Text the recognizer probably made up stays in the report, flagged `suspect`, and speech that came out without text is marked as missing instead of dropped.
-- **It reads the text on screen.** 83 % of on-screen lines found with 1 % garbage, in Latin and Cyrillic, with word-by-word captions joined into lines. mcp-video-analyzer: 31 % found, 54 % garbage.
+- **It reads the text on screen** when asked (`--ocr`, MCP `ocr=true`, from 0.8.0; always before). 83 % of on-screen lines found with 1 % garbage, in Latin and Cyrillic, with word-by-word captions joined into lines. mcp-video-analyzer: 31 % found, 54 % garbage.
 - **It sees what flashes by.** All 11 flashes of 0.08–0.5 s are in its key frames and their text is read. mcp-video-analyzer has 1 of 11 in its frames, claude-video 11 of 11 without reading them.
 
 Numbers from [the open benchmark](bench/README.md): one command, synthetic and openly licensed clips, no LLM judges. [Full results](bench/RESULTS.md), including where watchreel loses.
@@ -118,7 +118,7 @@ https://www.youtube.com/watch?v=V8bavr7_k8A
 0:00 frame_001_00000.100s.jpg · 0:02 frame_002_00002.000s.jpg · 0:02 frame_003_00002.250s.jpg · …
 ```
 
-The agent reads this, opens frames when the question is about the picture, and gets the same facts as JSON in `report.json`.
+The agent reads this, opens frames when the question is about the picture, and gets the same facts as JSON in `report.json`. This run is 0.7.0, which read the text on screen by default. From 0.8.0 the text is read only with `--ocr` (MCP `ocr=true`): without it there is no On-screen text section, no text on the Opening line and no text share or captions, and the agent reads what it needs off the key frames.
 
 Video: [*English in a Minute: Let Sleeping Dogs Lie*](https://www.youtube.com/watch?v=V8bavr7_k8A) by [VOA Learning English](https://www.youtube.com/channel/UCKyTokYo0nK2OA-az-sDijA), licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) (YouTube's Creative Commons Attribution license). The frame strip above is four of watchreel's key frames, scaled and placed side by side.
 
@@ -128,7 +128,7 @@ Ask the agent "watch this tutorial and make a skill from it". With the watchreel
 
 ## Compare a whole account
 
-`watchreel <channel tab, TikTok profile or playlist> --batch 10` (MCP `analyze_batch`) breaks down the first 10 videos side by side: age, views against the batch median, and for reels what is said and shown in the first 3 s and the last 5 s, cuts, pace, captions and loop (the last 5 s from 0.7.0; calls to action before). Ask the agent "what do this creator's best reels have in common?" and it compares the hits with the rest from those facts, leaving out videos less than a week old. Instagram profiles do not work yet: yt-dlp cannot list them. Each video also gets its full report, and three YouTube Shorts took about a minute on a Mac.
+`watchreel <channel tab, TikTok profile or playlist> --batch 10` (MCP `analyze_batch`) breaks down the first 10 videos side by side: age, views against the batch median, and for reels what is said and shown in the first 3 s and the last 5 s (shown: with `--ocr` from 0.8.0), cuts, pace, captions and loop (the last 5 s from 0.7.0; calls to action before). Ask the agent "what do this creator's best reels have in common?" and it compares the hits with the rest from those facts, leaving out videos less than a week old. Instagram profiles do not work yet: yt-dlp cannot list them. Each video also gets its full report, and three YouTube Shorts took about a minute on a Mac.
 
 ## Write a post from a video
 
@@ -136,7 +136,9 @@ Ask the agent "watch this tutorial and make a skill from it". With the watchreel
 
 ## Only the transcript
 
-Not every video needs frames and on-screen text. `--transcript-only` (MCP `transcript_only=true`) gives the transcript with its speech and music labels, the report and `transcript.srt`, and skips the rest, so it takes less time: 14 s instead of 23 s for a reel-mode run of the same 56-second Short on a Mac. Add `--speakers` for a podcast.
+From 0.8.0 the text on screen is read only with `--ocr` (MCP `ocr=true`): the key frames are kept, and the agent opens the ones it needs. Turn OCR on for slides, code, commands or links shown across a whole video, where reading text costs the agent less than looking at many frames.
+
+Not every video needs frames. `--transcript-only` (MCP `transcript_only=true`) gives the transcript with its speech and music labels, the report and `transcript.srt`, and skips the rest, so it takes less time: 14 s instead of 23 s for a reel-mode run of the same 56-second Short on a Mac. Add `--speakers` for a podcast.
 
 ## Who speaks when
 
@@ -172,9 +174,9 @@ Install watchreel for me: read https://raw.githubusercontent.com/chevgan/watchre
 | `metadata` | platform, title, author, duration, date, views, likes |
 | `audio` | a timeline of speech / music / noise / silence and their shares |
 | `transcript` | segments with times; where the text came from (original-language subtitles or local recognition); the language, or languages with `mixed_language` when a video switches between them; a `suspect` flag with reasons on text the recognizer probably made up; empty-text segments where speech was heard but not transcribed |
-| `ocr` | on-screen text merged into time spans, captions joined into lines; from 0.7.0 with the box where each text stood on the frame |
+| `ocr` | on-screen text merged into time spans, captions joined into lines; from 0.7.0 with the box where each text stood on the frame; from 0.8.0 only with `--ocr` |
 | `frames` | key frames saved as files, with the reason each was picked: start, scene change, brief flash, interval, and from 0.7.0 in reel mode the end of the opening shot |
-| `reel` (`--mode reel`) | hook (when speech starts, the first cut, the first frame and its text), cuts, speech pace, pauses in the voice, on-screen text share, word-by-word captions, @accounts, links and hashtags, loudness in LUFS, loop. From 0.7.0 (schema 0.4) it does not quote the first 3 s and the last 5 s or list calls to action: the agent reads them in the transcript and the on-screen text |
+| `reel` (`--mode reel`) | hook (when speech starts, the first cut, the first frame and its text), cuts, speech pace, pauses in the voice, on-screen text share, word-by-word captions (the text, its share and captions from 0.8.0 only with `--ocr`), @accounts, links and hashtags, loudness in LUFS, loop. From 0.7.0 (schema 0.4) it does not quote the first 3 s and the last 5 s or list calls to action: the agent reads them in the transcript and the on-screen text |
 | `speakers` (`--speakers`) | the voices S1, S2, ... with talk time, share and turns; each speech segment carries its voice |
 | `summary.md`, `summary.json` (`--batch`) | one row per video of a profile, channel or playlist: date, length, views and views against the median, and the reel facts |
 | `transcript.srt` | subtitles from the trusted speech, for CapCut, Premiere, DaVinci Resolve or a YouTube upload: no music, no `suspect` text, cues of up to two lines; written only when there is speech |

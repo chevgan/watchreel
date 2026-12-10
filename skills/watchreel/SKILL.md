@@ -38,7 +38,9 @@ Use the MCP tools if they are available, otherwise the command line.
 
 - `analyze_video(source, mode="full"|"reel")` returns the Markdown summary and the
   paths of `report.md`, `report.json` and `frames/`. It takes from seconds to a
-  few minutes; wait for it. Leave `out_dir` out: the report then goes to
+  few minutes; wait for it. From watchreel 0.8.0 it does not read the text on
+  screen unless you pass `ocr=true` (section 3 says when); before 0.8.0 it
+  always read it, and `ocr=false` skipped it. Leave `out_dir` out: the report then goes to
   `watchreel-out/<video>/` in the user's project folder (or the cache, if the
   client sends no project folder). Pass `out_dir` only when the user names a folder.
 - `get_frames(report_path, timestamps=[...])` or `get_frames(report_path, start=, end=, count=)`
@@ -49,7 +51,8 @@ Use the MCP tools if they are available, otherwise the command line.
   short stretch around the moment: the words make the output about three
   times longer.
 - `analyze_batch(source, limit=10)` takes a profile, channel or playlist URL and
-  returns a table of its first videos side by side (section 8).
+  returns a table of its first videos side by side (section 8); `ocr=true`
+  (0.8.0 or newer) adds the text on screen to the table.
 
 **Command line:**
 
@@ -58,7 +61,8 @@ watchreel "<url or path>" --format md --out ./watchreel-out/<short-name>
 watchreel "<url>" --mode reel --format md --out ./watchreel-out/<short-name>   # reels, TikToks, Shorts
 watchreel "<url>" --cookies <cookies.txt> ...   # only if the user gives a cookies file
 watchreel "<profile or playlist url>" --batch 10 --format md --out ./watchreel-out/<short-name>   # several videos
-watchreel "<url>" --ocr-cjk ...   # the video shows Chinese or Japanese text (MCP: ocr_cjk=true)
+watchreel "<url>" --ocr ...   # read the text on screen: slides, code, commands, links (0.8.0 or newer; before, it was read by default)
+watchreel "<url>" --ocr-cjk ...   # the video shows Chinese or Japanese text (MCP: ocr_cjk=true; implies --ocr from 0.8.0)
 watchreel "<url>" --transcript-only ...   # the user only wants what is said: no frames, no on-screen text, faster (MCP: transcript_only=true)
 watchreel "<url>" --speakers ...  # podcast, interview, dialogue: who speaks when (MCP: speakers=true; --num-speakers 2 / num_speakers=2 if the user knows how many)
 ```
@@ -107,7 +111,8 @@ instead of retelling it.
 - **Transcript:** time-stamped lines. `(music, no speech)` marks stretches without
   speech. `⚠ suspect (...)` marks text the recognizer probably invented.
   `(speech, not transcribed)` marks speech the recognizer returned no text for.
-- **On-screen text:** time-stamped text read from the frames; `(caption)` marks a
+- **On-screen text** (with `--ocr` / `ocr=true` from 0.8.0; always before):
+  time-stamped text read from the frames; `(caption)` marks a
   line joined from animated word-by-word subtitles. It is read by OCR, so take it
   as a draft: OCR can mix up look-alike characters (0 and O) and join two lines
   into one. When the answer depends on the exact text (a price, a name, a handle,
@@ -134,6 +139,15 @@ shot, a product), open the frames before answering:
   original file for a local path).
 
 Say which frame (time) a visual claim comes from.
+
+From 0.8.0 the report has no on-screen text unless OCR was asked for, and you
+read the text you need off the frames yourself. A frame costs you far more
+context than a line of text, so run with `ocr=true` (`--ocr`) when the answer
+needs the text on screen across the whole video: slides, code, commands,
+prices or links shown at many moments, a tutorial you make a skill from
+(section 6), or the text columns of a batch (section 8). For a few moments,
+open the frames. The on-screen text is still a draft: read exact text off the
+frame.
 
 After a transcript-only run the report has no key frames and no on-screen text:
 `get_frames` still cuts frames from the downloaded video, but for a question
@@ -188,8 +202,9 @@ Facts in the report:
   many fall in each length band.
 - **On-screen text:** share of key frames with text; whether there are word-by-word captions.
   "Not measured" (from 0.7.0) means the key frames could not tell, often because
-  they are more than 2 s apart: look at a few frames during speech with
-  `get_frames` before you say anything about captions.
+  they are more than 2 s apart or OCR was not run (the default from 0.8.0):
+  look at a few frames during speech with `get_frames` before you say anything
+  about captions.
 - **Accounts, links, hashtags:** @accounts, links and #hashtags from the title,
   description, speech and screen: where the video sends the viewer. Links are not opened.
 - **Loudness:** integrated loudness (LUFS), loudness range and true peak.
@@ -207,8 +222,8 @@ Steps:
    Describe what a viewer sees and hears in the first second: a face, text,
    motion, a question, a bold claim. That is the hook.
 2. Read what is said and shown in the first 3 s word for word, from the transcript
-   and the on-screen text; `get_transcript(report_path, 0, 3)` gives the exact
-   words with times (`transcript.srt` on the command line). Note the promise or
+   and the on-screen text (without OCR, from the frames of step 1);
+   `get_transcript(report_path, 0, 3)` gives the exact words with times (`transcript.srt` on the command line). Note the promise or
    tension it sets up.
 3. Read pace: cuts per 10 s (above ~2 is fast for a talking video), words per minute
    (about 150 is conversational, 180+ is fast), pauses (none of 0.3 s or more
@@ -241,7 +256,9 @@ When the user asks to turn a video into a skill ("watch this tutorial and make a
 skill from it"), write an agent skill that does what the video teaches, built
 only from what the video says and shows.
 
-1. Run `analyze_video` in the default mode (not `reel`). If the video teaches
+1. Run `analyze_video` in the default mode (not `reel`), with `ocr=true`
+   (`--ocr`; 0.8.0 or newer, on by default before): the text on screen tells
+   you where the commands and code are. If the video teaches
    nothing that can be done step by step (a vlog, music, a reaction), say so
    and stop: do not make a skill out of a topic.
 2. Find the steps in the transcript and the on-screen text: commands, code,
@@ -352,6 +369,10 @@ for the reel links instead.
 2. Compare the hits with the rest, fact by fact: what is said and shown in the
    first 3 s, cuts per 10 s, words per minute, captions, the last 5 s, length,
    loop. Open the reports or frames of the hits when the difference is visual.
+   From 0.8.0 the table has text columns (`first 3 s (text)`, `text share`,
+   `word captions`, `last 5 s (text)`) only when the batch ran with `ocr=true`
+   (`--ocr`); without them, say the text on screen was not compared, or open
+   the first frames of the hits.
    From 0.7.0 these columns are `first 3 s` and `last 5 s`; a 0.6.0 table
    names the first 3 s `hook` and has calls to action (`CTA`) instead of the
    last 5 s. A cell with "…" is cut (the first 3 s keep their start, the last

@@ -12,7 +12,7 @@ The clip is in this repository, [`assets/demo/check-a-patch.mp4`](../assets/demo
 $ watchreel assets/demo/check-a-patch.mp4 --format md --out out
 ```
 
-Real output of watchreel 0.5.1 on a Mac, with the list of key frames cut:
+From 0.8.0 the text on screen is read only when asked: add `--ocr` (MCP `ocr=true`), as the watchreel skill does when it makes a skill from a video. Real output of watchreel 0.5.1, which read it by default, on a Mac, with the list of key frames cut:
 
 ```markdown
 # check-a-patch

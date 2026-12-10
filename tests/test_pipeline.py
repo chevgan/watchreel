@@ -207,6 +207,43 @@ def test_cli_subtitles_policy(tmp_path, monkeypatch, args, policy):
     assert seen["subtitles"] == policy
 
 
+@pytest.mark.parametrize(
+    ("args", "ocr", "cjk"),
+    [([], False, False), (["--ocr"], True, False), (["--ocr-cjk"], True, True), (["--no-ocr"], False, False)],
+)
+def test_cli_reads_on_screen_text_only_when_asked(tmp_path, monkeypatch, args, ocr, cjk):
+    # From 0.8.0 OCR is off by default; --no-ocr is kept so older commands still run.
+    from watchreel import cli
+
+    seen = {}
+
+    def fake_analyze(source, **kw):
+        seen.update(kw)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli, "analyze", fake_analyze)
+    assert main(["x.mp4", "--out", str(tmp_path), *args]) == 130
+    assert (seen["ocr"], seen["ocr_cjk"], seen["frames"]) == (ocr, cjk, True)
+
+
+@pytest.mark.parametrize("args", [["--ocr", "--transcript-only"], ["--ocr-cjk", "--no-ocr"], ["--ocr-cjk", "--transcript-only"]])
+def test_cli_rejects_ocr_with_a_flag_that_leaves_it_out(tmp_path, capsys, args):
+    assert main(["x.mp4", "--out", str(tmp_path), *args]) == 2
+    assert "use one or the other" in capsys.readouterr().err
+
+
+def test_ocr_cjk_turns_ocr_on_in_analyze(tmp_path, monkeypatch):
+    from watchreel import ocr
+
+    calls = []
+    monkeypatch.setattr(ocr, "observe", lambda frames, device="auto", cjk=False: calls.append(cjk) or ([], "cpu"))
+    video = make_video(tmp_path / "v.mp4", None, seconds=2)
+    assert validate(analyze(str(video), out_dir=tmp_path / "a", max_frames=2))["ocr"]["engine"] is None
+    assert calls == []
+    assert validate(analyze(str(video), out_dir=tmp_path / "b", max_frames=2, ocr_cjk=True))["ocr"]["engine"] is not None
+    assert calls == [True]
+
+
 def test_cli_wrong_model_in_the_environment_is_a_bad_argument(tmp_path, monkeypatch, capsys):
     # It used to end in a traceback with exit code 1 after the audio stage.
     video = make_video(tmp_path / "v.mp4", "sine=frequency=440:sample_rate=16000", seconds=2)
@@ -453,7 +490,7 @@ def test_first_frame_text_leaves_out_words_a_caption_adds_later(tmp_path, monkey
 
     monkeypatch.setattr(ocr, "observe", lambda frames, device="auto", cjk=False: ([(f.t, lines_at(f.t)) for f in sorted(frames, key=lambda f: f.t)], "cpu"))
     video = make_hook_clip(tmp_path / "hook.mp4", with_audio=True)
-    data = validate(analyze(str(video), out_dir=tmp_path / "out", mode="reel", max_frames=3))
+    data = validate(analyze(str(video), out_dir=tmp_path / "out", mode="reel", ocr=True, max_frames=3))
     assert [(f["t"], f["reason"]) for f in data["frames"]["items"][:2]] == [(0.1, "start"), (2.75, "opening_end")]
     assert [(s["start"], s["end"], s["text"], s["parts"]) for s in data["ocr"]["items"]] == [(0.1, 2.75, "монтаж в нейронках это не просто", 2)]
     assert data["reel"]["hook"]["first_frame_text"] == ["монтаж"]

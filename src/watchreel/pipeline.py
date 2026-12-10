@@ -77,7 +77,7 @@ def analyze(
     cookies_file: str | None = None,
     device: str = "auto",
     model: str | None = None,
-    ocr: bool = True,
+    ocr: bool = False,
     frames: bool = True,
     max_frames: int = frames_mod.DEFAULT_MAX_FRAMES,
     subtitles: str = "manual",
@@ -100,7 +100,8 @@ def analyze(
             uses the CPU.
         model: faster-whisper model name or path. Default: the
             ``WATCHREEL_MODEL`` environment variable, else one per device.
-        ocr: read on-screen text from key frames.
+        ocr: read on-screen text from key frames (off by default from 0.8.0;
+            `ocr_cjk` turns it on too).
         frames: keep key frames as files in the report.
         max_frames: frame budget.
         subtitles: where the transcript of a URL comes from. ``manual``: the
@@ -111,7 +112,7 @@ def analyze(
             recognition.
         mode: ``full``, or ``reel`` to add the ``reel`` section (hook, cuts,
             pace, captions, loop) for short vertical videos.
-        ocr_cjk: also read Chinese and Japanese on screen, with a second
+        ocr_cjk: read on-screen text, Chinese and Japanese too, with a second
             recognizer pass (PP-OCRv5 ch, a 17 MB model downloaded on first
             use); OCR takes two to three times as long, and on videos without
             CJK text it can read icons and patterns as Chinese characters.
@@ -125,6 +126,7 @@ def analyze(
     if num_speakers is not None and num_speakers < 1:
         raise ValueError(f"num_speakers must be 1 or more, got {num_speakers}")
     speakers = speakers or num_speakers is not None
+    ocr = ocr or ocr_cjk
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}, got {mode!r}")
     if subtitles not in subtitles_mod.SUBTITLES:

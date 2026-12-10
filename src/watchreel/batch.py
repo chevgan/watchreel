@@ -78,6 +78,7 @@ class Summary:
     failed: list[Failure] = field(default_factory=list)
     median_views: float | None = None
     fresh_days: int = FRESH_DAYS
+    ocr: bool = False  # on-screen text was read; without it the text columns are left out
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -210,7 +211,8 @@ def analyze_batch(url: str, out_dir: str | Path, *, limit: int = DEFAULT_BATCH, 
     out_dir, today = Path(out_dir), today or date.today()
     log.info("stage list: finding videos at %s", url)
     urls = list_videos(url, limit, cookies_file)
-    summary = Summary(source=url, mode=mode, requested=limit, found=len(urls))
+    read_text = bool(analyze_kwargs.get("ocr") or analyze_kwargs.get("ocr_cjk"))
+    summary = Summary(source=url, mode=mode, requested=limit, found=len(urls), ocr=read_text)
     for i, video in enumerate(urls, 1):
         folder = out_dir / source.run_key(video)
         log.info("stage video %d/%d: %s", i, len(urls), video)
@@ -263,18 +265,25 @@ def render(summary: Summary) -> str:
     lines.append(f"Videos younger than {summary.fresh_days} days are still gaining views: their `x median` is not final.")
     lines.append("")
     reel = summary.mode == "reel"
+    text = reel and summary.ocr
+    if reel and not summary.ocr:
+        lines.append("On-screen text was not read (run with --ocr, MCP ocr=true, to compare it): look at the key frames in each report for what is shown.")
     head = ["#", "video", "date", "age (days)", "length", "views", "x median", "likes"]
     if reel:
-        head += ["first 3 s (speech)", "first 3 s (text)", "cuts/10s", "wpm", "text share", "word captions", "last 5 s (speech)", "last 5 s (text)", "loops"]
+        head += ["first 3 s (speech)"] + (["first 3 s (text)"] if text else []) + ["cuts/10s", "wpm"]
+        head += (["text share", "word captions"] if text else []) + ["last 5 s (speech)"] + (["last 5 s (text)"] if text else []) + ["loops"]
     lines += ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     for i, r in enumerate(summary.rows, 1):
         cells = [str(i), f"[{_cell(_short(r.title, 40))}]({r.url})", _cell(r.date), _cell(r.age_days), ts(r.duration), _cell(r.views), _cell(r.views_vs_median), _cell(r.likes)]
         if reel:
-            cells += [_cell(_short(r.hook_speech)), _cell(_short(r.hook_text)), _cell(r.cuts_per_10s), _cell(r.words_per_minute), _cell(r.on_screen_text_share), _cell(r.word_captions), _cell(_short(r.ending_speech, tail=True)), _cell(_short(r.ending_text, tail=True)), _cell(r.loops)]
+            cells += [_cell(_short(r.hook_speech))] + ([_cell(_short(r.hook_text))] if text else []) + [_cell(r.cuts_per_10s), _cell(r.words_per_minute)]
+            cells += ([_cell(r.on_screen_text_share), _cell(r.word_captions)] if text else []) + [_cell(_short(r.ending_speech, tail=True))]
+            cells += ([_cell(_short(r.ending_text, tail=True))] if text else []) + [_cell(r.loops)]
         lines.append("| " + " | ".join(cells) + " |")
     if reel:
         cut = f"Long cells are cut to {CELL_CHARS} characters (…): the first 3 s keep their start, the last 5 s their end."
-        lines += ["", cut + " summary.json has the full text (hook_speech, hook_text, ending_speech, ending_text)."]
+        full = "hook_speech, hook_text, ending_speech, ending_text" if text else "hook_speech, ending_speech"
+        lines += ["", cut + f" summary.json has the full text ({full})."]
     lines += ["", "## Reports", "", "Each folder also has report.md; pass report.json to get_frames and get_transcript.", ""]
     lines += [f"{i}. {r.folder}/report.json" for i, r in enumerate(summary.rows, 1)]
     if summary.failed:

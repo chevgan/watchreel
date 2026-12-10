@@ -56,7 +56,7 @@ def three_videos(monkeypatch):
 
 
 def test_batch_rows_compare_views_with_the_median(tmp_path, three_videos):
-    summary = batch.analyze_batch("https://example.com/@someone", tmp_path, limit=3, today=date(2026, 12, 7))
+    summary = batch.analyze_batch("https://example.com/@someone", tmp_path, limit=3, today=date(2026, 12, 7), ocr=True)
     assert summary.median_views == 2000
     assert [r.views_vs_median for r in summary.rows] == [0.5, 2.5, 1.0]
     row = summary.rows[1]
@@ -99,6 +99,16 @@ def test_summary_is_written_after_every_video(tmp_path, monkeypatch):
     with pytest.raises(KeyboardInterrupt):
         batch.analyze_batch("https://example.com/@someone", tmp_path, limit=2)
     assert [r["url"] for r in json.loads((tmp_path / "summary.json").read_text())["rows"]] == ["https://example.com/v/1"]
+
+
+def test_without_ocr_the_table_has_no_text_columns(tmp_path, three_videos):
+    # OCR is off by default from 0.8.0: empty text cells would read as "nothing on screen".
+    summary = batch.analyze_batch("https://example.com/@someone", tmp_path, limit=3, today=date(2026, 12, 7))
+    md = summary.to_markdown()
+    assert summary.ocr is False and "On-screen text was not read (run with --ocr" in md
+    assert "| likes | first 3 s (speech) | cuts/10s | wpm | last 5 s (speech) | loops |" in md
+    assert "(text)" not in md and "text share" not in md
+    assert "summary.json has the full text (hook_speech, ending_speech)." in md
 
 
 def test_millions_of_views_and_no_views_read_plainly(tmp_path):
@@ -266,7 +276,7 @@ def test_long_cells_keep_the_start_of_the_hook_and_the_end_of_the_ending():
     r.transcript.segments = [Segment(0.0, 2.9, hook), Segment(25.5, 29.5, ending)]
     row = batch._row(r, "https://example.com/v/1", Path("f"), date(2026, 12, 7))
     assert row.ending_speech == ending
-    md = batch.Summary(source="s", mode="reel", requested=1, found=1, rows=[row]).to_markdown()
+    md = batch.Summary(source="s", mode="reel", requested=1, found=1, rows=[row], ocr=True).to_markdown()
     assert "| " + hook[:59] + "… |" in md
     assert "| …" + ending[-59:] + " |" in md and ending[-59:].endswith("жми сюда, сюда и сюда.")
     assert "the last 5 s their end. summary.json has the full text (hook_speech, hook_text, ending_speech, ending_text)." in md

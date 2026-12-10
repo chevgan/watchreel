@@ -4,6 +4,22 @@ All notable changes to watchreel. The format follows [Keep a Changelog](https://
 
 All versions up to 0.5.2 were made on 2026-12-06 and 2026-12-07. 0.4.3 is the first one published on PyPI.
 
+## Unreleased
+
+The default changes: on-screen text (OCR) is read only when asked. The report format does not change.
+
+### Changed
+- OCR is off by default. `--ocr` on the command line, `ocr=true` in MCP `analyze_video` and `analyze_batch`, or `analyze(ocr=True)` in Python turns it on. Key frames are kept as before, and the agent looks at the ones it needs. On six YouTube Shorts of 46 s to 2:54 in reel mode with 0.7.0, OCR on the CPU of an M5 Pro took 5 to 35 s of runs of 24 to 57 s, and its text is a draft the agent has to check on the frame anyway. Without OCR, `ocr.items` is empty and in reel mode `hook.first_frame_text`, `on_screen_text_share` and `word_captions` are null, with no mentions from the screen. `--no-ocr` still works and changes nothing; `--ocr-cjk` (MCP `ocr_cjk`) turns OCR on by itself; `--transcript-only` with `--ocr` is an error.
+- The `--batch` table has its on-screen text columns (`first 3 s (text)`, `text share`, `word captions`, `last 5 s (text)`) only when OCR runs; without it `summary.md` says the text was not read, so empty cells are not taken for "no text on screen", and `summary.json` has `"ocr": false`.
+- The skill and the instructions of the MCP server say when to turn OCR on: when the answer needs the text on screen across a whole video (slides, code, commands, links), for a skill made from a tutorial, and for the text columns of a batch. A frame costs an agent much more context than a line of text.
+- The benchmark runs watchreel with `--ocr`, so its on-screen text results stay comparable.
+
+### Added
+- Reel mode: a warning when a site heard in the speech is one or two letters off a site in the on-screen text, the title or the description. On a Short the recognizer wrote `lamlabs.ai` while the screen showed `app.lumalabs.ai`, and the report listed the misheard site as a fact. The mention keeps the spelling as heard; the warning names the other spelling and where it is.
+
+### Fixed
+- Reel mode: a full URL counts as a link only when its host ends in a top-level domain. OCR of a log line cut off at the right edge of the frame gave `http://www.e` as a mention.
+
 ## 0.7.0
 
 The report format changes: the reel report moves to schema 0.4 and drops `cta`, `hook.speech`, `hook.text`, `hook.start`, `hook.end` and `ending`, and the rows of the `--batch` summary drop `calls_to_action` (both under Removed). Under Changed, `reel.word_captions` can be null where it was false; under Added, transcript segments gain `words` and key frames can have the reason `opening_end`.

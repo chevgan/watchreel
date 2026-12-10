@@ -146,7 +146,7 @@ def misheard_sites(mentions: list[Mention]) -> list[str]:
             _, site, other = min(close, key=lambda c: c[0])
             out.append(
                 f'"{m.value}" heard in the speech at {m.t:.1f} s looks like "{site}" in {_SOURCE_NAMES[other.source]}: '
-                "the speech recognizer may have misspelled it, use the spelling from the text"
+                "the speech recognizer may have misspelled it"
             )
     return out
 

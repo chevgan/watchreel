@@ -383,3 +383,31 @@ def test_frame_label_rounds_before_splitting_minutes():
     assert _label(119.97) == "2:00.0"
     assert _label(61.04) == "1:01.0"
     assert _label(5.0) == "0:05.0"
+
+
+@pytest.mark.parametrize(("tool", "report"), [("analyze_video", "report.md"), ("analyze_batch", "summary.md")])
+@pytest.mark.parametrize(("args", "flags"), [({}, []), ({"ocr": True}, ["--ocr"]), ({"ocr_cjk": True}, ["--ocr-cjk"])])
+async def test_on_screen_text_is_read_only_when_asked(tmp_path, monkeypatch, tool, report, args, flags):
+    # From 0.8.0 OCR is off unless the agent asks for it.
+    from watchreel import mcp_server
+
+    if tool == "analyze_batch" and "ocr_cjk" in args:
+        pytest.skip("analyze_batch has no ocr_cjk")
+    seen = []
+
+    async def run_cli(cmd, ctx, timeout_s, hint=""):
+        seen.append(cmd)
+        (tmp_path / report).write_text("# report\n", encoding="utf-8")
+
+    monkeypatch.setattr(mcp_server, "_run_cli", run_cli)
+    async with Client(server) as client:
+        result = await client.call_tool(tool, {"source": "https://example.com/v", "out_dir": str(tmp_path)} | args)
+    assert not result.is_error
+    (cmd,) = seen
+    assert [a for a in cmd if "ocr" in a] == flags
+
+
+async def test_transcript_only_with_ocr_is_a_tool_error(tmp_path):
+    async with Client(server) as client:
+        result = await client.call_tool("analyze_video", {"source": "https://example.com/v", "out_dir": str(tmp_path), "transcript_only": True, "ocr": True})
+    assert result.is_error and "use one or the other" in result.content[0].text

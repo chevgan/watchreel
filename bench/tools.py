@@ -108,7 +108,8 @@ class Tool:
 
 class Watchreel(Tool):
     def run(self, clip, out, category):
-        cmd = [sys.executable, "-m", "watchreel.cli", str(clip), "--out", str(out), "--format", "json", "-q"]
+        # On-screen text is read only with --ocr from 0.8.0; the benchmark keeps measuring it, as before.
+        cmd = [sys.executable, "-m", "watchreel.cli", str(clip), "--out", str(out), "--format", "json", "--ocr", "-q"]
         if category == "reel":
             cmd += ["--mode", "reel"]
         # The benchmark measures each device's default model: a WATCHREEL_MODEL left in the shell would change it.

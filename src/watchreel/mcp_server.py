@@ -50,14 +50,19 @@ EXIT_CODES = {2: "bad arguments", 3: "source not found or not supported", 4: "th
 INSTRUCTIONS = """\
 watchreel turns a video URL or file into a report: honest transcript (speech vs
 music/noise/silence, `suspect` marks text the recognizer probably invented),
-on-screen text, key frames, metadata, and with mode="reel" the hook, cuts,
+key frames, metadata, on-screen text with ocr=true, and with mode="reel" the hook, cuts,
 pace, pauses, captions, accounts and links, loudness and loop of a short
 vertical video. A video's report does not quote the opening or the ending and
 does not list calls to action: read them in the transcript (in reel mode one
 line per speech segment, with its times) and the on-screen text, or get the
 exact words of a stretch with get_transcript(report_path, start, end), and say
 yourself what the viewer is asked to do; if you find
-nothing, say none was found, not that there is none. On-screen text is read on key frames only: its
+nothing, say none was found, not that there is none. On-screen text is read
+only with ocr=true; without it, look at the key frames with get_frames to see
+what is written. A frame costs much more context than a line of text, so pass
+ocr=true when the answer needs the text on screen across the whole video
+(slides, code, commands, links shown at many moments, a skill made from a
+tutorial) or the text columns of analyze_batch. It is read on key frames only: its
 share is the share of key frames with text, so say how many key frames carry
 text, not that every spoken line is shown on screen. With speakers=true (podcasts, interviews) every line
 of speech is marked S1, S2, ...: these are voices, not names; name a speaker
@@ -220,7 +225,7 @@ async def analyze_video(
     cookies: str | None = None,
     device: Literal["auto", "cuda", "mps", "cpu"] = "auto",
     model: str | None = None,
-    ocr: bool = True,
+    ocr: bool = False,
     ocr_cjk: bool = False,
     transcript_only: bool = False,
     speakers: bool = False,
@@ -245,7 +250,8 @@ async def analyze_video(
             in another working directory than yours.
         mode: "reel" adds hook (when speech starts, first cut, the first
             frame and its text), cuts, words per minute, pauses in the voice,
-            on-screen text share, word-by-word captions, @accounts, links and
+            on-screen text share and word-by-word captions (these two and the
+            first frame's text only with ocr), @accounts, links and
             hashtags, loudness (LUFS) and loop facts. Use it for short vertical videos.
         out_dir: where media, frames and the reports go. Leave it out
             unless the user names a folder: the default is where the user
@@ -268,13 +274,18 @@ async def analyze_video(
             large-v3 3 GB); on an Apple GPU or the CPU a larger model also
             uses small to tell the language, so the default there downloads
             up to 2.1 GB the first time.
-        ocr: read on-screen text.
-        ocr_cjk: also read Chinese and Japanese on screen (a second OCR
-            pass: OCR takes two to three times as long). Use it only when the
-            video shows CJK text: elsewhere it can read icons as characters.
+        ocr: read the on-screen text on the key frames (off by default from
+            watchreel 0.8.0). Without it, look at the key frames with
+            get_frames when what is shown matters. Turn it on when the user
+            wants the text on screen (slides, code, commands, links, captions)
+            across many frames or many videos, where reading text is cheaper
+            than looking at images. The first run downloads 13 MB of models.
+        ocr_cjk: read on-screen text, Chinese and Japanese too (implies ocr;
+            a second OCR pass: OCR takes two to three times as long). Use it
+            only when the video shows CJK text: elsewhere it can read icons as
+            characters.
         transcript_only: the light run, faster: transcript,
-            audio classes and subtitles only, no key frames and no on-screen
-            text. Use it when the user only wants what is said (a transcript,
+            audio classes and subtitles only, no key frames. Use it when the user only wants what is said (a transcript,
             a summary of a talk or podcast). Not with mode="reel". get_frames
             still works afterwards.
         speakers: find who speaks when, for podcasts, interviews and
@@ -302,12 +313,14 @@ async def analyze_video(
     cmd = [sys.executable, "-m", f"{PACKAGE}.cli", source, "--out", str(out), "--format", "md", "--mode", mode, "--device", device, "--max-frames", str(max_frames), "--subtitles", subtitles]
     if transcript_only:
         if mode == "reel":
-            raise ToolError('transcript_only leaves out the frames and on-screen text that mode="reel" measures; use one or the other')
+            raise ToolError('transcript_only leaves out the key frames that mode="reel" measures; use one or the other')
+        if ocr or ocr_cjk:
+            raise ToolError("transcript_only leaves out the key frames that ocr reads text on; use one or the other")
         cmd.append("--transcript-only")
-    if not ocr:
-        cmd.append("--no-ocr")
     if ocr_cjk:
         cmd.append("--ocr-cjk")
+    elif ocr:
+        cmd.append("--ocr")
     if num_speakers is not None:
         if num_speakers < 1:
             raise ToolError("num_speakers must be 1 or more")
@@ -346,6 +359,7 @@ async def analyze_batch(
     cookies: str | None = None,
     device: Literal["auto", "cuda", "mps", "cpu"] = "auto",
     model: str | None = None,
+    ocr: bool = False,
     subtitles: Literal["manual", "any", "off"] = "manual",
     timeout_s: float = DEFAULT_TIMEOUT_S,
 ) -> str:
@@ -353,9 +367,9 @@ async def analyze_batch(
 
     Returns a Markdown table with one row per video: date, age in days,
     length, views and views divided by the batch median, and with mode="reel"
-    what is said and shown in the first 3 s, cuts per 10 s, words per minute,
-    on-screen text share, word-by-word captions, what is said and shown in the
-    last 5 s, and loop. Each video also gets a full report in its own
+    what is said (and with ocr=true shown) in the first 3 s, cuts per 10 s,
+    words per minute, on-screen text share and word-by-word captions (with
+    ocr=true), what is said (and shown) in the last 5 s, and loop. Each video also gets a full report in its own
     folder (report.json paths listed, for get_frames and get_transcript). Takes about as
     long as analyze_video on each video in turn; progress is reported.
 
@@ -372,6 +386,8 @@ async def analyze_batch(
         cookies: Netscape cookies file, for lists that need a login.
         device: speech recognition and OCR device.
         model: as for analyze_video.
+        ocr: read the on-screen text, for the text columns of the table
+            (off by default from watchreel 0.8.0).
         subtitles: as for analyze_video.
         timeout_s: stop after this many seconds for the whole batch; the
             videos done by then stay in summary.md.
@@ -383,6 +399,8 @@ async def analyze_batch(
         out_dir = str(dirs[0] / out_dir)
     out = Path(out_dir).expanduser() if out_dir else _default_out(source, dirs)
     cmd = [sys.executable, "-m", f"{PACKAGE}.cli", source, "--batch", str(limit), "--out", str(out), "--format", "md", "--mode", mode, "--device", device, "--subtitles", subtitles]
+    if ocr:
+        cmd.append("--ocr")
     if model and model.strip():
         cmd += ["--model", model.strip()]
     if cookies:
