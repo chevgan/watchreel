@@ -111,7 +111,9 @@ class Watchreel(Tool):
         cmd = [sys.executable, "-m", "watchreel.cli", str(clip), "--out", str(out), "--format", "json", "-q"]
         if category == "reel":
             cmd += ["--mode", "reel"]
-        proc, secs, vram = timed(cmd, out / "stderr.log")
+        # The benchmark measures each device's default model: a WATCHREEL_MODEL left in the shell would change it.
+        env = {k: v for k, v in os.environ.items() if k != "WATCHREEL_MODEL"}
+        proc, secs, vram = timed(cmd, out / "stderr.log", env=env)
         if proc.returncode != 0:
             return {"error": f"exit {proc.returncode}", "seconds": secs, "vram_mb": vram}
         (out / "stdout.json").write_text(proc.stdout, encoding="utf-8")
@@ -131,6 +133,8 @@ class Watchreel(Tool):
             "languages": [x["code"] for x in r["transcript"]["languages"]],
             "mixed": r["transcript"]["mixed_language"],
             "has_speech": r["has_speech"],
+            "model": r["transcript"]["model"],
+            "device": r["transcript"]["device"],
             "frames": [{"t": f["t"], "path": f["path"]} for f in r["frames"]["items"]],
             "ocr": [(s["start"], s["end"], s["text"]) for s in r["ocr"]["items"]],
             "reel": {"cuts": reel["cuts"], "loops": reel["loops"]} if reel else None,
@@ -253,6 +257,16 @@ def skipped(args) -> list[tuple[str, str]]:
     out.append(("claude-video speech", "its local WhisperX installer pins torch 2.8.0 and transformers 4.57.6, which have open OSV advisories; not installed. The cloud options need GROQ_API_KEY or OPENAI_API_KEY: not run."))
     out.append(("claude-video Gemini engine, mcp-video-analyzer TwelveLabs / OpenAI", "need GEMINI_API_KEY / TWELVELABS_API_KEY / OPENAI_API_KEY: not run"))
     return out
+
+
+def record_models(runners: list[Tool], outputs: dict) -> None:
+    """Add the speech models watchreel ran with, as its reports say, to its version line ("large-v3 on cuda")."""
+    for tool in runners:
+        if tool.name != "watchreel":
+            continue
+        used = sorted({f"{o['model']} on {o['device']}" for case in outputs.values() if (o := case.get(tool.name)) and o.get("model")})
+        if used:
+            tool.version += ", " + ", ".join(used)
 
 
 def run_all(runners: list[Tool], prepared: dict, work: Path, rescore: bool = False, log=print, text_runs: int = 1) -> dict:

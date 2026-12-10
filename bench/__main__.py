@@ -48,6 +48,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.tools:
         runners = [r for r in runners if r.name in args.tools.split(",")]
     outputs = tools.run_all(runners, prepared, work, rescore=args.rescore, log=lambda m: print(f"bench: {m}", file=sys.stderr, flush=True), text_runs=args.text_runs)
+    tools.record_models(runners, outputs)
     run_meta = work / "run.json"
     if not args.rescore:
         run_meta.write_text(json.dumps({"date": results.now(), "minutes": round((time.time() - started) / 60)}), encoding="utf-8")
