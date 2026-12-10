@@ -108,13 +108,6 @@ class Ocr:
 
 
 @dataclass
-class Said:
-    start: float
-    end: float
-    text: str
-
-
-@dataclass
 class Hook:
     """Facts about the opening. What is said and shown in it is in the transcript and the OCR, with times."""
 

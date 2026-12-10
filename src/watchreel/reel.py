@@ -20,7 +20,7 @@ from .report import (
     Pauses,
     Reel,
     Report,
-    Said,
+    Segment,
     Span,
 )
 
@@ -58,7 +58,7 @@ def find_mentions(text: str, spoken: bool = False) -> list[tuple[str, str]]:
     return [(kind, value) for _, kind, value in sorted(found)]
 
 
-def _mentions(report: Report, said: list[Said]) -> list[Mention]:
+def _mentions(report: Report, said: list[Segment]) -> list[Mention]:
     out: list[Mention] = []
     seen: set[tuple[str, str, str]] = set()
 
@@ -111,7 +111,7 @@ def build(
 ) -> Reel:
     """The reel section. `pauses` come from audio.voice_pauses (None: no audio or no voice) and `loudness` from media.loudness."""
     duration = report.metadata.duration or 0.0
-    said = [Said(s.start, s.end, s.text) for s in report.transcript.segments if s.cls == "speech" and not s.suspect and s.text]
+    said = [s for s in report.transcript.segments if s.cls == "speech" and not s.suspect and s.text]
     spans = report.ocr.items
 
     frames = report.frames.items
