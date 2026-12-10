@@ -4,7 +4,9 @@ All notable changes to watchreel. The format follows [Keep a Changelog](https://
 
 All versions up to 0.5.2 were made on 2026-12-06 and 2026-12-07. 0.4.3 is the first one published on PyPI.
 
-## Unreleased
+## 0.8.1
+
+A fix for short phrases in the other language in mixed-language speech. The report format does not change.
 
 ### Changed
 - The benchmark was run again with 0.8.0 on the same Linux machine with an RTX 5060 Ti (`bench/RESULTS.md`); the last full run was with 0.4.2. Speech without words: still 0 words on 9 clips. On-screen text: 83 % of lines found, 0 % garbage (0.4.2: 1 %). Fast flashes and reel facts: as before. Language: 2.1 % mean character error rate (0.4.2: 1.7 %), mostly from `mixed_ru_en_inserts`: its 1 s English insert "That didn't seem to make sense" now comes out as "you that didn't seem to make" (fixed, see Fixed). With word times (added in 0.7.0) turned off in the 0.8.0 code, that clip comes out exactly as in 0.4.2, in two runs each way. Speed: 15.4 s per clip against 4.1 s for bare faster-whisper (0.4.2: 15.2 s and 4.0 s). The README now says which version, GPU and speech model the numbers are from, and that `large-v3-turbo`, the default on an Apple GPU and a CPU, was not measured by the full benchmark.

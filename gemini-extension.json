@@ -1,6 +1,6 @@
 {
   "name": "watchreel",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Local video analysis. Watch a video from a link (YouTube, TikTok, Instagram) or a file: honest transcript, on-screen text (OCR), key frames you can look at, reel facts and SRT subtitles. Runs locally, no API keys. Needs the watchreel command (uv tool install --python 3.12 watchreel) and FFmpeg.",
   "mcpServers": {
     "watchreel": {

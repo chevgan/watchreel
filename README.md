@@ -390,7 +390,7 @@ Where watchreel loses, from [the same run](bench/README.md#where-watchreel-loses
 - **German.** 1.5 % CER against 0.0 % for bare faster-whisper.
 - **Slow dissolves.** 2 of 5 found as cuts.
 - **Chinese and Japanese on screen** are read only with `--ocr-cjk`, which is off by default.
-- **Words right at a language switch.** Up to about 0.4 s of words next to a switch inside continuous speech can be missing without a mark. On the benchmark clip `mixed_ru_en_inserts`, the 1 s English phrase "That didn't seem to make sense" loses its last word and gains a "you" in 0.8.0, with no mark in the report; 0.4.2 got it right. The cause is the word times added in 0.7.0. This example is fixed after 0.8.0, not released yet.
+- **Words right at a language switch.** Up to about 0.4 s of words next to a switch inside continuous speech can be missing without a mark. On the benchmark clip `mixed_ru_en_inserts`, the 1 s English phrase "That didn't seem to make sense" loses its last word and gains a "you" in 0.8.0, with no mark in the report; 0.4.2 got it right. The cause is the word times added in 0.7.0. This example is fixed in 0.8.1.
 
 ## Limits and rules
 

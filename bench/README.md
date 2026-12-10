@@ -85,7 +85,7 @@ From the run above. Worse than 0.4.2:
 
 - **A 1 s phrase in the other language next to a switch** (`mixed_ru_en_inserts`): 8.3 % CER, against 5.4 % with 0.4.2. The 1.0 s insert "That didn't seem to make sense" comes out as "you that didn't seem to make": the last word is missing, a word is added, and nothing in the report says so. The cause is the word times added in 0.7.0 (`word_timestamps=True`): with them turned off in the 0.8.0 code, the same clip gives "That didn't seem to make sense." again, the same in two runs each way. `mixed_ru_en_nogap` went from 2.9 % to 3.1 %: the second English sentence now starts with "Such." as a segment of its own, followed by "These things have become…", so "These" is now an extra word instead of a wrong one. Which change between 0.4.2 and 0.8.0 caused this was not checked.
 
-Fixed after 0.8.0, not released yet:
+Fixed in 0.8.1:
 
 - **The 1 s insert in `mixed_ru_en_inserts`.** Word times started «Испанцы» at 4.74 s, over the "sense" of the insert (4.70–4.90 s), and the insert, transcribed alone up to 4.74 s, lost its end. It is now transcribed up to 0.5 s into the next word when that word is 0.6 s or longer, and a word decoded there is kept when it ends at most 0.3 s past the insert. With the fix the language part gave 5.4 % CER on this clip, as with 0.4.2, and 1.7 % mean; the other six clips gave the same numbers as above (large-v3 on the same RTX 5060 Ti, 3 runs, watchreel only). With `large-v3-turbo` on an M5 Pro's GPU the insert comes out whole too: 8.6 % CER on this clip against 10.0 % without the fix, the rest being other turbo mistakes, and 1.7 % mean against 1.9 %, the other six clips the same (one run each).
 
