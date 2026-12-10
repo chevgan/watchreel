@@ -140,6 +140,9 @@ def test_opening_facts_of_the_hook():
     assert reel.hook.speech_starts == 4.2
     assert reel.hook.first_cut == 1.2
     assert reel.hook.first_frame_text == ["WAIT", "FOR IT"]
+    # The Markdown says "trusted", as the field does: untranscribed speech before it is not counted.
+    r.reel = reel
+    assert "**Opening:** trusted speech starts at 4.2s · first cut at 1.2s" in r.to_markdown()
 
 
 def test_opening_text_is_unknown_without_ocr_and_absent_facts_are_none():

@@ -100,7 +100,7 @@ def _reel_lines(reel: Reel) -> list[str]:
         loop = f"{'yes' if reel.loops else 'no'} (first/last frame similarity {reel.loop_similarity})"
     out.append(f"- **Duration:** {ts(reel.duration)} · loops: {loop}")
     h = reel.hook
-    starts = f"speech starts at {_sec(h.speech_starts)}" if h.speech_starts is not None else "no trusted speech"
+    starts = f"trusted speech starts at {_sec(h.speech_starts)}" if h.speech_starts is not None else "no trusted speech"
     cut = f"first cut at {_sec(h.first_cut)}" if h.first_cut is not None else "no cuts"
     if h.first_frame_text is None:
         first_text = "not measured (no OCR or no frames)"

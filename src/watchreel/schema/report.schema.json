@@ -195,7 +195,7 @@
               "properties": {
                 "first_frame": {"type": ["string", "null"], "description": "Path of the opening key frame."},
                 "first_frame_text": {"type": ["array", "null"], "items": {"type": "string"}, "description": "On-screen text spans visible on the opening key frame; null without OCR."},
-                "speech_starts": {"anyOf": [{"$ref": "#/$defs/seconds"}, {"type": "null"}], "description": "Start of the first trusted speech segment, however late; null without trusted speech."},
+                "speech_starts": {"anyOf": [{"$ref": "#/$defs/seconds"}, {"type": "null"}], "description": "Start of the first trusted speech segment, however late; null without trusted speech. Speech marked as not transcribed (empty text) does not count; it is in transcript.segments."},
                 "first_cut": {"anyOf": [{"$ref": "#/$defs/seconds"}, {"type": "null"}], "description": "Time of the first cut (cuts[0]); null without cuts."}
               },
               "additionalProperties": false
