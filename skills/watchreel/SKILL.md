@@ -166,10 +166,11 @@ explanation is yours, and every point in it must rest on a fact with a time.
 
 Facts in the report:
 
-- **Opening:** when speech starts, when the first cut comes, the first frame and its text.
+- **Opening:** when trusted speech starts, when the first cut comes, the first frame and its text.
   What is said and shown in the first seconds is in the transcript and the
   on-screen text, which have times; the report does not copy it out (0.7.0 or
-  newer; an older report has Hook and Ending lines).
+  newer; an older report has Hook and Ending lines). From watchreel 0.7.0, each
+  line of speech in a reel's transcript is one segment.
 - **Cuts:** times of hard cuts and cuts per 10 s.
 - **Speech pace:** words per minute, from the start of the first trusted speech
   to the end of the last; pauses and music in between count, so a long break
@@ -188,7 +189,9 @@ Steps:
    a viewer sees and hears in the first second: a face, text, motion, a question,
    a bold claim. That is the hook.
 2. Read what is said and shown in the first 3 s word for word, from the transcript
-   and the on-screen text. Note the promise or tension it sets up.
+   and the on-screen text; `get_transcript(report_path, 0, 3)` gives the exact
+   words with times (`transcript.srt` on the command line). Note the promise or
+   tension it sets up.
 3. Read pace: cuts per 10 s (above ~2 is fast for a talking video), words per minute
    (about 150 is conversational, 180+ is fast), pauses (none of 0.3 s or more
    usually means the pauses were cut out), whether captions are word-by-word.
@@ -196,8 +199,9 @@ Steps:
    paid off (time).
 5. Find the calls to action yourself; from 0.7.0 watchreel does not list them
    (an older report's "Calls to action" line is a keyword match: check it
-   against the transcript). Read the whole transcript and on-screen text: an
-   ask can come in the opening as well as at the end. For each ask, give what
+   against the transcript). Read the whole transcript and on-screen text
+   (`get_transcript(report_path)` gives the exact words with times): an ask can
+   come in the opening as well as at the end. For each ask, give what
    the viewer is asked to do in the video's words with its time, any code word
    to type (it drives comments), and where it leads (the accounts and links).
    A button or link seen on screen can be part of a demo or a mock-up: open

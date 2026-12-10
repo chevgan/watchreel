@@ -53,8 +53,10 @@ music/noise/silence, `suspect` marks text the recognizer probably invented),
 on-screen text, key frames, metadata, and with mode="reel" the hook, cuts,
 pace, pauses, captions, accounts and links, loudness and loop of a short
 vertical video. A video's report does not quote the opening or the ending and
-does not list calls to action: read them in the transcript and the on-screen text,
-which have times, and say yourself what the viewer is asked to do; if you find
+does not list calls to action: read them in the transcript (in reel mode one
+line per speech segment, with its times) and the on-screen text, or get the
+exact words of a stretch with get_transcript(report_path, start, end), and say
+yourself what the viewer is asked to do; if you find
 nothing, say none was found, not that there is none. On-screen text is read on key frames only: its
 share is the share of key frames with text, so say how many key frames carry
 text, not that every spoken line is shown on screen. With speakers=true (podcasts, interviews) every line

@@ -237,3 +237,15 @@ def test_voice_pauses_need_a_clear_gap_between_voiced_frames():
     assert voice_pauses(probs) == [(round(40 * frame, 2), round(63 * frame, 2))]
     # Music only: no voice at all is not "no pauses".
     assert voice_pauses(np.full(100, 0.1, dtype=np.float32)) is None
+
+
+def test_reel_markdown_gives_each_speech_segment_its_own_line():
+    # The opening (first 3 s) and the ending (the ask) must be readable with their times,
+    # which a merged 30 s line hides. A normal report still merges.
+    segments = [seg(0.0, 3.0, "Stop scrolling."), seg(3.0, 5.5, "Here is why."), seg(5.6, 24.0, "The middle."), seg(25.0, 29.5, "Link in bio.")]
+    r = make_report(segments=segments)
+    merged = r.to_markdown().split("## Transcript\n")[1].splitlines()
+    assert merged[0] == "[0:00–0:30] Stop scrolling. Here is why. The middle. Link in bio."
+    r.reel = build(r, [], None)
+    lines = r.to_markdown().split("## Transcript\n")[1].splitlines()
+    assert lines[:4] == ["[0:00–0:03] Stop scrolling.", "[0:03–0:06] Here is why.", "[0:06–0:24] The middle.", "[0:25–0:30] Link in bio."]

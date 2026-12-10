@@ -9,7 +9,7 @@ from .audio import PAUSE_MIN_S
 if TYPE_CHECKING:
     from .report import Reel, Report, Segment
 
-CHUNK_S = 30.0  # merge trusted speech into lines of up to this long
+CHUNK_S = 30.0  # merge trusted speech into lines of up to this long (not in reel mode: one line per segment)
 GAP_S = 2.0
 NON_SPEECH_MIN_S = 3.0
 _ICON = {"music": "♪ music", "noise": "noise", "silence": "silence"}
@@ -154,6 +154,8 @@ def _loudness(reel: Reel) -> str:
 
 
 def _transcript_lines(r: Report) -> list[str]:
+    # A reel is read for its first 3 s and its last seconds (the ask), which a 30 s line hides.
+    merge = r.reel is None
     events: list[tuple[float, str]] = []
     chunk: list[Segment] = []
 
@@ -176,7 +178,7 @@ def _transcript_lines(r: Report) -> list[str]:
             flush()
             events.append((seg.start, f"[{ts(seg.start)}–{ts(seg.end)}] (speech, not transcribed)"))
             continue
-        if chunk and (seg.end - chunk[0].start > CHUNK_S or seg.start - chunk[-1].end > GAP_S or seg.speaker != chunk[-1].speaker):
+        if chunk and (not merge or seg.end - chunk[0].start > CHUNK_S or seg.start - chunk[-1].end > GAP_S or seg.speaker != chunk[-1].speaker):
             flush()
         chunk.append(seg)
     flush()
