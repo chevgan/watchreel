@@ -94,6 +94,27 @@ async def test_get_transcript_names_the_speaker(tmp_path):
     assert result.content[0].text.splitlines()[1:] == ["[0:00–0:02] S1: How did you start?", "[0:02–0:04] S2: By accident."]
 
 
+async def test_get_transcript_gives_the_second_of_each_word_when_asked(tmp_path):
+    from watchreel.report import Word
+
+    seg = Segment(41.0, 42.0, "Жми на ссылку.", words=[Word(41.0, 41.2, "Жми", 0.99), Word(41.2, 41.35, "на", 0.98), Word(41.35, 42.0, "ссылку.", 0.97)])
+    report = Report(
+        source=SourceInfo(input="reel.mp4", kind="file"),
+        has_speech=True,
+        transcript=Transcript(source="whisper", language="ru", segments=[Segment(40.0, 41.0, "Смотри.", words=None), seg]),
+    )
+    path = tmp_path / "report.json"
+    path.write_text(report.to_json(), encoding="utf-8")
+    async with Client(server) as client:
+        plain = await client.call_tool("get_transcript", {"report_path": str(path), "start": 40})
+        timed = await client.call_tool("get_transcript", {"report_path": str(path), "start": 40, "words": True})
+    assert plain.content[0].text.splitlines()[1:] == ["[0:40–0:41] Смотри.", "[0:41–0:42] Жми на ссылку."]
+    assert timed.content[0].text.splitlines()[1:] == ["[0:40–0:41] Смотри.", "[0:41–0:42] Жми на ссылку.", "    [41.00] Жми [41.20] на [41.35] ссылку."]
+    async with Client(server) as client:
+        older = await client.call_tool("get_transcript", {"report_path": str(path), "end": 41, "words": True})
+    assert older.content[0].text.splitlines()[-1].startswith("No word times in this report")
+
+
 async def test_analyze_video_with_speakers_on_a_silent_video(tmp_path, video):
     async with Client(server) as client:
         result = await client.call_tool("analyze_video", {"source": str(video), "ocr": False, "out_dir": str(tmp_path / "out"), "num_speakers": 2})

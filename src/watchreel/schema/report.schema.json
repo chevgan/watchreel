@@ -19,7 +19,7 @@
     },
     "segment": {
       "type": "object",
-      "required": ["start", "end", "text", "class", "confidence", "suspect", "suspect_reasons", "text_confidence", "speaker"],
+      "required": ["start", "end", "text", "class", "confidence", "suspect", "suspect_reasons", "text_confidence", "speaker", "words"],
       "additionalProperties": false,
       "properties": {
         "start": {"$ref": "#/$defs/seconds"},
@@ -33,7 +33,12 @@
           "items": {"enum": ["non_speech_audio", "compression_ratio", "repetition", "known_artifact", "empty", "sign_off_phrase", "no_speech_prob", "low_text_confidence"]}
         },
         "text_confidence": {"anyOf": [{"$ref": "#/$defs/prob"}, {"type": "null"}], "description": "exp(avg_logprob) from the recognizer; null for subtitles."},
-        "speaker": {"type": ["string", "null"], "pattern": "^S[1-9][0-9]*$", "description": "With --speakers: the voice whose turns cover most of the segment (an id from `speakers`). Null without --speakers, for non-speech and suspect segments, and where no turn covers the segment. A segment that spans a change of speaker goes to the one who says more of it."}
+        "speaker": {"type": ["string", "null"], "pattern": "^S[1-9][0-9]*$", "description": "With --speakers: the voice whose turns cover most of the segment (an id from `speakers`). Null without --speakers, for non-speech and suspect segments, and where no turn covers the segment. A segment that spans a change of speaker goes to the one who says more of it."},
+        "words": {
+          "type": ["array", "null"],
+          "description": "From 0.7.0: each word of a segment from local recognition, with the seconds it starts and ends and the recognizer's probability, from faster-whisper's word alignment; the times were not checked against a reference. Null for subtitles and for speech that was not transcribed. Punctuation stays on its word, and a dash can be a word of its own. A word the aligner could not place can have the same start and end and a very low probability.",
+          "items": {"type": "object", "required": ["start", "end", "text", "probability"], "additionalProperties": false, "properties": {"start": {"$ref": "#/$defs/seconds"}, "end": {"$ref": "#/$defs/seconds"}, "text": {"type": "string"}, "probability": {"$ref": "#/$defs/prob"}}}
+        }
       }
     }
   },

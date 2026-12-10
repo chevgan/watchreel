@@ -535,11 +535,14 @@ def _language(model, samples: np.ndarray, a: int, b: int) -> str | None:
 
 def _run(model, audio: np.ndarray, **kw):
     kw.setdefault("vad_filter", True)
-    return model.transcribe(audio, task="transcribe", condition_on_previous_text=False, beam_size=5, **kw)
+    # Word times also cut Whisper's windows at word ends and set each segment's
+    # edges from its words (see docs/reference.md, Word times).
+    return model.transcribe(audio, task="transcribe", condition_on_previous_text=False, beam_size=5, word_timestamps=True, **kw)
 
 
 def _raw(s, offset: float = 0.0) -> RawSegment:
     return RawSegment(
         start=s.start + offset, end=s.end + offset, text=s.text,
         avg_logprob=s.avg_logprob, no_speech_prob=s.no_speech_prob, compression_ratio=s.compression_ratio,
+        words=None if s.words is None else [(w.start + offset, w.end + offset, w.word, w.probability) for w in s.words],
     )

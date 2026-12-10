@@ -92,6 +92,34 @@ def test_speech_the_recognizer_left_out_is_reported(tmp_path, monkeypatch):
     assert "[0:04–0:12] (speech, not transcribed)" in report.to_markdown()
 
 
+def test_words_of_recognized_speech_are_in_the_report_and_subtitles_have_none(tmp_path, monkeypatch):
+    from watchreel import audio, speech
+    from watchreel.report import AudioRegion
+    from watchreel.segments import RawSegment
+
+    words = [(0.0, 0.38, " Монтаж", 0.998), (0.38, 0.5, " в", 0.9), (0.9, 1.14, " —", 0.68), (1.5, 1.5, " ", 0.01), (1.9, 2.2, " просто.", 1.0)]
+    monkeypatch.setattr(audio, "classify", lambda samples, **_: [AudioRegion(0.0, 4.0, "speech", 0.9)])
+    monkeypatch.setattr(speech, "transcribe", lambda *a, **k: speech.Result(segments=[RawSegment(0.0, 2.2, " Монтаж в — просто.", -0.2, 0.05, 1.3, words=words)], language="ru", model="tiny", device="cpu"))
+    video = make_video(tmp_path / "talk.mp4", "sine=frequency=440:sample_rate=16000", seconds=4)
+    report = analyze(str(video), out_dir=tmp_path / "out", device="cpu", ocr=False, frames=False)
+    data = validate(report)
+
+    segs = data["transcript"]["segments"]
+    assert segs[0]["words"] == [
+        {"start": 0.0, "end": 0.38, "text": "Монтаж", "probability": 0.998},
+        {"start": 0.38, "end": 0.5, "text": "в", "probability": 0.9},
+        {"start": 0.9, "end": 1.14, "text": "—", "probability": 0.68},
+        {"start": 1.9, "end": 2.2, "text": "просто.", "probability": 1.0},
+    ]
+    # Subtitle cues carry no word times.
+    from watchreel.segments import assess_all
+
+    assert assess_all([RawSegment(0.0, 2.0, "Жми на ссылку.")], [], from_asr=False)[0].words is None
+    # report.json keeps the words of a segment on one line.
+    text = report.to_json()
+    assert '"words": [{"start": 0.0, "end": 0.38, "text": "Монтаж", "probability": 0.998}, {"start": 0.38,' in text
+
+
 def test_a_short_phrase_the_recognizer_left_out_is_reported(tmp_path, monkeypatch):
     # Speech all through by the classifier; the voice detector hears a phrase at 5.0-6.2 s with no text over it.
     from watchreel import audio, speech

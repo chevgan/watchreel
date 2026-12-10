@@ -15,7 +15,7 @@ import re
 from dataclasses import dataclass
 
 from .audio import class_shares, region_confidence
-from .report import AudioRegion, Segment
+from .report import AudioRegion, Segment, Word
 
 MIN_SPEECH_SHARE = 0.3
 NO_SPEECH_PROB = 0.6
@@ -81,6 +81,8 @@ class RawSegment:
     avg_logprob: float | None = None
     no_speech_prob: float | None = None
     compression_ratio: float | None = None
+    # (start, end, text, probability) of each word, from local recognition only.
+    words: list[tuple[float, float, str, float]] | None = None
 
 
 def normalize(text: str) -> str:
@@ -122,6 +124,8 @@ def assess(seg: RawSegment, timeline: list[AudioRegion], recent: list[str], from
     text = seg.text.strip()
     norm = normalize(text)
     out = Segment(start=round(seg.start, 2), end=round(seg.end, 2), text=text)
+    if seg.words is not None:
+        out.words = [Word(round(a, 2), round(b, 2), w.strip(), round(p, 3)) for a, b, w, p in seg.words if w.strip()]
     if seg.avg_logprob is not None:
         out.text_confidence = round(math.exp(seg.avg_logprob), 3)
 

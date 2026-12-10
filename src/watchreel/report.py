@@ -12,6 +12,16 @@ SPEECH_CLASSES = ("speech", "music", "noise", "silence")
 
 
 @dataclass
+class Word:
+    """One word of a recognized segment, with its time (from 0.7.0)."""
+
+    start: float
+    end: float
+    text: str
+    probability: float
+
+
+@dataclass
 class Segment:
     """One piece of the transcript.
 
@@ -29,6 +39,7 @@ class Segment:
     suspect_reasons: list[str] = field(default_factory=list)
     text_confidence: float | None = None
     speaker: str | None = None  # S1, S2, ... with --speakers; None when not run or not covered
+    words: list[Word] | None = None  # local recognition only; None for subtitles and untranscribed speech
 
 
 @dataclass
@@ -218,7 +229,20 @@ class Report:
         return {"schema_version": data.pop("schema_version"), **data}
 
     def to_json(self, indent: int | None = 2) -> str:
-        return json.dumps(self.to_dict(), ensure_ascii=False, indent=indent)
+        data = self.to_dict()
+        if indent is None:
+            return json.dumps(data, ensure_ascii=False)
+        # The words of a segment go on one line: indented, each word took six,
+        # and a reader scrolling report.json is mostly after the segments.
+        words = []
+        for seg in (data.get("transcript") or {}).get("segments") or []:
+            if seg.get("words"):
+                words.append(json.dumps(seg["words"], ensure_ascii=False))
+                seg["words"] = f"\0words{len(words) - 1}\0"
+        text = json.dumps(data, ensure_ascii=False, indent=indent)
+        for k, w in enumerate(words):
+            text = text.replace(json.dumps(f"\0words{k}\0"), w, 1)
+        return text
 
     def to_markdown(self) -> str:
         from .markdown import render

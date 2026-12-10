@@ -302,7 +302,7 @@ class FakeModel:
         from types import SimpleNamespace
 
         self.calls.append((len(audio) / 16000, kw["language"]))
-        segs = [SimpleNamespace(start=0.0, end=len(audio) / 16000, text=self.text, avg_logprob=-0.5, no_speech_prob=0.1, compression_ratio=1.0)] if self.text else []
+        segs = [SimpleNamespace(start=0.0, end=len(audio) / 16000, text=self.text, avg_logprob=-0.5, no_speech_prob=0.1, compression_ratio=1.0, words=None)] if self.text else []
         return iter(segs), None
 
 
@@ -371,7 +371,9 @@ class FakeWhisper:
 
         start = round(float(audio[0]) * 100)
         self.decoded.append((start, round(len(audio) / 16000), kw["language"]))
-        seg = SimpleNamespace(start=0.0, end=len(audio) / 16000, text=f" [{kw['language']}]", avg_logprob=-0.3, no_speech_prob=0.05, compression_ratio=1.2)
+        self.word_timestamps = kw.get("word_timestamps")
+        word = SimpleNamespace(start=0.5, end=1.0, word=f" [{kw['language']}]", probability=0.9)
+        seg = SimpleNamespace(start=0.0, end=len(audio) / 16000, text=f" [{kw['language']}]", avg_logprob=-0.3, no_speech_prob=0.05, compression_ratio=1.2, words=[word])
         return iter([seg]), SimpleNamespace(language=kw["language"] or "ru", language_probability=0.9)
 
 
@@ -427,6 +429,19 @@ def test_the_language_is_told_by_small_on_the_apple_gpu_and_the_cpu(monkeypatch,
     teller = [m for m in FakeWhisper.loaded if m.detected]
     assert [m.name for m in FakeWhisper.loaded] == ([model, detector] if detector != model else [model])
     assert [m.name for m in teller] == [detector] and FakeWhisper.loaded[0].decoded == [(0, 30, "ru")]
+
+
+def test_each_word_keeps_its_time_in_the_whole_clip(monkeypatch):
+    # Runs are decoded one by one; a word 0.5 s into a run starts 0.5 s after the run does.
+    result = _transcribe_with(monkeypatch, lambda s: ("en", 0.99) if 8 <= s < 10 else ("ru", 0.98))
+    decoder = FakeWhisper.loaded[0]
+    assert decoder.word_timestamps is True
+    runs = [(s.start, s.words) for s in result.segments if s.words]
+    assert [(start, [(round(a, 2), round(b, 2), w.strip()) for a, b, w, _ in words]) for start, words in runs][:3] == [
+        (0.0, [(0.5, 1.0, "[ru]")]),
+        (8.0, [(8.5, 9.0, "[en]")]),
+        (10.0, [(10.5, 11.0, "[ru]")]),
+    ]
 
 
 def test_small_tells_the_pieces_and_the_decoding_model_confirms_the_island_and_places_the_switches(monkeypatch):

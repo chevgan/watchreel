@@ -30,6 +30,10 @@ Use the MCP tools if they are available, otherwise the command line.
 - `get_frames(report_path, timestamps=[...])` or `get_frames(report_path, start=, end=, count=)`
   returns frames as images you can see.
 - `get_transcript(report_path, start, end)` returns exact wording of a stretch.
+  From 0.7.0 `words=true` adds the second of each word: to see what is on
+  screen when a word is said, pass that second to `get_frames`. Ask for a
+  short stretch around the moment: the words make the output about three
+  times longer.
 - `analyze_batch(source, limit=10)` takes a profile, channel or playlist URL and
   returns a table of its first videos side by side (section 8).
 
@@ -95,7 +99,9 @@ instead of retelling it.
 - **Reel** (with `--mode reel`): the facts listed in section 5.
 
 Use `report.json` (schema in the package, `schema_version` first) when you need
-exact numbers or every segment.
+exact numbers or every segment. For the time of words, ask
+`get_transcript(..., words=true)` for the stretch you need rather than reading
+every segment's `words` (0.7.0 or newer).
 
 ## 3. Look at frames when the question is visual
 

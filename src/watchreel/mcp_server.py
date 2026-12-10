@@ -73,7 +73,9 @@ report.md, report.json and frames, and of transcript.srt (subtitles) when there
 is speech. When you answer from it, end by telling the user the folder where
 the full report is saved; if they want subtitles, give them the .srt path.
 Then use get_frames to look at moments (questions
-about what is shown), and get_transcript for exact wording of a stretch. If the summary says NO SPEECH
+about what is shown), and get_transcript for exact wording of a stretch
+(words=true gives the second of each word, to look at the frame where a word
+is said). If the summary says NO SPEECH
 DETECTED, say so; never quote suspect text as something that was said. If it
 marks speech as "(speech, not transcribed)", tell the user that part was not
 transcribed, with the times; do not guess what was said there. If a warning
@@ -468,7 +470,7 @@ def get_frames(
     annotations=ToolAnnotations(title="Get transcript", read_only_hint=True, open_world_hint=False),
     structured_output=False,
 )
-def get_transcript(report_path: str, start: float = 0.0, end: float | None = None) -> str:
+def get_transcript(report_path: str, start: float = 0.0, end: float | None = None, words: bool = False) -> str:
     """Return the transcript between `start` and `end` seconds (default: to the end).
 
     Each line is [start–end] text, or [start–end] S1: text when the video
@@ -476,11 +478,19 @@ def get_transcript(report_path: str, start: float = 0.0, end: float | None = Non
     invented by the speech recognizer (over music, silence or noise): do not
     quote them as speech. Non-speech segments carry their audio class.
     "(speech, not transcribed)" is speech with no text: tell the user it is missing.
+    With words=true each line of recognized speech is followed by its words,
+    each with the second it starts ([41.20] word): use them to pick a frame for
+    get_frames at the moment a word is said. Line times are rounded to the
+    second (m:ss); word times are seconds as get_frames takes them. Words make
+    the output about three times longer, so ask for a short stretch. Reports
+    from watchreel 0.6.0 and older, and transcripts from subtitles, have no
+    word times; the output then says so.
 
     Args:
         report_path: report.json path returned by analyze_video.
         start: range start in seconds.
         end: range end in seconds.
+        words: also give the time of each word.
     """
     report = _load(report_path)
     tr = report.get("transcript") or {}
@@ -501,6 +511,10 @@ def get_transcript(report_path: str, start: float = 0.0, end: float | None = Non
         else:
             who = f"{s['speaker']}: " if s.get("speaker") else ""
             lines.append(f"{when} {who}{s['text']}")
+            if words and s.get("words"):
+                lines.append("    " + " ".join(f"[{w['start']:.2f}] {w['text']}" for w in s["words"]))
+    if words and picked and not any(s.get("words") for s in picked):
+        lines.append("No word times in this report: the transcript comes from subtitles, or the report was made by watchreel 0.6.0 or older.")
     if not picked:
         lines.append(f"No transcript segments between {ts(start)} and {ts(end) if end is not None else 'the end'}.")
     return "\n".join(lines)

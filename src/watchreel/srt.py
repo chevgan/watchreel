@@ -6,8 +6,9 @@ left out, so the subtitles never show words nobody said.
 
 A long segment is split at word boundaries into cues of two lines of about
 42 characters and about 7 seconds at most, preferring a break after a sentence
-or a comma; the segment's time is shared out by the length of the text, since the
-report has no times for single words.
+or a comma; the segment's time is shared out by the length of the text. Word
+times (``Segment.words``) are not used: subtitles from the platform have none,
+so one method covers both sources.
 """
 
 from __future__ import annotations
