@@ -46,6 +46,7 @@ Run the tests and ruff before you say a change is done. CI runs both on Python 3
 - `README.md` is shown on GitHub from `main` and on PyPI from the last release. A flag or command that is only on `main` must not be described as if everyone had it: say from which version it works.
 - `docs/agent-install.md` is read by agents from `main`. Keep only commands that work with the version on PyPI.
 - The two `SKILL.md` files must say the same thing below the header; edit both.
+- The skill is installed from `main` (the plugins, `npx skills add`, `hermes skills install`), while the user may still run an older watchreel from PyPI. Mark anything new in it with the version it needs.
 - Install commands name the Python (`--python 3.12`): ONNX Runtime has no build for Python 3.15, and `uv` can pick 3.15 by itself.
 - On macOS the Objective-C runtime prints duplicate-class warnings when PyAV and OpenCV load. `src/watchreel/native.py` hides them; load those libraries through it.
 - Speech models are several hundred MB. Tests must not download one: pass fakes, as the existing tests do.

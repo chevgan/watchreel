@@ -67,10 +67,13 @@ automatic captions before local recognition: faster, but their quality is not
 checked and they assume one language. `off` (or `--no-subtitles`) always
 transcribes locally. Keep the default unless the user asks otherwise.
 
-The speech model (`--model`, MCP `model`, watchreel 0.7.0 or newer): leave it
-out; the default depends on the device (large-v3 on a CUDA GPU, large-v3-turbo
-on an Apple GPU or the CPU). Pass `small` only when the user wants speed more
-than exact words.
+The speech model (`--model`; MCP `model` from watchreel 0.7.0, an older server
+ignores it without an error): leave it out; the default depends on the device
+(large-v3 on a CUDA GPU; on an Apple GPU or the CPU large-v3-turbo from 0.7.0,
+small before). Pass `small` only when the user wants speed more than exact
+words. After a run with a model you chose, when the Speech line of the report
+says `local recognition (<model> on <device>)`, check that it names that model;
+if it does not, tell the user to update watchreel.
 
 It prints the Markdown report and writes `report.md`, `report.json`, `frames/`
 and, when there is speech, `transcript.srt` (subtitles) into `--out`. If the
@@ -117,7 +120,9 @@ shot, a product), open the frames before answering:
 - MCP: `get_frames` at the moments that matter; a range with `count` to skim.
 - Command line: open the files in `frames/` closest to the time (the name carries
   the time, `frame_007_00012.500s.jpg` is 12.5 s). For an exact moment:
-  `ffmpeg -ss 12.5 -i <media file> -frames:v 1 /tmp/f.jpg` (the media file is in `--out`).
+  `ffmpeg -ss 12.5 -i <media file> -frames:v 1 /tmp/f.jpg` (the media file is
+  `source.media_path` in `report.json`: `media.<ext>` in `--out` for a link, the
+  original file for a local path).
 
 Say which frame (time) a visual claim comes from.
 
@@ -163,9 +168,12 @@ Facts in the report:
 
 - **Opening:** when speech starts, when the first cut comes, the first frame and its text.
   What is said and shown in the first seconds is in the transcript and the
-  on-screen text, which have times; the report does not copy it out.
+  on-screen text, which have times; the report does not copy it out (0.7.0 or
+  newer; an older report has Hook and Ending lines).
 - **Cuts:** times of hard cuts and cuts per 10 s.
-- **Speech pace:** words per minute over the talking time.
+- **Speech pace:** words per minute, from the start of the first trusted speech
+  to the end of the last; pauses and music in between count, so a long break
+  lowers it (see the pauses).
 - **Pauses in the voice:** how many gaps of 0.3 s or more, the longest, and how
   many fall in each length band.
 - **On-screen text:** share of key frames with text; whether there are word-by-word captions.
@@ -186,12 +194,15 @@ Steps:
    usually means the pauses were cut out), whether captions are word-by-word.
 4. Follow the structure through the transcript: setup, payoff, where the promise is
    paid off (time).
-5. Find the calls to action yourself; watchreel does not list them. Read the
-   last seconds of the transcript and the on-screen text, and what comes before
-   them: what the viewer is asked
-   to do, in their words and with the time, whether there is a code word to type
-   (it drives comments), and where it leads (the accounts and links). If you find
-   none, say none was found in the speech and text read, not that there is none.
+5. Find the calls to action yourself; from 0.7.0 watchreel does not list them
+   (an older report's "Calls to action" line is a keyword match: check it
+   against the transcript). Read the whole transcript and on-screen text: an
+   ask can come in the opening as well as at the end. For each ask, give what
+   the viewer is asked to do in the video's words with its time, any code word
+   to type (it drives comments), and where it leads (the accounts and links).
+   A button or link seen on screen can be part of a demo or a mock-up: open
+   that frame before you call it a call to action. If you find none, say none
+   was found in the speech and text read, not that there is none.
 6. Note the loop: an ending that matches the opening invites rewatching.
    If the user asks about sound, quote the loudness: YouTube turns videos louder
    than about -14 LUFS down, and a true peak above -1 dBFS can clip when the
