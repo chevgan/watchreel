@@ -30,6 +30,9 @@ classifiers = [
 ]
 dependencies = [
     "faster-whisper>=1.1",
+    # 4.9 is the first CTranslate2 with the Metal (MPS) backend; with an older one
+    # an Apple Silicon Mac runs speech on the CPU.
+    "ctranslate2>=4.9",
     "yt-dlp[default,curl-cffi]>=2025.11.12",
     "rapidocr>=3.4",
     "onnxruntime>=1.17",

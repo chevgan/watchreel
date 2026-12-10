@@ -110,6 +110,13 @@ def test_device_choice():
         resolve_device("cuda", cuda_count=0)
 
 
+def test_the_package_requires_a_ctranslate2_with_the_metal_backend():
+    # CTranslate2 before 4.9 has no MPS backend: mps_available() is False and an Apple Silicon Mac uses the CPU.
+    from importlib.metadata import requires
+
+    assert "ctranslate2>=4.9" in requires("watchreel")
+
+
 def test_watchreel_model_overrides_the_default_model(monkeypatch):
     monkeypatch.delenv("WATCHREEL_MODEL", raising=False)
     assert [default_model(d) for d in ("cuda", "mps", "cpu")] == ["large-v3", "large-v3-turbo", "large-v3-turbo"]
