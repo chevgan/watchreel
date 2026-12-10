@@ -181,8 +181,8 @@ def load_model(name: str, device: str):
 
     if model_cached(name):
         return WhisperModel(name, device=device, compute_type=COMPUTE_TYPES[device])
-    size = f"about {MODEL_SIZES[name]}" if name in MODEL_SIZES else "first use"
-    log.info("stage speech: downloading %s (%s, once)", name, size)
+    size = f" (about {MODEL_SIZES[name]}, once)" if name in MODEL_SIZES else " (once)"
+    log.info("stage speech: downloading %s%s", name, size)
     model = WhisperModel(name, device=device, compute_type=COMPUTE_TYPES[device])
     log.info("stage speech: transcribing locally")
     return model
@@ -365,7 +365,7 @@ def transcribe(samples: np.ndarray, timeline: list[AudioRegion], model: str | No
 
 def _transcribe(samples: np.ndarray, timeline: list[AudioRegion], model_name: str, device: str) -> Result:
     import ctranslate2
-    from huggingface_hub.errors import RepositoryNotFoundError
+    from huggingface_hub.utils import RepositoryNotFoundError
 
     # CTranslate2 warns that MPS is experimental on every load, and on the CPU
     # of an Apple Silicon Mac it suggests MPS; watchreel already picks MPS there.
@@ -375,7 +375,8 @@ def _transcribe(samples: np.ndarray, timeline: list[AudioRegion], model_name: st
         model = load_model(model_name, device)
     except RepositoryNotFoundError as exc:
         # A name shaped like a repo id passes check_model; Hugging Face has the last word.
-        raise BadArguments(f"speech model '{model_name}' is not on Hugging Face, or it is private; use small, large-v3-turbo or large-v3") from exc
+        where = f" (set in {MODEL_ENV})" if env_model() == model_name else ""
+        raise BadArguments(f"speech model '{model_name}'{where} is not on Hugging Face, or it is private; use small, large-v3-turbo or large-v3") from exc
     try:
         speech_s = sum(r.end - r.start for r in timeline if r.cls == "speech")
         vad = speech_phrases(samples) if speech_s > 0 else []

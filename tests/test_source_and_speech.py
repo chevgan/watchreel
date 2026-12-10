@@ -147,7 +147,7 @@ def test_a_model_is_a_name_a_folder_or_a_repo_id(monkeypatch, tmp_path):
 def test_a_repo_id_hugging_face_does_not_have_is_a_bad_argument(monkeypatch):
     import faster_whisper
     import numpy as np
-    from huggingface_hub.errors import RepositoryNotFoundError
+    from huggingface_hub.utils import RepositoryNotFoundError
 
     from watchreel import speech
     from watchreel.errors import BadArguments
