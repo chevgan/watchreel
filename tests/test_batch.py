@@ -254,3 +254,17 @@ def test_quoted_seconds_take_trusted_speech_only_and_need_a_duration():
     r.metadata.duration = None
     row = batch._row(r, "https://example.com/v/1", Path("f"), date(2026, 12, 7))
     assert row.hook_speech == "Hi." and row.ending_speech is None and row.ending_text is None
+
+
+def test_long_cells_keep_the_start_of_the_hook_and_the_end_of_the_ending():
+    # The ask is usually at the very end ("жми сюда"): cutting an ending from the back loses it.
+    r = fake_report("https://example.com/v/1", 100)
+    hook = "Еще 5 инсайтов из моей практики, которые никто не рассказывает про это дело"
+    ending = "Еще 5 инсайтов из моей практики забирай в бесплатной базе знаний. Для этого жми сюда, сюда и сюда."
+    r.transcript.segments = [Segment(0.0, 2.9, hook), Segment(25.5, 29.5, ending)]
+    row = batch._row(r, "https://example.com/v/1", Path("f"), date(2026, 12, 7))
+    assert row.ending_speech == ending
+    md = batch.Summary(source="s", mode="reel", requested=1, found=1, rows=[row]).to_markdown()
+    assert "| " + hook[:59] + "… |" in md
+    assert "| …" + ending[-59:] + " |" in md and ending[-59:].endswith("жми сюда, сюда и сюда.")
+    assert "the ending its end. summary.json has the full text." in md

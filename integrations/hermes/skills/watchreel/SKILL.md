@@ -316,6 +316,9 @@ for the reel links instead.
 2. Compare the hits with the rest, fact by fact: the hook's words and first
    frame, cuts per 10 s, words per minute, captions, the ending, length,
    loop. Open the reports or frames of the hits when the difference is visual.
+   A hook or ending cell with "…" is cut (the hook keeps its start, the ending
+   its end): read the whole text in summary.json, or with `get_transcript` on
+   that video's report.json.
 3. Write **"What the hits share"** (each point with the videos and numbers it
    rests on) and **"What the rest do differently"**. Say plainly that a batch
    of 10 is small and the patterns are guesses, not causes; views also depend

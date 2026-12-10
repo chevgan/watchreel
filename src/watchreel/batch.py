@@ -243,8 +243,14 @@ def _cell(value: Any) -> str:
     return str(value).replace("|", "/").replace("\n", " ")
 
 
-def _short(text: str | None, n: int = 60) -> str | None:
-    return text if text is None or len(text) <= n else text[: n - 1] + "…"
+CELL_CHARS = 60
+
+
+def _short(text: str | None, n: int = CELL_CHARS, tail: bool = False) -> str | None:
+    """Cut a cell to `n` characters: keep the start, or with `tail` the end (where an ending's ask usually is)."""
+    if text is None or len(text) <= n:
+        return text
+    return "…" + text[-(n - 1) :] if tail else text[: n - 1] + "…"
 
 
 def render(summary: Summary) -> str:
@@ -264,8 +270,10 @@ def render(summary: Summary) -> str:
     for i, r in enumerate(summary.rows, 1):
         cells = [str(i), f"[{_cell(_short(r.title, 40))}]({r.url})", _cell(r.date), _cell(r.age_days), ts(r.duration), _cell(r.views), _cell(r.views_vs_median), _cell(r.likes)]
         if reel:
-            cells += [_cell(_short(r.hook_speech)), _cell(_short(r.hook_text)), _cell(r.cuts_per_10s), _cell(r.words_per_minute), _cell(r.on_screen_text_share), _cell(r.word_captions), _cell(_short(r.ending_speech)), _cell(_short(r.ending_text)), _cell(r.loops)]
+            cells += [_cell(_short(r.hook_speech)), _cell(_short(r.hook_text)), _cell(r.cuts_per_10s), _cell(r.words_per_minute), _cell(r.on_screen_text_share), _cell(r.word_captions), _cell(_short(r.ending_speech, tail=True)), _cell(_short(r.ending_text, tail=True)), _cell(r.loops)]
         lines.append("| " + " | ".join(cells) + " |")
+    if reel:
+        lines += ["", f"Long cells are cut to {CELL_CHARS} characters (…): the hook keeps its start, the ending its end. summary.json has the full text."]
     lines += ["", "## Reports", "", "Each folder also has report.md; pass report.json to get_frames and get_transcript.", ""]
     lines += [f"{i}. {r.folder}/report.json" for i, r in enumerate(summary.rows, 1)]
     if summary.failed:
