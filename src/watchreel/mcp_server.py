@@ -399,7 +399,8 @@ def _load(report_path: str) -> dict:
 
 
 def _label(t: float) -> str:
-    return f"{int(t // 60)}:{t % 60:04.1f}"
+    m, s = divmod(round(t, 1), 60)  # round first: 59.96 s is 1:00.0, not 0:60.0
+    return f"{int(m)}:{s:04.1f}"
 
 
 @server.tool(

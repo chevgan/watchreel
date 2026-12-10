@@ -15,7 +15,7 @@ import pytest
 from mcp import Client, StdioServerParameters
 from mcp.types import ImageContent, ListRootsResult, Root, TextContent
 
-from watchreel.mcp_server import server
+from watchreel.mcp_server import _label, server
 from watchreel.report import (
     Frame,
     Frames,
@@ -355,3 +355,10 @@ async def test_analyze_batch_rejects_a_limit_out_of_range(tmp_path):
     async with Client(server) as client:
         result = await client.call_tool("analyze_batch", {"source": "https://example.com/list", "limit": 0, "out_dir": str(tmp_path)})
     assert result.is_error and "between 1 and 50" in result.content[0].text
+
+
+def test_frame_label_rounds_before_splitting_minutes():
+    assert _label(59.96) == "1:00.0"
+    assert _label(119.97) == "2:00.0"
+    assert _label(61.04) == "1:01.0"
+    assert _label(5.0) == "0:05.0"
