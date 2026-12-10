@@ -138,7 +138,7 @@ Ask the agent "watch this tutorial and make a skill from it". With the watchreel
 
 From 0.8.0 the text on screen is read only with `--ocr` (MCP `ocr=true`; do not pass `--ocr` to 0.7.0, which takes it as `--ocr-cjk`): the key frames are kept, and the agent opens the ones it needs. Turn OCR on for slides, code, commands or links shown across a whole video, where reading text costs the agent less than looking at many frames.
 
-Not every video needs frames. `--transcript-only` (MCP `transcript_only=true`) gives the transcript with its speech and music labels, the report and `transcript.srt`, and skips the rest, so it takes less time: 14 s instead of 23 s for a reel-mode run of the same 56-second Short on a Mac, with 0.7.0, which also read the text on screen. Add `--speakers` for a podcast.
+Not every video needs frames. `--transcript-only` (MCP `transcript_only=true`) gives the transcript with its speech and music labels, the report and `transcript.srt`, and skips the rest, so it takes less time. With 0.8.0 on an M5 Pro Mac the same 56-second Short took 12 to 14 s with `--transcript-only`, 16 to 17 s in reel mode and 21 to 22 s in reel mode with `--ocr`, the download included. Add `--speakers` for a podcast.
 
 ## Who speaks when
 

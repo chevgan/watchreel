@@ -4,7 +4,7 @@ A portable Hermes plugin for [watchreel](https://github.com/chevgan/watchreel). 
 
 watchreel turns a video into a report the agent can read: the transcript, the text on screen (OCR) and key frames as image files. For reels, TikToks and Shorts it adds the hook, cuts, pace and captions. The source is a link (YouTube, TikTok, Instagram, anything yt-dlp supports) or a local file. Speech recognition and OCR run on your machine, with no API keys.
 
-This folder has no code of its own, only `plugin.json`, `mcp.json` and `skills/watchreel/SKILL.md`. The server is the `watchreel` package from PyPI, pinned to 0.7.0.
+This folder has no code of its own, only `plugin.json`, `mcp.json` and `skills/watchreel/SKILL.md`. The server is the `watchreel` package from PyPI, pinned to 0.8.0.
 
 ## What you need
 
@@ -16,13 +16,13 @@ This folder has no code of its own, only `plugin.json`, `mcp.json` and `skills/w
 
 ## Install
 
-1. Prepare the server. The first start downloads watchreel 0.7.0 and its Python dependencies from PyPI, about 800 MB on disk on Linux. If uv has no Python 3.12 yet, it downloads one from `releases.astral.sh`. On a slow connection this takes longer than Hermes waits for an MCP server to connect (60 seconds by default), so run it once by hand:
+1. Prepare the server. The first start downloads watchreel 0.8.0 and its Python dependencies from PyPI, about 800 MB on disk on Linux. If uv has no Python 3.12 yet, it downloads one from `releases.astral.sh`. On a slow connection this takes longer than Hermes waits for an MCP server to connect (60 seconds by default), so run it once by hand:
 
    ```sh
-   uv tool run --python 3.12 --from watchreel==0.7.0 watchreel --version
+   uv tool run --python 3.12 --from watchreel==0.8.0 watchreel --version
    ```
 
-   It prints `watchreel 0.7.0`.
+   It prints `watchreel 0.8.0`.
 
 2. Install and enable the plugin, then restart Hermes:
 
@@ -35,7 +35,7 @@ The first analysis also downloads the speech model: up to about 2.1 GB on a CPU 
 
 ## What runs on your machine
 
-Hermes starts `uv tool run --python 3.12 --from watchreel==0.7.0 watchreel mcp` over stdio. The server has four tools: `analyze_video`, `analyze_batch`, `get_frames` and `get_transcript`. `plugin.json` lets a tool call run for up to 1860 seconds, because a long video on a CPU takes a while. The server stops an analysis after 1800 seconds on its own. A larger `timeout_s` does not help, because Hermes stops waiting at 1860 seconds.
+Hermes starts `uv tool run --python 3.12 --from watchreel==0.8.0 watchreel mcp` over stdio. The server has four tools: `analyze_video`, `analyze_batch`, `get_frames` and `get_transcript`. `plugin.json` lets a tool call run for up to 1860 seconds, because a long video on a CPU takes a while. The server stops an analysis after 1800 seconds on its own. A larger `timeout_s` does not help, because Hermes stops waiting at 1860 seconds.
 
 What the server does when the agent calls a tool:
 
@@ -47,7 +47,7 @@ What the server does when the agent calls a tool:
 - **Files it writes.** The video, frames and reports go to `~/.cache/watchreel/runs/<video>/`, or to the folder passed in `out_dir`. A relative `out_dir` lands in the plugin's data folder in the Hermes home, so pass an absolute path. Models go to `~/.cache`.
 - **Background.** Nothing keeps running between tool calls except the MCP server itself. Each analysis is a child process that ends with the call.
 
-uv resolves the dependencies of watchreel 0.7.0 when it builds the tool environment. The watchreel version is pinned; the versions of its dependencies are not locked by this package.
+uv resolves the dependencies of watchreel 0.8.0 when it builds the tool environment. The watchreel version is pinned; the versions of its dependencies are not locked by this package.
 
 There are no Hermes hooks, no tool overrides, no desktop code and no self-updater. A new watchreel version reaches Hermes only through a new pinned commit in the plugin catalog.
 

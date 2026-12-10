@@ -1,6 +1,6 @@
 {
   "name": "watchreel",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Local video analysis for coding agents. Watch a video from a link (YouTube, TikTok, Instagram) or a file: honest transcript (speech vs music, suspect text flagged), on-screen text (OCR), key frames you can look at, reel facts (hook, cuts, pace, captions), SRT subtitles and who speaks when. Runs locally, no API keys.",
   "author": {
     "name": "chevgan",
