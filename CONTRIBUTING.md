@@ -14,7 +14,7 @@ uv run watchreel --version
 uv run watchreel clip.mp4 --format md
 ```
 
-A CUDA GPU is used when CTranslate2 sees one; everything also runs on CPU, slower and with the smaller `small` Whisper model.
+Speech recognition picks a CUDA GPU (model `large-v3`), then the GPU of an Apple Silicon Mac, then the CPU (both `large-v3-turbo`, with `small` telling the language); `--model` or `WATCHREEL_MODEL` picks another model, and `--device cpu` skips the GPU. Details in [the reference](docs/reference.md#install).
 
 ## Tests and lint
 
