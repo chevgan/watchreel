@@ -299,7 +299,7 @@ def transcribe(samples: np.ndarray, timeline: list[AudioRegion], model: str | No
         if not gpu_failed:
             raise
         cpu_model = model or default_model("cpu")
-        warnings.append(f"{GPU_NAMES[device]} failed ({str(exc).strip()[:160]}); fell back to CPU with model {cpu_model}; --device cpu skips the GPU")
+        warnings.append(f"{GPU_NAMES[device]} failed ({str(exc).strip()[:160]}); fell back to CPU with model {cpu_model}; --device cpu (MCP: device=\"cpu\") skips the GPU")
         log.warning("%s failed, retrying on CPU: %s", device, exc)
         gc.collect()
         return _transcribe(samples, timeline, cpu_model, "cpu")

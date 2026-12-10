@@ -163,7 +163,7 @@ def test_a_gpu_failure_runs_speech_again_on_the_cpu(monkeypatch, device, error, 
     result = speech.transcribe(None, [], asked, device, warnings)
     assert calls[-1] == (cpu_model, "cpu") and result.device == "cpu" and result.model == cpu_model
     assert len(warnings) == 1 and error in warnings[0]
-    assert warnings[0].startswith(speech.GPU_NAMES[device] + " failed") and warnings[0].endswith(f"fell back to CPU with model {cpu_model}; --device cpu skips the GPU")
+    assert warnings[0].startswith(speech.GPU_NAMES[device] + " failed") and warnings[0].endswith(f"fell back to CPU with model {cpu_model}; --device cpu (MCP: device=\"cpu\") skips the GPU")
 
 
 def test_an_mps_value_error_and_watchreel_model_on_the_fallback(monkeypatch):
