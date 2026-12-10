@@ -58,6 +58,26 @@ def test_suspect_speech_is_left_out_of_speech_start_and_pace():
 def test_no_speech_gives_no_pace():
     reel = build(make_report(), scenes=[], loop_similarity=None)
     assert reel.speech_words == 0 and reel.words_per_minute is None
+    r = make_report()
+    r.reel = reel
+    assert "**Speech pace:** no trusted speech" in r.to_markdown()
+
+
+def test_pace_is_not_measured_for_languages_written_without_spaces():
+    # Words are counted between spaces; Chinese has none, so 23 characters of speech would be one "word".
+    r = make_report(segments=[seg(0.0, 4.0, "我们今天来聊一聊怎么剪辑短视频"), seg(4.2, 8.0, "第一步是先把素材整理好")])
+    r.transcript.language = "zh"
+    reel = build(r, scenes=[], loop_similarity=None)
+    assert reel.words_per_minute is None and reel.hook.speech_starts == 0.0
+    r.reel = reel
+    md = r.to_markdown()
+    assert "**Speech pace:** not measured: zh is written without spaces between words" in md
+    assert "no trusted speech" not in md
+    # The check goes by the language: tagged English, the same text gets a pace.
+    r.transcript.language = "ja-JP"
+    assert build(r, scenes=[], loop_similarity=None).words_per_minute is None
+    r.transcript.language = "en"
+    assert build(r, scenes=[], loop_similarity=None).words_per_minute == 15.0
 
 
 def test_cuts_ignore_weak_scores_and_merge_close_ones():

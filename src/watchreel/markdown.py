@@ -71,7 +71,7 @@ def render(r: Report) -> str:
 
     lines = _transcript_lines(r)
     if r.reel:
-        out += ["", "## Reel"] + _reel_lines(r.reel)
+        out += ["", "## Reel"] + _reel_lines(r.reel, tr.language)
     if lines:
         out += ["", "## Transcript"] + lines
 
@@ -92,7 +92,9 @@ def render(r: Report) -> str:
     return "\n".join(out).rstrip() + "\n"
 
 
-def _reel_lines(reel: Reel) -> list[str]:
+def _reel_lines(reel: Reel, language: str | None = None) -> list[str]:
+    from .reel import written_without_spaces
+
     out = []
     if reel.loops is None:
         loop = "unknown"
@@ -111,7 +113,14 @@ def _reel_lines(reel: Reel) -> list[str]:
     if reel.cuts:
         cuts += " at " + ", ".join(f"{c:.1f}s" for c in reel.cuts)
     out.append(f"- **Cuts:** {cuts}")
-    pace = f"{reel.words_per_minute} words/min ({reel.speech_words} words)" if reel.words_per_minute else "no trusted speech"
+    if reel.words_per_minute:
+        pace = f"{reel.words_per_minute} words/min ({reel.speech_words} words)"
+    elif reel.hook.speech_starts is None:
+        pace = "no trusted speech"
+    elif written_without_spaces(language):
+        pace = f"not measured: {language} is written without spaces between words"
+    else:
+        pace = "not measured"
     out.append(f"- **Speech pace:** {pace}")
     out.append(f"- **Pauses in the voice:** {_pauses(reel)}")
     share = "not measured (no OCR or frames)" if reel.on_screen_text_share is None else f"on {round(reel.on_screen_text_share * 100)}% of key frames"

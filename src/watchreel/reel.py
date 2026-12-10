@@ -29,6 +29,12 @@ CUT_MERGE_S = 0.5  # scores this close together are one cut (a fast pan scores o
 WORD_CAPTION_MIN_FRAGMENTS = 5
 LOOP_SIMILARITY = 0.9
 PAUSE_BUCKETS = (("0.3-0.7", 0.7), ("0.7-1.5", 1.5), ("1.5-3", 3.0), ("3+", float("inf")))
+# Written without spaces between words: counting space-separated tokens gives about one "word" a line.
+NO_SPACE_LANGUAGES = frozenset({"zh", "ja", "th", "lo", "km", "my", "yue", "bo"})
+
+
+def written_without_spaces(language: str | None) -> bool:
+    return bool(language) and language.replace("_", "-").split("-")[0].lower() in NO_SPACE_LANGUAGES
 
 # @accounts, links and hashtags: where a video sends the viewer.
 # Any of these after a dot in a full URL or a domain with a path ("t.me/channel", "bit.ly/x");
@@ -129,6 +135,7 @@ def build(
 
     words = sum(len(s.text.split()) for s in said)
     talk_s = said[-1].end - said[0].start if said else 0.0
+    pace_measured = words and talk_s > 0 and not written_without_spaces(report.transcript.language)
 
     text_share = None
     if frames and report.ocr.engine:
@@ -142,7 +149,7 @@ def build(
         cuts=cuts,
         cuts_per_10s=round(len(cuts) / duration * 10, 2) if duration else None,
         speech_words=words,
-        words_per_minute=round(words / talk_s * 60, 1) if words and talk_s > 0 else None,
+        words_per_minute=round(words / talk_s * 60, 1) if pace_measured else None,
         on_screen_text_share=text_share,
         caption_fragments=fragments,
         word_captions=fragments >= WORD_CAPTION_MIN_FRAGMENTS,
