@@ -506,14 +506,22 @@ def read_frames(frames: list[Frame], speech: list[tuple[float, float, str]] | No
     Japanese), which makes OCR two to three times slower.
     If OCR fails on the GPU (driver too old, out of memory), it is run again on CPU.
     """
+    observations, used = observe(frames, device, cjk)
+    return merge(observations, speech=speech), used
+
+
+def observe(frames: list[Frame], device: str = "auto", cjk: bool = False) -> tuple[list[tuple[float, list[Line]]], str]:
+    """The lines read on each frame, in time order, for `merge`; and the device OCR really ran on.
+
+    If OCR fails on the GPU (driver too old, out of memory), it is run again on CPU.
+    """
     try:
-        observations, used = _observe(frames, device, cjk)
+        return _observe(frames, device, cjk)
     except Exception as exc:  # a broken CUDA setup must not cost the on-screen text
         if device == "cpu" or not _is_gpu_failure(exc):
             raise
         log.warning("OCR on GPU failed, running it on CPU: %s", exc)
-        observations, used = _observe(frames, "cpu", cjk)
-    return merge(observations, speech=speech), used
+        return _observe(frames, "cpu", cjk)
 
 
 def _is_gpu_failure(exc: Exception) -> bool:

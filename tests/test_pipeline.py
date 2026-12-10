@@ -374,20 +374,30 @@ def _mean_rgb(image: str, x: int, y: int, w: int, h: int) -> tuple[int, int, int
     return out[0], out[1], out[2]
 
 
-def test_reel_mode_keeps_a_frame_at_the_end_of_the_opening_shot(tmp_path):
-    # The opening shot builds up its picture as animated text does: a thin white bar at 0.5 s, 1.2 s and 2.0 s,
-    # top to bottom (too small to count as a cut), then a cut to blue at 3 s. Only a frame just before the cut shows all three.
-    video = tmp_path / "hook.mp4"
+def make_hook_clip(video: Path, with_audio: bool = False) -> Path:
+    """A 6 s vertical clip whose opening shot builds up its picture as animated text does.
+
+    A thin white bar appears at 0.5 s, 1.2 s and 2.0 s, top to bottom (too
+    small to count as a cut), then a cut to blue at 3 s. Only a frame just
+    before the cut shows all three.
+    """
     bars = ",".join(f"drawbox=x=40:y={y}:w=100:h=8:color=white:t=fill:enable='gte(t,{t})'" for y, t in ((40, 0.5), (140, 1.2), (240, 2.0)))
-    subprocess.run(
-        [
-            "ffmpeg", "-v", "error", "-y",
-            "-f", "lavfi", "-i", "color=c=black:s=180x320:d=3:r=25",
-            "-f", "lavfi", "-i", "color=c=blue:s=180x320:d=3:r=25",
-            "-filter_complex", f"[0]{bars}[a];[a][1]concat=n=2:v=1,format=yuv420p", str(video),
-        ],
-        check=True,
-    )
+    cmd = [
+        "ffmpeg", "-v", "error", "-y",
+        "-f", "lavfi", "-i", "color=c=black:s=180x320:d=3:r=25",
+        "-f", "lavfi", "-i", "color=c=blue:s=180x320:d=3:r=25",
+    ]
+    if with_audio:
+        cmd += ["-f", "lavfi", "-i", "sine=frequency=440:sample_rate=16000:d=6"]
+    cmd += ["-filter_complex", f"[0]{bars}[a];[a][1]concat=n=2:v=1,format=yuv420p[v]", "-map", "[v]"]
+    if with_audio:
+        cmd += ["-map", "2:a"]
+    subprocess.run([*cmd, str(video)], check=True)
+    return video
+
+
+def test_reel_mode_keeps_a_frame_at_the_end_of_the_opening_shot(tmp_path):
+    video = make_hook_clip(tmp_path / "hook.mp4")
     data = validate(analyze(str(video), out_dir=tmp_path / "out", ocr=False, mode="reel", max_frames=6))
     assert data["reel"]["hook"]["first_cut"] == 3.0
     ending = [f for f in data["frames"]["items"] if f["reason"] == "opening_end"]
@@ -396,6 +406,29 @@ def test_reel_mode_keeps_a_frame_at_the_end_of_the_opening_shot(tmp_path):
     assert any(f["reason"] == "scene" and f["t"] == 3.0 for f in data["frames"]["items"])  # the cut keeps its own frame
     full = validate(analyze(str(video), out_dir=tmp_path / "full", ocr=False, max_frames=6))
     assert all(f["reason"] != "opening_end" for f in full["frames"]["items"])
+
+
+def test_first_frame_text_leaves_out_words_a_caption_adds_later(tmp_path, monkeypatch):
+    # An animated hook: «монтаж» from the first frame, the rest of the line added before the cut, all of it said.
+    # OCR joins the two into one caption that starts on the first frame, but only «монтаж» was there.
+    from watchreel import audio, ocr, speech
+    from watchreel.ocr import Line
+    from watchreel.report import AudioRegion
+
+    monkeypatch.setattr(audio, "classify", lambda samples, **_: [AudioRegion(0.0, 6.0, "speech", 0.9)])
+    said = [RawSegment(0.0, 3.0, "Монтаж в нейронках это не просто.", -0.2, 0.05, 1.3)]
+    monkeypatch.setattr(speech, "transcribe", lambda *a, **k: speech.Result(segments=said, language="ru", model="tiny", device="cpu"))
+
+    def lines_at(t):
+        word, rest = Line("монтаж", 0.97, 0.18, 0.06), Line("в нейронках это не просто", 0.95, 0.3, 0.05)
+        return [word] if t < 2.0 else [word, rest] if t < 3.0 else []
+
+    monkeypatch.setattr(ocr, "observe", lambda frames, device="auto", cjk=False: ([(f.t, lines_at(f.t)) for f in sorted(frames, key=lambda f: f.t)], "cpu"))
+    video = make_hook_clip(tmp_path / "hook.mp4", with_audio=True)
+    data = validate(analyze(str(video), out_dir=tmp_path / "out", mode="reel", max_frames=3))
+    assert [(f["t"], f["reason"]) for f in data["frames"]["items"][:2]] == [(0.1, "start"), (2.75, "opening_end")]
+    assert [(s["start"], s["end"], s["text"], s["parts"]) for s in data["ocr"]["items"]] == [(0.1, 2.75, "монтаж в нейронках это не просто", 2)]
+    assert data["reel"]["hook"]["first_frame_text"] == ["монтаж"]
 
 
 def test_cli_transcript_only_is_no_ocr_and_no_frames(tmp_path, monkeypatch):

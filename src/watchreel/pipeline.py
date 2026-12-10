@@ -237,6 +237,7 @@ def analyze(
 
     # 4. Frames and on-screen text
     frames_report, ocr_report = Frames(), Ocr()
+    ocr_as_read = None
     scenes: list[tuple[float, float]] = []
     changes: list[tuple[float, float]] = []
     if probe["has_video"] and (frames or ocr or mode == "reel"):
@@ -265,7 +266,12 @@ def analyze(
             t = time.monotonic()
             log.info("stage ocr: reading on-screen text on %d frames", len(items))
             said = [(s.start, s.end, s.text) for s in transcript.segments if s.cls == "speech" and not s.suspect]
-            spans, ocr_device = ocr_mod.read_frames(items, speech=said, device=device, cjk=ocr_cjk)
+            observations, ocr_device = ocr_mod.observe(items, device=device, cjk=ocr_cjk)
+            spans = ocr_mod.merge(observations, speech=said)
+            if mode == "reel":
+                # Before caption fragments are joined: a caption that starts on the
+                # first frame and grows later is not all on the first frame.
+                ocr_as_read = ocr_mod.merge(observations)
             ocr_report = Ocr(engine=ocr_mod.ENGINE_NAME_CJK if ocr_cjk else ocr_mod.ENGINE_NAME, device=ocr_device, items=spans)
             timings["ocr"] = _since(t)
         if not frames:
@@ -296,7 +302,7 @@ def analyze(
         loop = media.frame_similarity(media_path, 0.1, end - 0.25) if probe["has_video"] and end > 0.5 else None
         pauses = audio_mod.voice_pauses(vad) if vad is not None else None
         level = media.loudness(media_path) if probe["has_audio"] else None
-        report.reel = reel_mod.build(report, scenes, loop, pauses=pauses, loudness=level)
+        report.reel = reel_mod.build(report, scenes, loop, pauses=pauses, loudness=level, ocr_as_read=ocr_as_read)
         timings["reel"] = _since(t)
 
     timings["total"] = _since(t_total)

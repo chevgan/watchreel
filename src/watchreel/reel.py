@@ -20,6 +20,7 @@ from .report import (
     Hook,
     Loudness,
     Mention,
+    OcrSpan,
     Pauses,
     Reel,
     Report,
@@ -130,8 +131,15 @@ def build(
     loop_similarity: float | None,
     pauses: list[tuple[float, float]] | None = None,
     loudness: dict | None = None,
+    ocr_as_read: list[OcrSpan] | None = None,
 ) -> Reel:
-    """The reel section. `pauses` come from audio.voice_pauses (None: no audio or no voice) and `loudness` from media.loudness."""
+    """The reel section. `pauses` come from audio.voice_pauses (None: no audio or no voice) and `loudness` from media.loudness.
+
+    `ocr_as_read` are the OCR spans before word fragments were joined into
+    captions (`ocr.merge` without speech). The first frame's text is taken
+    from them when given: a joined caption starts with its first fragment,
+    and the words added later were not on the first frame.
+    """
     duration = report.metadata.duration or 0.0
     said = trusted_speech(report)
     spans = report.ocr.items
@@ -141,7 +149,7 @@ def build(
     cuts = count_cuts(scenes)
     first_text = None
     if first and report.ocr.engine:
-        first_text = [s.text for s in spans if s.start <= first.t + 0.01 <= s.end + 0.02]
+        first_text = [s.text for s in (spans if ocr_as_read is None else ocr_as_read) if s.start <= first.t + 0.01 <= s.end + 0.02]
     hook = Hook(
         first_frame=first.path if first else None,
         first_frame_text=first_text,
