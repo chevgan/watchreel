@@ -31,28 +31,28 @@ The competitors were installed only in a scratch directory, after an OSV.dev che
 Totals from the last run, written by the benchmark itself; per-clip rows are in [RESULTS.md](RESULTS.md).
 
 <!-- results:start -->
-- **Date:** 2026-12-06 16:21 UTC (run took 23 min)
+- **Date:** 2026-12-10 18:00 UTC (run took 22 min)
 - **Machine:** Linux 7.0.0-44-generic, 12th Gen Intel(R) Core(TM) i5-12400F, 31 GB RAM, GPU: NVIDIA GeForce RTX 5060 Ti, 16311 MiB, 595.112.07 (name, memory, driver)
 - **Software:** Python 3.12.3, FFmpeg 6.1.1-3ubuntu5, faster-whisper 1.2.1, ctranslate2 4.9.2, rapidocr 3.10.0, onnxruntime 1.32.0, yt-dlp 2026.12.06
-- **Tools:** watchreel 0.4.2 (06836f34be3e); faster-whisper 1.2.1, large-v3, CUDA float16, beam 5, no VAD; mcp-video-analyzer 0.12.1, Whisper large-v3 via whisper-ctranslate2 0.5.9 on CUDA; mcp-video-analyzer-tiny 0.12.1, Whisper tiny via whisper-ctranslate2 0.5.9 on CUDA (its default model); claude-video commit 03ceb42f7fa2, local engine, default detail, transcription off
+- **Tools:** watchreel 0.8.0 (b4067fccdb7a), large-v3 on cuda; faster-whisper 1.2.1, large-v3, CUDA float16, beam 5, no VAD; mcp-video-analyzer 0.12.1, Whisper large-v3 via whisper-ctranslate2 0.5.9 on CUDA; mcp-video-analyzer-tiny 0.12.1, Whisper tiny via whisper-ctranslate2 0.5.9 on CUDA (its default model); claude-video commit 03ceb42f7fa2, local engine, default detail, transcription off
 
 **Invented speech on clips without speech**
 
 | clip (no speech in it) | watchreel | faster-whisper | mcp-video-analyzer | mcp-video-analyzer-tiny |
 |---|---|---|---|---|
-| **total** | **0** words; 9/9 clips clean | **38** words; 2/9 clips clean | **91** words; 2/9 clips clean | **12** words; 5/9 clips clean |
+| **total** | **0** words; 9/9 clips clean | **41** words; 2/9 clips clean | **47** words; 2/9 clips clean | **12** words; 5/9 clips clean |
 
 **Non-English speech and language switches**
 
 | clip | watchreel | faster-whisper | mcp-video-analyzer | mcp-video-analyzer-tiny |
 |---|---|---|---|---|
-| **mean CER · language right** | **1.7%** · 7/7 | **21.7%** · 3/7 | **21.6%** · — | **15.3%** · — |
+| **mean CER · language right** | **2.1%** · 7/7 | **21.7%** · 3/7 | **21.6%** · — | **15.3%** · — |
 
 **On-screen text**
 
 | clip | watchreel: recall · garbage (3 runs) | mcp-video-analyzer: recall · garbage (3 runs) |
 |---|---|---|
-| **mean** | **83%** · **1%** | **31%** · **54%** |
+| **mean** | **83%** · **0%** | **31%** · **54%** |
 
 **Fast events**
 
@@ -72,18 +72,26 @@ Totals from the last run, written by the benchmark itself; per-clip rows are in 
 
 | tool | clips | total time | mean per clip | peak GPU memory |
 |---|---|---|---|---|
-| watchreel | 27 | 409 s | 15.2 s | 4140 MiB |
-| faster-whisper | 16 | 64 s | 4.0 s | 5164 MiB |
-| mcp-video-analyzer | 24 | 442 s | 18.4 s | 3436 MiB |
+| watchreel | 27 | 417 s | 15.4 s | 4140 MiB |
+| faster-whisper | 16 | 66 s | 4.1 s | 5164 MiB |
+| mcp-video-analyzer | 24 | 445 s | 18.5 s | 3372 MiB |
 | mcp-video-analyzer-tiny | 16 | 109 s | 6.8 s | 268 MiB |
-| claude-video | 2 | 3 s | 1.5 s | 0 (no GPU use seen) |
+| claude-video | 2 | 3 s | 1.4 s | 0 (no GPU use seen) |
 <!-- results:end -->
 
 ## Where watchreel loses
 
-From the run above. Fixed in 0.4.2:
+From the run above. Worse than 0.4.2:
 
-- **A short phrase in the other language next to a switch** (`mixed_ru_en_inserts`, new in 0.4.2): Russian speech with English inserts of 1.0, 1.7 and 2.0 s and 0.1 s pauses, as in a lesson that quotes English phrases. 5.4 % CER, all three inserts in the transcript. watchreel 0.4.1 on the same clip: 14.3 % CER, the 1.0 s "That didn't seem to make sense" missing and nothing in the report saying so. With pauses that short the voice detector hears an insert and the Russian around it as one phrase; cut into pieces of about 2 s, one piece holds both languages, it gets no language or Russian, and the run transcribed in Russian skips the English. Now every stretch the voice detector hears as speech and no segment covers is checked: from 0.5 s, if Whisper finds the clip's other language there, and from 0.8 s in any case, it is transcribed on its own. Speech left without text is also marked from 0.8 s now, not 2 s (see below).
+- **A 1 s phrase in the other language next to a switch** (`mixed_ru_en_inserts`): 8.3 % CER, against 5.4 % with 0.4.2. The 1.0 s insert "That didn't seem to make sense" comes out as "you that didn't seem to make": the last word is missing, a word is added, and nothing in the report says so. The cause is the word times added in 0.7.0 (`word_timestamps=True`): with them turned off in the 0.8.0 code, the same clip gives "That didn't seem to make sense." again, the same in two runs each way. `mixed_ru_en_nogap` went from 2.9 % to 3.1 %: the second English sentence now starts with "Such." as a segment of its own, followed by "These things have become…", so "These" is now an extra word instead of a wrong one. Which change between 0.4.2 and 0.8.0 caused this was not checked.
+
+Fixed in 0.4.3:
+
+- **OCR garbage on the Cyrillic slide**: 0 % (0.4.2: 8 %, one misread item of 12). A line read with a score below 0.8 and more than 0.15 below the video's median line score is dropped as a misread, when at least 10 lines were read.
+
+Fixed in 0.4.2:
+
+- **A short phrase in the other language next to a switch** (`mixed_ru_en_inserts`, new in 0.4.2): Russian speech with English inserts of 1.0, 1.7 and 2.0 s and 0.1 s pauses, as in a lesson that quotes English phrases. 5.4 % CER with 0.4.2, all three inserts in the transcript (see above for 0.7.0 and later). watchreel 0.4.1 on the same clip: 14.3 % CER, the 1.0 s "That didn't seem to make sense" missing and nothing in the report saying so. With pauses that short the voice detector hears an insert and the Russian around it as one phrase; cut into pieces of about 2 s, one piece holds both languages, it gets no language or Russian, and the run transcribed in Russian skips the English. Now every stretch the voice detector hears as speech and no segment covers is checked: from 0.5 s, if Whisper finds the clip's other language there, and from 0.8 s in any case, it is transcribed on its own. Speech left without text is also marked from 0.8 s now, not 2 s (see below).
 
 Fixed in 0.4.1:
 
@@ -100,12 +108,12 @@ Fixed in 0.4, against 0.3:
 
 Still losing:
 
-- **CJK text by default**: 0 % recall on the Chinese and Japanese slide. `--ocr-cjk` reads it (100 % recall, 0 % garbage on `text_cjk`), but it is a whole second recognition pass, so it is off by default. Measured on CPU OCR: 12 → 35 s on `text_cjk`, 14 → 44 s on `text_latin`, 9 → 20 s on `flashes_reel` (2.2–3.2 times), a 17 MB model on first use, and on a video without CJK text it reads icons as characters: on the Fireship frames it added 12 spans like `品品品品品`. The default recognizer reads CJK as nothing and RapidOCR drops such boxes, so there is no cheap sign that would switch the second pass on by itself.
+- **CJK text with `--ocr`**: 0 % recall on the Chinese and Japanese slide. `--ocr-cjk` reads it (100 % recall, 0 % garbage on `text_cjk`), but it is a whole second recognition pass, so it is off by default. Measured on CPU OCR: 12 → 35 s on `text_cjk`, 14 → 44 s on `text_latin`, 9 → 20 s on `flashes_reel` (2.2–3.2 times), a 17 MB model on first use, and on a video without CJK text it reads icons as characters: on the Fireship frames it added 12 spans like `品品品品品`. The default recognizer reads CJK as nothing and RapidOCR drops such boxes, so there is no cheap sign that would switch the second pass on by itself.
 - **Slow dissolves.** 2 of 5 found. The 1.0 s and 0.8 s ones are missed, as in 0.3–0.4.1; on the seeded clips of 0.4.2 the 0.5 s dissolve from colour bars into the dark gradient is missed too (on the earlier random renders it was found). The reel mode's documentation says slow dissolves can be missed.
 - **Words right at a language switch.** When a switch falls inside continuous speech, up to about 0.4 s of words next to it can still go missing with no mark: "He built" and "he said" around the last insert of `mixed_ru_en_inserts`, the last word of the second English sentence in `mixed_ru_en_nogap`. Stretches under 0.5 s are not transcribed on their own, because a word that short, alone, can come back as a different word (a 0.44 s «Испанцы» came back as «и спонсоры»), and they are not marked, because segments that end a little early leave gaps of up to 0.61 s on correct transcripts.
 - **German.** 1.5 % CER against 0.0 % for bare faster-whisper (Russian and Spanish go the other way).
 - **A second language in a long video** is marked, not transcribed. Per-piece language detection runs when a clip has up to two minutes of speech; a longer one gets one language from six windows. On the 28-minute dubbed talk above, the original English heard between the Russian lines comes out as `(speech, not transcribed)` stretches with a warning (37 by the 0.4.2 rule), not as English text.
-- **Speed.** 15.2 s per clip against 4.0 s for bare faster-whisper on this GPU: watchreel also classifies the audio, detects the language, extracts frames and runs OCR on every clip. Scoring every frame costs little because decoding dominates: on a 27-minute 720p talk the frames stage went from 22.5 to 25.0 s and the whole run from 111.8 to 113.3 s; on a 40-second 1080×1920 60 fps reel (`--mode reel`) from 10.6 to 10.9 s and 48.3 to 47.6 s (noise). Per-phrase language detection added 0.2 s to the reel's speech stage.
+- **Speed.** 15.4 s per clip against 4.1 s for bare faster-whisper on this GPU (0.4.2: 15.2 s against 4.0 s): watchreel also classifies the audio, detects the language, extracts frames and, in the benchmark, runs OCR on every clip (`--ocr`; off by default from 0.8.0). Scoring every frame costs little because decoding dominates: on a 27-minute 720p talk the frames stage went from 22.5 to 25.0 s and the whole run from 111.8 to 113.3 s; on a 40-second 1080×1920 60 fps reel (`--mode reel`) from 10.6 to 10.9 s and 48.3 to 47.6 s (noise). Per-phrase language detection added 0.2 s to the reel's speech stage.
 - **A flash only one frame long** (1/25–1/30 s) is not found: ffmpeg's scene score does not see where such a flash ends. The benchmark's shortest flash is two frames.
 
 ## Limits of the answer keys
@@ -116,8 +124,8 @@ Still losing:
 - `big_buck_bunny` has animal sounds that are not speech; a recognizer writing them as words counts against it.
 - The voices in the caption and reel clips are synthetic (espeak-ng): cleaner and stranger than people.
 - mcp-video-analyzer and claude-video round frame times to whole seconds, so "in frames" is decided from the image pixels, and OCR hits are accepted within ±1 s.
-- Whisper falls back to sampling at higher temperatures when its output looks bad, so on music and noise the invented words change from run to run. Four runs of `no_speech` on the same 0.4 clips with the same code (the 0.4 full run, an earlier full run, and two runs of that category alone) gave bare faster-whisper 88, 76, 99 and 92 words, mcp-video-analyzer (large-v3) 114, 94, 98 and 103, its `tiny` 12, 13, 6 and 17; watchreel gave 0 every time (with the same 3 words flagged as not trusted). Almost all of the spread is on `music_st_louis_rag`: 4 to 27 words for bare faster-whisper, 6 to 28 for mcp-video-analyzer.
-- The clips are the same every time they are made, since 0.4.2: the random FFmpeg sources (`gradients` behind the slides and captions, `life` and `cellauto` shots, the noise clips) have fixed seeds, and `tests/test_bench_repro.py` checks that two renders match frame for frame; two full renders of all 27 clips gave the same `framemd5`. On these files every tool read the on-screen text the same way in all three runs (`--text-runs 3`). mcp-video-analyzer's garbage share still depends on the background, though: its tesseract reads the frames between two captions as garbage on some renders and not on others. On four earlier random renders it was 19–45 %, on the seeded render 54 %, with 31 % recall every time; watchreel had 0–2 % garbage and 81–83 % recall then, 1 % and 83 % now. Read that column as the result on one background, not as a property of the tool.
+- Whisper falls back to sampling at higher temperatures when its output looks bad, so on music and noise the invented words change from run to run. Four runs of `no_speech` on the same 0.4 clips with the same code (the 0.4 full run, an earlier full run, and two runs of that category alone) gave bare faster-whisper 88, 76, 99 and 92 words, mcp-video-analyzer (large-v3) 114, 94, 98 and 103, its `tiny` 12, 13, 6 and 17; watchreel gave 0 every time (with the same 3 words flagged as not trusted). Almost all of the spread is on `music_st_louis_rag`: 4 to 27 words for bare faster-whisper, 6 to 28 for mcp-video-analyzer. On the seeded clips: 38 and 91 words in the 0.4.2 run, 41 and 47 in the 0.8.0 run, and 41 and 48 in a 0.8.0 run 35 minutes earlier on the same files; watchreel 0 in all of them.
+- The clips are the same every time they are made, since 0.4.2: the random FFmpeg sources (`gradients` behind the slides and captions, `life` and `cellauto` shots, the noise clips) have fixed seeds, and `tests/test_bench_repro.py` checks that two renders match frame for frame; two full renders of all 27 clips gave the same `framemd5`. On these files every tool read the on-screen text the same way in all three runs (`--text-runs 3`). mcp-video-analyzer's garbage share still depends on the background, though: its tesseract reads the frames between two captions as garbage on some renders and not on others. On four earlier random renders it was 19–45 %, on the seeded render 54 %, with 31 % recall every time; watchreel had 0–2 % garbage and 81–83 % recall then, 1 % and 83 % in the 0.4.2 run, 0 % and 83 % in the 0.8.0 run. Read that column as the result on one background, not as a property of the tool.
 - Numbers on the noise clips (`room_tone`, `pink_noise`) and the OCR clips are comparable between runs from 0.4.2 on, not with earlier versions, whose clips were random renders: the 0.4 clips' pink noise drew 50 words from bare faster-whisper in every run, the 0.3 and 0.4.1 clips 8.
 - Three of the four English FLEURS recordings are very quiet (-50 to -66 dBFS on average; one is under watchreel's silence threshold), so since 0.4 every recording is brought to -23 LUFS before the clips are put together. This changed every language clip a little and the mixed ones most, since their English sentences were the quiet ones; the 0.3 numbers above were measured on the new clips.
 

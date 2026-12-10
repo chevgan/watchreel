@@ -61,11 +61,11 @@ For the third, the link is a tab of a YouTube channel, such as `https://www.yout
 
 ## Why
 
-- **It does not invent speech.** On 9 clips with no speech in them (music, noise, silence) it gives 0 words as speech. Bare faster-whisper gives 38 words, mcp-video-analyzer 91. Text the recognizer probably made up stays in the report, flagged `suspect`, and speech that came out without text is marked as missing instead of dropped.
-- **It reads the text on screen** when asked (`--ocr`, MCP `ocr=true`, from 0.8.0; always before). 83 % of on-screen lines found with 1 % garbage, in Latin and Cyrillic, with word-by-word captions joined into lines. mcp-video-analyzer: 31 % found, 54 % garbage.
+- **It does not invent speech.** On 9 clips with no speech in them (music, noise, silence) it gives 0 words as speech. Bare faster-whisper gives 41 words, mcp-video-analyzer 47. Text the recognizer probably made up stays in the report, flagged `suspect`, and speech that came out without text is marked as missing instead of dropped.
+- **It reads the text on screen** when asked (`--ocr`, MCP `ocr=true`, from 0.8.0; always before). 83 % of on-screen lines found with 0 % garbage, in Latin and Cyrillic, with word-by-word captions joined into lines. mcp-video-analyzer: 31 % found, 54 % garbage.
 - **It sees what flashes by.** All 11 flashes of 0.08–0.5 s are in its key frames and their text is read. mcp-video-analyzer has 1 of 11 in its frames, claude-video 11 of 11 without reading them.
 
-Numbers from [the open benchmark](bench/README.md): one command, synthetic and openly licensed clips, no LLM judges. [Full results](bench/RESULTS.md), including where watchreel loses.
+Numbers from [the open benchmark](bench/README.md): one command, synthetic and openly licensed clips, no LLM judges. They were measured with watchreel 0.8.0 on an NVIDIA RTX 5060 Ti, with the speech model `large-v3`. On an Apple GPU or a CPU watchreel uses `large-v3-turbo` instead. The full benchmark has not been run with it. [Full results](bench/RESULTS.md), including where watchreel loses.
 
 ## What an agent gets
 
@@ -382,15 +382,15 @@ With the older `langchain-mcp-adapters` package: `MultiServerMCPClient({"watchre
 
 ## Benchmark
 
-[`bench/`](bench/README.md) runs with one command (`uv run python -m bench`) on 27 clips: synthetic ones made with FFmpeg, the same on every run, and openly licensed recordings (FLEURS speech, public-domain music, Blender's Big Buck Bunny). It compares watchreel with bare faster-whisper and, where they run locally without API keys, mcp-video-analyzer and claude-video. Besides the three results above: 1.7 % character error rate on Russian, German, Spanish and language-switching speech, against 21.7 % for bare faster-whisper, which loses the second language.
+[`bench/`](bench/README.md) runs with one command (`uv run python -m bench`) on 27 clips: synthetic ones made with FFmpeg, the same on every run, and openly licensed recordings (FLEURS speech, public-domain music, Blender's Big Buck Bunny). It compares watchreel with bare faster-whisper and, where they run locally without API keys, mcp-video-analyzer and claude-video. Besides the three results above: 2.1 % character error rate on Russian, German, Spanish and language-switching speech, against 21.7 % for bare faster-whisper, which loses the second language.
 
 Where watchreel loses, from [the same run](bench/README.md#where-watchreel-loses):
 
-- **Speed.** 15.2 s per clip against 4.0 s for bare faster-whisper on the same GPU: watchreel also classifies the audio, detects the language, extracts frames and runs OCR (the benchmark turns OCR on).
+- **Speed.** 15.4 s per clip against 4.1 s for bare faster-whisper on the same GPU: watchreel also classifies the audio, detects the language, extracts frames and runs OCR (the benchmark turns OCR on).
 - **German.** 1.5 % CER against 0.0 % for bare faster-whisper.
 - **Slow dissolves.** 2 of 5 found as cuts.
 - **Chinese and Japanese on screen** are read only with `--ocr-cjk`, which is off by default.
-- **Words right at a language switch.** Up to about 0.4 s of words next to a switch inside continuous speech can be missing without a mark.
+- **Words right at a language switch.** Up to about 0.4 s of words next to a switch inside continuous speech can be missing without a mark. On the benchmark clip `mixed_ru_en_inserts`, the 1 s English phrase "That didn't seem to make sense" loses its last word and gains a "you" in 0.8.0, with no mark in the report; 0.4.2 got it right. The cause is the word times added in 0.7.0.
 
 ## Limits and rules
 
