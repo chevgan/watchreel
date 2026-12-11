@@ -11,7 +11,7 @@ This folder has no code of its own, only `plugin.json`, `mcp.json` and `skills/w
 - [uv](https://docs.astral.sh/uv/) available to the Hermes backend. Hermes starts the server with `uv tool run`.
 - FFmpeg with `ffprobe` on the `PATH` of the Hermes backend.
 - For YouTube links, Deno, Node or Bun on the same `PATH`. yt-dlp uses it to run YouTube's player code.
-- macOS or Linux. watchreel runs on both; this package was tested in Hermes on Linux only. Windows is not tested.
+- macOS or Linux. This package was tested in Hermes on both: Ubuntu 24.04 and macOS on Apple Silicon. Windows is not tested.
 - Hermes 0.23.0 or newer.
 
 ## Install
@@ -31,7 +31,7 @@ This folder has no code of its own, only `plugin.json`, `mcp.json` and `skills/w
    hermes plugins enable watchreel
    ```
 
-The first analysis also downloads the speech model: up to about 2.1 GB on a CPU or an Apple Silicon Mac, about 3 GB when a CUDA GPU is found. The OCR models (13 MB) come the first time the text on screen is read. That happens inside the tool call, so nothing has to be prepared for it.
+The first analysis also downloads the speech models: `large-v3-turbo` and `small`, up to about 2.1 GB together, on a CPU or an Apple Silicon Mac, and `large-v3`, about 3 GB, when a CUDA GPU is found. The OCR models (13 MB) come the first time the text on screen is read. That happens inside the tool call, so nothing has to be prepared for it.
 
 ## What runs on your machine
 
@@ -40,7 +40,7 @@ Hermes starts `uv tool run --python 3.12 --from watchreel==0.8.1 watchreel mcp` 
 What the server does when the agent calls a tool:
 
 - **Results.** The transcript, the text from the screen and the frames the agent opens go into the agent's context, so they reach your model provider like any other tool result.
-- **Network.** uv can contact PyPI when the server starts. The server downloads the video from the URL the agent passes, through yt-dlp. It downloads the speech model from Hugging Face on first use and asks Hugging Face about that model again at each analysis. On first use it downloads the OCR models from `www.modelscope.cn`. With `speakers=true` it downloads two voice models (35 MB) from the sherpa-onnx releases on GitHub and checks their SHA-256. watchreel makes no LLM or cloud API calls.
+- **Network.** uv can contact PyPI when the server starts. The server downloads the video from the URL the agent passes, through yt-dlp. It downloads the speech models from Hugging Face on first use and asks Hugging Face about them again at each analysis. Each model comes from the repository faster-whisper names for it: `large-v3-turbo`, the default on a CPU and on an Apple Silicon Mac, from `mobiuslabsgmbh/faster-whisper-large-v3-turbo`; `small`, which detects the language there when the video has up to two minutes of speech, from `Systran/faster-whisper-small`; `large-v3`, the default with a CUDA GPU, from `Systran/faster-whisper-large-v3`. `analyze_video` and `analyze_batch` take a `model` parameter. The name goes to faster-whisper as it is, so the agent can name another Hugging Face repository or a local folder. The first time the text on screen is read (`ocr=true` or `ocr_cjk=true`), it downloads the OCR models from `www.modelscope.cn`; `ocr_cjk=true` adds one more recognizer model. With `speakers=true` it downloads two voice models (35 MB) from the sherpa-onnx releases on GitHub and checks their SHA-256. watchreel makes no LLM or cloud API calls.
 - **Telemetry.** watchreel has none. ONNX Runtime, which the voice detector and the OCR models run on, sends usage telemetry to Microsoft by default. watchreel turns it off when it starts, and this package also sets `ORT_DISABLE_TELEMETRY=1` in `mcp.json`.
 - **Commands.** It runs `ffmpeg` and `ffprobe` on the video. For YouTube, yt-dlp runs Deno, Node or Bun, whichever it finds, on the player code it downloads from YouTube.
 - **Files it reads.** A local video at the path the agent passes. A report (`report.json`) and its frames at the path the agent passes to `get_frames` or `get_transcript`. A cookies file, only when the agent passes one in `cookies`; it is used for that download and never written back.
